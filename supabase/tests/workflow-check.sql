@@ -240,7 +240,8 @@ select id as "TAT1" from public.practice_items where bank_slug = 'tat' and key =
 select id as "OIRT1" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-1' \gset
 select correct_option_id as "OIRT1_OK" from public.practice_items where id = :'OIRT1' \gset
 select id as "OIRT2" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-2' \gset
-select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%'), 209, 'seed: 209 practice questions in 11 banks');
+select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%' and bank_slug <> 'lecturette'), 209, 'seed: 209 practice questions in 11 banks');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'lecturette' and key ~ '^lec-[emh]-'), 24, 'seed: 24 Lecturette topics across three levels');
 select t.eq((select count(*) from public.practice_items where bank_slug like 'diagnostic-%'), 12, 'seed: 12 diagnostic questions (8 multiple choice, 4 written)');
 
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
@@ -937,5 +938,27 @@ select public.review_ai_evaluation(:'EV', 'agree', 'On a second read, I agree.',
 reset role;
 select t.eq((select count(*) from public.audit_log where action = 'ai_evaluation.reviewed' and target_id = :'EV' and details->'previous'->>'verdict' = 'partly'), 1, 'changing a review keeps the earlier one in the audit log');
 select t.eq(t.n(:'S1', 'ai_feedback_reviewed'), 2, '...and the student is told again');
+-- ---------- 23. Lecturette practice (0031) ----------
+select id as "LEC" from public.practice_items where bank_slug = 'lecturette' and key = 'lec-m-3' \gset
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
+  values (:'S2', 'lecturette', 'test', 'lec-run-0001', json_build_array(json_build_object('itemId', :'LEC', 'response', E'PREPARATION NOTES\n- intro: water stress\n- causes, solutions\n\nWHAT I SAID\nI covered rainwater harvesting and drip irrigation.\n\nSPEAKING TIME: 2 min 40 s'))::jsonb);
+insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
+  values (:'S2', 'lecturette', 'test', 'lec-run-0002', json_build_array(json_build_object('itemId', :'LEC', 'response', 'short'))::jsonb);
+reset role;
+select t.eq((select count(*) from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'lec-run-0001' and j.rubric_id = 'lecturette' and j.input->'items'->0->>'prompt' = 'Water conservation in India'), 1, 'a Lecturette is queued for AI feedback with its topic');
+select t.eq((select count(*) from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'lec-run-0002'), 0, 'a Lecturette with almost nothing written is not queued');
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers) values (%L, ''lecturette'', ''test'', ''lec-run-0003'', %L)', :'S2', json_build_array(json_build_object('itemId', :'TAT1', 'response', 'not a lecturette topic at all'))), 'only Lecturette topics can be answered in a Lecturette');
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-lec', locked_at = now(), attempts = attempts + 1
+  where subject_id = (select id from public.practice_attempts where client_key = 'lec-run-0001');
+select public.ai_complete_job((select j.id from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'lec-run-0001'), 'w-lec', 'm',
+  '[{"dimension":"structure","name":"Structure","rating":"developing","confidence":"medium","evidence":[],"note":"n"}]',
+  '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and kind = 'ai_feedback_ready' and href = '/student/practice/lecturette/results/' || (select id from public.practice_attempts where client_key = 'lec-run-0001')), 1, 'notify: the student gets a link to their Lecturette feedback');
+-- Every kind of AI feedback still notifies the student with its own link (guards later redefinitions).
+select t.eq((select count(*) from (values ('practice_attempt', 'psychology-tat', '/student/practice/psychology/results/'), ('practice_attempt', 'lecturette', '/student/practice/lecturette/results/'), ('interview_session', 'interview', '/student/practice/interview/ai/'), ('diagnostic_attempt', 'diagnostic', '/student/diagnostic/')) v(st, rub, link)
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0 and position(st in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 4, 'AI feedback notifications cover psychology, Lecturette, interviews and the diagnostic');
 \echo
 \echo ALL CHECKS PASSED

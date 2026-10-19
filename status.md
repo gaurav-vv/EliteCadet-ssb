@@ -1967,6 +1967,18 @@ What changed:
 Next task:
 - T100 when keys arrive; otherwise the next Phase 2 item by owner priority
 
+Date: 2026-10-19
+Task: T111 — Lecturette practice
+Status: Complete in code; VERIFIED offline
+
+What changed:
+- `0031_lecturette.sql`; `worker/src/rubrics/lecturette.ts`; `lib/practice/lecturette.ts`; `lib/server/practice/lecturette.ts`; `components/practice/lecturette-runner.tsx`; Lecturette practice and results pages; evaluated-test types include Lecturette; readiness maps it to Communication; the Day 3 module links to it
+- Fixed a regression caught by the worker's end-to-end test: interview and diagnostic "feedback ready" notifications had been dropped by 0031's first draft; a database check now guards every kind
+- Tests: app 630 (6 new), worker 61 (1 new), database 356 (7 new); screenshots in `docs/screenshots/lecturette/`
+
+Next task:
+- T100 when keys arrive; otherwise GTO digital practice or the next Phase 2 item
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

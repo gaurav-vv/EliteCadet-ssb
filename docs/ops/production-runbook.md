@@ -18,7 +18,7 @@ Keys go into the hosts' settings or `.env.local` — never into chat, commits or
 
 ## 2. Database
 
-1. In the SQL Editor, run `supabase/migrations/0001` … `0030` **in order**. `0004` and `0027` each run
+1. In the SQL Editor, run `supabase/migrations/0001` … `0031` **in order**. `0004` and `0027` each run
    on their own (they add an enum value). `0028` creates the private `materials` Storage bucket and
    its rules; check under Storage that `materials` exists and is **not** public. Projects that already ran `0001–0004` use
    `supabase/catchup/production_catchup_0005_0015.sql` first, then `0016` onward.

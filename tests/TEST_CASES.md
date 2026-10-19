@@ -346,6 +346,15 @@ implicit.
 | REV-01 | Only the student's mentors review; the AI's evaluation is never changed; both are shown | P0 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Review as each role | Mentor only; AI row unchanged |
 | REV-02 | Corrected ratings are final: shown as "Mentor: X" beside the AI's, and used by readiness | P0 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Correct one rating | Readiness uses it |
 | REV-03 | Verdict and corrections must agree (agree = no corrections; disagree = at least one), each with a reason; changes audited | P1 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Save inconsistent review | Refused |
+
+### 2u. Lecturette practice (T111)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| LEC-01 | Four chits of mixed difficulty; 3-minute preparation; timed talk with a 30-second warning; auto-stop at 3:30 | P1 | `VERIFIED` (`lecturette.test.ts`, `lecturette-runner.test.tsx`) | Run a Lecturette | As described |
+| LEC-02 | Notes, recap and speaking time are submitted and queued for AI feedback; nothing written means nothing queued | P1 | `VERIFIED` (`workflow-check.sql`, `lecturette-runner.test.tsx`) | Submit | Feedback on its way |
+| LEC-03 | Feedback never judges voice or accent and says to rehearse in front of people | P0 | `VERIFIED` (worker `rubrics.test.ts`) | — | — |
+| LEC-04 | A dropped connection keeps the notes and recap | P0 | `VERIFIED` (`lecturette-runner.test.tsx`) | Submit offline | Message; text kept |
 ---
 
 ## 3. Academy isolation / IDOR

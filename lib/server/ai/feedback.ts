@@ -13,14 +13,15 @@ import type { AiConfidence, AiDimension, AiEvaluation, AiFeedbackState, AiRating
 type Row = Record<string, unknown>;
 type Test = PsychologyAttemptView["test"];
 const TESTS: Test[] = ["tat", "wat", "srt", "sdt"];
+const EVALUATED: Test[] = [...TESTS, "lecturette"];
 const RATINGS: AiRating[] = ["needs_attention", "developing", "strong"];
 const LEVELS: AiConfidence[] = ["low", "medium", "high"];
 const NOT_FOUND = "That practice attempt isn't available.";
 const fail = <T>(code: "unauthorized" | "not_found", message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
 
 const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
-const isTest = (v: unknown): v is Test => typeof v === "string" && (TESTS as string[]).includes(v);
-export const testTitle = (t: Test) => PSYCHOLOGY_ACTIVITIES.find((a) => a.testType === t)?.title ?? t.toUpperCase();
+const isTest = (v: unknown): v is Test => typeof v === "string" && (EVALUATED as string[]).includes(v);
+export const testTitle = (t: Test) => (t === "lecturette" ? "Lecturette" : (PSYCHOLOGY_ACTIVITIES.find((a) => a.testType === t)?.title ?? t.toUpperCase()));
 
 /** Every AI evaluation read includes its id and any mentor review (0030). */
 export const EVAL_COLUMNS = "id, dimensions, feedback, overall_confidence, created_at, review:ai_evaluation_reviews(verdict, note, overrides, updated_at, mentor:profiles!ai_evaluation_reviews_mentor_id_fkey(full_name))";
@@ -120,7 +121,7 @@ export async function getMenteePsychologyAttempt(studentId: string, attemptId: s
   return loadAttempt(attemptId, studentId);
 }
 
-export async function getMyPsychologyHistory(limit = 20): Promise<ServiceResult<PsychologyAttemptSummary[]>> {
+export async function getMyPsychologyHistory(limit = 20, banks: Test[] = TESTS): Promise<ServiceResult<PsychologyAttemptSummary[]>> {
   const me = await getActor();
   if (!me || me.profile.role !== "student") return fail("unauthorized", "Only a student has practice history.");
   const supabase = await createClient();
@@ -129,7 +130,7 @@ export async function getMyPsychologyHistory(limit = 20): Promise<ServiceResult<
     .select("id, bank_slug, answers, submitted_at")
     .eq("student_id", me.id)
     .eq("mode", "test")
-    .in("bank_slug", TESTS)
+    .in("bank_slug", banks)
     .order("submitted_at", { ascending: false })
     .limit(Math.min(Math.max(limit, 1), 50));
   if (error) return mapDbError(error, "We couldn't load your practice history. Please try again.");

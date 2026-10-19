@@ -1147,6 +1147,24 @@ FR-AI-01/02.
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 
+## T111 — Lecturette practice — P1 — `[-]`
+PRD §0.3 (Phase 2: "Lecturette practice (preparation + speaking timers, topic bank)").
+**Status:** built and tested offline:
+- `0031_lecturette.sql`: 24 topics in three levels (editable in Practice Banks); a submitted
+  Lecturette is queued for AI feedback (rubric `lecturette` v1), shares the daily practice-feedback
+  cap and notifies the student
+- fixed while testing: 0031 had rebuilt the feedback-notification function from an older version and
+  dropped the interview and diagnostic notifications; restored, and a database check now guards all
+  four kinds
+- worker rubric: structure, substance, balance, clarity of the plan, use of the three minutes;
+  never comments on voice or accent; always recommends rehearsing aloud in front of people
+- `/student/practice/lecturette`: four chits (one easier, two medium, one harder) → 3-minute
+  preparation with notes → timed talk aloud (not recorded; warning at 30 s left; stops at 3:30) →
+  short recap → AI feedback at `/student/practice/lecturette/results/[id]` (mentors see and can
+  review it on the mentee page); Day 3's Lecturette module now opens it; counts toward
+  Communication in readiness
+**Tests:** 356 database checks; 61 worker tests; 630 app tests.
+
 ## T110 — Mentor review of AI evaluations — P1 — `[-]`
 PRD §10.6, §12.12; specs.md §0.1 ("AI and mentor evaluations are both kept … the mentor's is marked
 final; the AI's is never silently overwritten").

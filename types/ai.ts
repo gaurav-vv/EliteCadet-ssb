@@ -45,9 +45,12 @@ export interface AiEvaluation {
 /** pending: queued or being prepared · ready · unavailable: gave up · none: nothing to evaluate. */
 export type AiFeedbackState = { status: "pending" } | { status: "ready"; evaluation: AiEvaluation } | { status: "unavailable" } | { status: "none" };
 
+/** Practice tests that get AI feedback: the psychology tests and the Lecturette. */
+export type EvaluatedTest = "tat" | "wat" | "srt" | "sdt" | "lecturette";
+
 export interface PsychologyAttemptView {
   id: string;
-  test: "tat" | "wat" | "srt" | "sdt";
+  test: EvaluatedTest;
   title: string;
   submittedAt: string;
   items: { prompt: string; response: string }[];
@@ -56,7 +59,7 @@ export interface PsychologyAttemptView {
 
 export interface PsychologyAttemptSummary {
   id: string;
-  test: "tat" | "wat" | "srt" | "sdt";
+  test: EvaluatedTest;
   title: string;
   submittedAt: string;
   answered: number;

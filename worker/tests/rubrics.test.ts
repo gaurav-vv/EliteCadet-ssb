@@ -27,6 +27,13 @@ describe("rubric registry", () => {
     expect(getRubric(`psychology-${t}`, 1)).toBeDefined();
   });
 
+  it("has a Lecturette v1 rubric that never judges voice or accent and asks for real rehearsal", () => {
+    const r = getRubric("lecturette", 1)!;
+    expect(r.dimensions.map((d) => d.id)).toEqual(["structure", "content", "balance", "clarity", "time_use"]);
+    expect(r.rules.join(" ")).toMatch(/Never comment on voice, pronunciation, accent/);
+    expect(r.rules.join(" ")).toMatch(/in front of others/);
+  });
+
   it("psychology dimensions describe the responses, never the person", () => {
     for (const r of listRubrics().filter((x) => x.id.startsWith("psychology-"))) {
       for (const d of r.dimensions) expect(`${d.name} ${d.looksFor}`, `${r.id}.${d.id}`).not.toMatch(CLINICAL);
