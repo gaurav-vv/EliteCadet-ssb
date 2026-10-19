@@ -338,6 +338,14 @@ implicit.
 | ROOM-03 | The token is for one room, expires in 10 minutes, and only the mentor is room admin | P0 | `VERIFIED` (`rooms-service.test.ts`, real SDK) | Decode the token | As described |
 | ROOM-04 | Webhook events are accepted only with a valid signature; joining marks students present without overriding the mentor | P0 | `VERIFIED` (`rooms-service.test.ts`, `workflow-check.sql`) | Forge an event | 401; nothing recorded |
 | ROOM-05 | Mentor and batch meet with video, audio, screen share and chat; mentor mutes/removes | P0 | MANUAL on staging (needs LiveKit) | Two browsers | Works |
+
+### 2t. Mentor review of AI evaluations (T110)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| REV-01 | Only the student's mentors review; the AI's evaluation is never changed; both are shown | P0 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Review as each role | Mentor only; AI row unchanged |
+| REV-02 | Corrected ratings are final: shown as "Mentor: X" beside the AI's, and used by readiness | P0 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Correct one rating | Readiness uses it |
+| REV-03 | Verdict and corrections must agree (agree = no corrections; disagree = at least one), each with a reason; changes audited | P1 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Save inconsistent review | Refused |
 ---
 
 ## 3. Academy isolation / IDOR

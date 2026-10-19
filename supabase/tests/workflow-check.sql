@@ -903,5 +903,39 @@ select t.eq((select count(*) from public.session_attendance where session_id = :
 select t.eq((select count(*) from public.session_room_presence where session_id = :'LIVE1' and user_id = :'S1' and last_left_at is not null), 1, 'join and leave times are kept');
 select public.record_room_presence('not-a-room', :'S1', 'joined');
 select t.eq((select count(*) from public.session_room_presence where user_id = :'S1'), 1, 'unknown rooms are ignored');
+-- ---------- 22. Mentor review of AI evaluations (0030) ----------
+select id as "EV", dimensions->0->>'dimension' as "EVDIM", dimensions->0->>'rating' as "EVRATE" from public.ai_evaluations where student_id = :'S1' and rubric_id = 'psychology-tat' order by created_at desc limit 1 \gset
+select (case :'EVRATE' when 'strong' then 'needs_attention' else 'strong' end) as "NEWRATE" \gset
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.readiness_signals(:'S1') as "RS_BEFORE" \gset
+select t.fails(format('select public.review_ai_evaluation(%L, ''agree'', ''Looks right'', ''[]'')', :'EV'), 'a student cannot review their own AI feedback');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.fails(format('select public.review_ai_evaluation(%L, ''agree'', ''Looks right'', ''[]'')', :'EV'), 'another academy''s mentor cannot review it');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails(format('select public.review_ai_evaluation(%L, ''disagree'', ''Not right'', ''[]'')', :'EV'), 'disagreeing means saying which rating is wrong');
+select t.fails(format('select public.review_ai_evaluation(%L, ''agree'', ''Fine'', %L)', :'EV', json_build_array(json_build_object('dimension', :'EVDIM', 'rating', :'NEWRATE', 'reason', 'Because'))), 'agreeing leaves nothing to correct');
+select t.fails(format('select public.review_ai_evaluation(%L, ''partly'', ''Mixed'', ''[{"dimension":"made_up","rating":"strong","reason":"Because"}]'')', :'EV'), 'only the evaluation''s own dimensions can be corrected');
+select t.fails(format('select public.review_ai_evaluation(%L, ''partly'', ''x'', ''[]'')', :'EV'), 'a review needs a note for the student');
+select public.review_ai_evaluation(:'EV', 'partly', 'The stories are better planned than the AI says.', json_build_array(json_build_object('dimension', :'EVDIM', 'rating', :'NEWRATE', 'reason', 'The hero plans before acting in three stories.'))::jsonb);
+reset role;
+select t.eq((select count(*) from public.ai_evaluations where id = :'EV' and dimensions->0->>'rating' = :'EVRATE'), 1, 'the AI''s own evaluation is never changed');
+select t.eq((select count(*) from public.ai_evaluation_reviews where evaluation_id = :'EV' and verdict = 'partly' and mentor_id = :'MENT_A'), 1, 'the mentor''s review is kept beside it');
+select t.eq(t.n(:'S1', 'ai_feedback_reviewed'), 1, 'notify: the student is told');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.ai_evaluation_reviews where evaluation_id = :'EV'), 1, 'the student sees their mentor''s review');
+select public.readiness_signals(:'S1') as "RS_AFTER" \gset
+select t.fails('insert into public.ai_evaluation_reviews (evaluation_id, student_id, verdict, note) select id, student_id, ''agree'', ''fake'' from public.ai_evaluations limit 1', 'nobody writes reviews directly');
+reset role;
+select t.eq((select count(*) from jsonb_array_elements((:'RS_AFTER')::jsonb -> 'ai') x where x->>'rubric_id' = 'psychology-tat' and x->>'dimension' = :'EVDIM' and x->>'rating' = :'NEWRATE' and x->>'confidence' = 'high'), 1, 'readiness uses the mentor''s corrected rating, as final');
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.ai_evaluation_reviews), 0, 'other academies see no reviews');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select public.review_ai_evaluation(:'EV', 'agree', 'On a second read, I agree.', '[]');
+reset role;
+select t.eq((select count(*) from public.audit_log where action = 'ai_evaluation.reviewed' and target_id = :'EV' and details->'previous'->>'verdict' = 'partly'), 1, 'changing a review keeps the earlier one in the audit log');
+select t.eq(t.n(:'S1', 'ai_feedback_reviewed'), 2, '...and the student is told again');
 \echo
 \echo ALL CHECKS PASSED

@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { isUuid } from "@/lib/server/users/validation";
 import { PSYCHOLOGY_ACTIVITIES } from "@/lib/practice/activities";
-import type { AiConfidence, AiDimension, AiEvaluation, AiFeedbackState, AiRating, PsychologyAttemptSummary, PsychologyAttemptView } from "@/types/ai";
+import type { AiConfidence, AiDimension, AiEvaluation, AiFeedbackState, AiRating, AiReview, AiReviewVerdict, PsychologyAttemptSummary, PsychologyAttemptView } from "@/types/ai";
 
 type Row = Record<string, unknown>;
 type Test = PsychologyAttemptView["test"];
@@ -21,6 +21,22 @@ const fail = <T>(code: "unauthorized" | "not_found", message: string): ServiceRe
 const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const isTest = (v: unknown): v is Test => typeof v === "string" && (TESTS as string[]).includes(v);
 export const testTitle = (t: Test) => PSYCHOLOGY_ACTIVITIES.find((a) => a.testType === t)?.title ?? t.toUpperCase();
+
+/** Every AI evaluation read includes its id and any mentor review (0030). */
+export const EVAL_COLUMNS = "id, dimensions, feedback, overall_confidence, created_at, review:ai_evaluation_reviews(verdict, note, overrides, updated_at, mentor:profiles!ai_evaluation_reviews_mentor_id_fkey(full_name))";
+
+const VERDICTS: AiReviewVerdict[] = ["agree", "partly", "disagree"];
+
+export function toReview(raw: unknown): AiReview | null {
+  const r = (Array.isArray(raw) ? raw[0] : raw) as Row | null | undefined;
+  if (!r || !VERDICTS.includes(r.verdict as AiReviewVerdict) || typeof r.note !== "string") return null;
+  const mentor = (Array.isArray(r.mentor) ? r.mentor[0] : r.mentor) as Row | null | undefined;
+  const overrides = (Array.isArray(r.overrides) ? r.overrides : []).flatMap((o: unknown) => {
+    const x = (typeof o === "object" && o !== null ? o : {}) as Row;
+    return typeof x.dimension === "string" && RATINGS.includes(x.rating as AiRating) && typeof x.reason === "string" ? [{ dimension: x.dimension, rating: x.rating as AiRating, reason: str(x.reason, 500) }] : [];
+  });
+  return { verdict: r.verdict as AiReviewVerdict, note: str(r.note, 2000), mentorName: typeof mentor?.full_name === "string" && mentor.full_name ? mentor.full_name : null, updatedAt: str(r.updated_at, 40), overrides };
+}
 
 // Validate stored JSON at the boundary: anything malformed is dropped rather
 // than shown half-rendered.
@@ -36,11 +52,13 @@ export function toEvaluation(row: Row): AiEvaluation | null {
   const feedback = { observation: str(f.observation, 600), evidence: str(f.evidence, 600), impact: str(f.impact, 600), improvementAction: str(f.improvement_action, 600), recommendedPractice: str(f.recommended_practice, 600) };
   if (dimensions.length === 0 || Object.values(feedback).some((v) => !v)) return null;
   return {
+    id: str(row.id, 40),
     label: "AI-generated practice evaluation",
     dimensions,
     feedback,
     overallConfidence: LEVELS.includes(row.overall_confidence as AiConfidence) ? (row.overall_confidence as AiConfidence) : "low",
     createdAt: str(row.created_at, 40),
+    review: toReview(row.review),
   };
 }
 
@@ -65,7 +83,7 @@ async function loadAttempt(attemptId: string, studentId: string): Promise<Servic
 
   const [jobs, evaluations] = await Promise.all([
     supabase.from("ai_jobs").select("status, input").eq("subject_type", "practice_attempt").eq("subject_id", attemptId).order("created_at", { ascending: false }).limit(1),
-    supabase.from("ai_evaluations").select("dimensions, feedback, overall_confidence, created_at").eq("subject_type", "practice_attempt").eq("subject_id", attemptId).order("created_at", { ascending: false }).limit(1),
+    supabase.from("ai_evaluations").select(EVAL_COLUMNS).eq("subject_type", "practice_attempt").eq("subject_id", attemptId).order("created_at", { ascending: false }).limit(1),
   ]);
   const failed = jobs.error ?? evaluations.error;
   if (failed) return mapDbError(failed, "We couldn't load the feedback. Please try again.");
@@ -120,7 +138,7 @@ export async function getMyPsychologyHistory(limit = 20): Promise<ServiceResult<
   const [jobs, evaluations] = ids.length
     ? await Promise.all([
         supabase.from("ai_jobs").select("subject_id, status").eq("subject_type", "practice_attempt").in("subject_id", ids),
-        supabase.from("ai_evaluations").select("subject_id, dimensions, feedback, overall_confidence, created_at").eq("subject_type", "practice_attempt").in("subject_id", ids),
+        supabase.from("ai_evaluations").select(`subject_id, ${EVAL_COLUMNS}`).eq("subject_type", "practice_attempt").in("subject_id", ids),
       ])
     : [{ data: [] }, { data: [] }];
   const jobBy = new Map(((jobs.data ?? []) as Row[]).map((j) => [j.subject_id as string, j]));

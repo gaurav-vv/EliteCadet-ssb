@@ -28,7 +28,7 @@ export default async function MenteePracticeAttemptPage({ params }: { params: Pr
             <h1 className="text-[28px] font-bold text-ink">{result.data.title.split(" —")[0]} practice</h1>
             <p className="text-[14px] text-ink-secondary">Submitted {formatIstDay(result.data.submittedAt)}</p>
           </div>
-          <AiFeedbackView state={result.data.feedback} audience="mentor" />
+          <AiFeedbackView state={result.data.feedback} audience="mentor" reviewable />
           <AttemptAnswers items={result.data.items} />
         </>
       )}

@@ -1147,6 +1147,19 @@ FR-AI-01/02.
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 
+## T110 — Mentor review of AI evaluations — P1 — `[-]`
+PRD §10.6, §12.12; specs.md §0.1 ("AI and mentor evaluations are both kept … the mentor's is marked
+final; the AI's is never silently overwritten").
+**Status:** built and tested offline:
+- `0030_ai_evaluation_reviews.sql`: one review per AI evaluation (agree / partly / disagree, a note,
+  per-dimension corrections with reasons), written only by the student's mentors through
+  `review_ai_evaluation`; the AI row is never changed; changes audited with the previous review;
+  the student is notified; readiness uses corrected ratings (as high confidence)
+- every AI evaluation read now includes its review (`EVAL_COLUMNS`); students see "Your mentor's
+  view" first and corrected ratings as "Mentor: X" beside the AI's; the review form on the mentor's
+  practice and interview pages
+**Tests:** 350 database checks; 624 app tests.
+
 T093 file materials · T094 video rooms · mentor override of AI evaluations · messaging and
 announcements · GTO digital practice · Lecturette · Mock SSB · voice capture · spaced repetition ·
 community with validation pipeline. Each gets a full task when it starts.

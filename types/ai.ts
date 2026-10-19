@@ -21,12 +21,25 @@ export interface AiFeedback {
   recommendedPractice: string;
 }
 
+export type AiReviewVerdict = "agree" | "partly" | "disagree";
+
+/** A mentor's review of an AI evaluation (0030): kept beside it, and final. */
+export interface AiReview {
+  verdict: AiReviewVerdict;
+  note: string;
+  mentorName: string | null;
+  updatedAt: string;
+  overrides: { dimension: string; rating: AiRating; reason: string }[];
+}
+
 export interface AiEvaluation {
+  id: string;
   label: string;
   dimensions: AiDimension[];
   feedback: AiFeedback;
   overallConfidence: AiConfidence;
   createdAt: string;
+  review: AiReview | null;
 }
 
 /** pending: queued or being prepared · ready · unavailable: gave up · none: nothing to evaluate. */

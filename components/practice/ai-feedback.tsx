@@ -1,7 +1,8 @@
-import { Clock, Info, Sparkles } from "lucide-react";
+import { Clock, Info, Sparkles, UserCheck } from "lucide-react";
+import { AiReviewForm } from "@/components/practice/ai-review-form";
 import { StatusBadge } from "@/components/academy/shared/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { AiConfidence, AiEvaluation, AiFeedbackState, AiRating } from "@/types/ai";
+import type { AiConfidence, AiEvaluation, AiFeedbackState, AiRating, AiReviewVerdict } from "@/types/ai";
 import type { DashboardTone } from "@/types/academy";
 
 // One way to show an AI practice evaluation everywhere (student and mentor).
@@ -13,6 +14,27 @@ const RATING: Record<AiRating, { label: string; tone: DashboardTone }> = {
   developing: { label: "Developing", tone: "info" },
   needs_attention: { label: "Needs attention", tone: "warning" },
 };
+const VERDICT: Record<AiReviewVerdict, string> = { agree: "Agrees with this feedback", partly: "Agrees in part", disagree: "Sees it differently" };
+
+// The mentor's view sits above the AI's and is final where they differ.
+function MentorReview({ e, audience }: { e: AiEvaluation; audience: "student" | "mentor" }) {
+  const r = e.review;
+  if (!r) return null;
+  return (
+    <section aria-labelledby="mentor-review-heading" className="glass-regular flex flex-col gap-2 rounded-card p-6">
+      <h2 id="mentor-review-heading" className="flex items-center gap-2 text-[18px] font-semibold text-ink">
+        <UserCheck aria-hidden="true" size={18} />
+        {audience === "student" ? "Your mentor's view" : "Mentor review"}
+      </h2>
+      <p className="text-sm font-medium text-ink">
+        {r.mentorName ?? "Your mentor"}: {VERDICT[r.verdict]}
+      </p>
+      <p className="text-sm whitespace-pre-wrap text-ink">{r.note}</p>
+      {r.overrides.length > 0 && <p className="text-[12px] text-ink-secondary">Where your mentor corrected a rating below, theirs is the one that counts.</p>}
+    </section>
+  );
+}
+
 const CONFIDENCE: Record<AiConfidence, string> = { high: "High confidence", medium: "Medium confidence", low: "Low confidence — based on little evidence" };
 
 function Notice() {
@@ -26,7 +48,7 @@ function Notice() {
   );
 }
 
-function Evaluation({ e, audience }: { e: AiEvaluation; audience: "student" | "mentor" }) {
+function Evaluation({ e, audience, reviewable }: { e: AiEvaluation; audience: "student" | "mentor"; reviewable: boolean }) {
   const steps: [string, string][] = [
     ["What we noticed", e.feedback.observation],
     ["Where it shows", e.feedback.evidence],
@@ -36,6 +58,7 @@ function Evaluation({ e, audience }: { e: AiEvaluation; audience: "student" | "m
   ];
   return (
     <div className="flex flex-col gap-6">
+      <MentorReview e={e} audience={audience} />
       <Notice />
       <section aria-labelledby="ai-feedback-heading" className="glass-regular flex flex-col gap-4 rounded-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,8 +84,19 @@ function Evaluation({ e, audience }: { e: AiEvaluation; audience: "student" | "m
             <li key={d.id} className="glass-regular flex flex-col gap-2 rounded-card px-5 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-ink">{d.name}</span>
-                <StatusBadge label={RATING[d.rating].label} tone={RATING[d.rating].tone} />
+                {(() => {
+                  const o = e.review?.overrides.find((x) => x.dimension === d.id);
+                  return o ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <StatusBadge label={`Mentor: ${RATING[o.rating].label}`} tone={RATING[o.rating].tone} />
+                      <span className="text-[12px] text-ink-secondary line-through decoration-ink-secondary/50">AI: {RATING[d.rating].label}</span>
+                    </span>
+                  ) : (
+                    <StatusBadge label={RATING[d.rating].label} tone={RATING[d.rating].tone} />
+                  );
+                })()}
               </div>
+              {e.review?.overrides.find((x) => x.dimension === d.id) && <p className="text-[13px] text-ink">Mentor: {e.review.overrides.find((x) => x.dimension === d.id)!.reason}</p>}
               <p className="text-[13px] text-ink">{d.note}</p>
               {d.evidence.length > 0 && (
                 <ul className="flex flex-col gap-1 border-l-2 border-hairline pl-3">
@@ -76,14 +110,16 @@ function Evaluation({ e, audience }: { e: AiEvaluation; audience: "student" | "m
           ))}
         </ul>
       </section>
+      {reviewable && <AiReviewForm evaluation={e} />}
     </div>
   );
 }
 
-export function AiFeedbackView({ state, audience = "student" }: { state: AiFeedbackState; audience?: "student" | "mentor" }) {
+/** `reviewable`: the viewer is the student's mentor and may review the AI's evaluation. */
+export function AiFeedbackView({ state, audience = "student", reviewable = false }: { state: AiFeedbackState; audience?: "student" | "mentor"; reviewable?: boolean }) {
   switch (state.status) {
     case "ready":
-      return <Evaluation e={state.evaluation} audience={audience} />;
+      return <Evaluation e={state.evaluation} audience={audience} reviewable={reviewable && audience === "mentor"} />;
     case "pending":
       return (
         <div className="glass-regular rounded-card" role="status">

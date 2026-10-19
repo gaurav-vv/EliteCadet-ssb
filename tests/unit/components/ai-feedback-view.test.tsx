@@ -3,6 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { AiFeedbackView } from "@/components/practice/ai-feedback";
 
 const evaluation = {
+  id: "11111111-1111-4111-8111-111111111111",
+  review: null,
   label: "AI-generated practice evaluation",
   overallConfidence: "low" as const,
   createdAt: "2026-10-19T00:00:00Z",

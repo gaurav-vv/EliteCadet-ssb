@@ -1,7 +1,7 @@
 // Starting-point diagnostic (T105). Scoring and the baseline rule live in
 // submit_diagnostic (0021); this module reads and shapes.
 
-import { feedbackState, toEvaluation } from "@/lib/server/ai/feedback";
+import { feedbackState, toEvaluation, EVAL_COLUMNS } from "@/lib/server/ai/feedback";
 import { getActor } from "@/lib/server/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
@@ -94,7 +94,7 @@ export async function getMyDiagnosticOverview(nowIso: string): Promise<ServiceRe
   const baselineRow = rows.find((r) => r.kind === "baseline");
   const latestRow = rows.find((r) => r.kind === "reassessment");
   const ids = [baselineRow, latestRow].filter(Boolean).map((r) => String(r!.id));
-  const { data: evals } = ids.length ? await supabase.from("ai_evaluations").select("subject_id, dimensions, feedback, overall_confidence, created_at").eq("subject_type", "diagnostic_attempt").in("subject_id", ids) : { data: [] };
+  const { data: evals } = ids.length ? await supabase.from("ai_evaluations").select(`subject_id, ${EVAL_COLUMNS}`).eq("subject_type", "diagnostic_attempt").in("subject_id", ids) : { data: [] };
   const evalBy = new Map(((evals ?? []) as Row[]).map((e) => [String(e.subject_id), e]));
   const last = rows[0] ? Date.parse(String(rows[0].submitted_at)) : null;
   const next = last !== null && last + WEEK_MS > Date.parse(nowIso) ? new Date(last + WEEK_MS).toISOString() : null;
@@ -118,7 +118,7 @@ export async function getMyDiagnostic(id: string): Promise<ServiceResult<Diagnos
   if (!row) return { ok: false, error: { code: "not_found", message: NOT_FOUND } };
   const [jobs, evals] = await Promise.all([
     supabase.from("ai_jobs").select("status").eq("subject_type", "diagnostic_attempt").eq("subject_id", id).limit(1),
-    supabase.from("ai_evaluations").select("dimensions, feedback, overall_confidence, created_at").eq("subject_type", "diagnostic_attempt").eq("subject_id", id).limit(1),
+    supabase.from("ai_evaluations").select(EVAL_COLUMNS).eq("subject_type", "diagnostic_attempt").eq("subject_id", id).limit(1),
   ]);
   const answers = (Array.isArray(row.answers) ? row.answers : []) as Row[];
   const summary = summaryOf(row, undefined);

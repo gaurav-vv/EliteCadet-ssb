@@ -1956,6 +1956,17 @@ What remains:
 Next task:
 - T100 when keys arrive; then T095 or the remaining Phase 2 items, by owner priority
 
+Date: 2026-10-19
+Task: T110 — Mentor review of AI evaluations
+Status: Complete in code; VERIFIED offline
+
+What changed:
+- `0030_ai_evaluation_reviews.sql`; `lib/server/ai/reviews.ts`; `lib/actions/ai-reviews.ts`; `components/practice/ai-review-form.tsx`; `components/practice/ai-feedback.tsx` (mentor view + corrected ratings); evaluation reads include the review; notification kind `ai_feedback_reviewed`
+- Tests: app 624 (4 new), database 350 (15 new); screenshots in `docs/screenshots/ai-review/`
+
+Next task:
+- T100 when keys arrive; otherwise the next Phase 2 item by owner priority
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured
