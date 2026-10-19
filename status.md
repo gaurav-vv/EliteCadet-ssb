@@ -1939,6 +1939,23 @@ What remains:
 Next task:
 - T094 — Live meeting rooms with LiveKit
 
+Date: 2026-10-19
+Task: T094 — Live meeting rooms with LiveKit
+Status: Complete in code; VERIFIED offline (database checks; real LiveKit SDK token signing and webhook signature checks with a test secret). A real call needs a LiveKit project
+
+What changed:
+- Dependencies (pinned, each released ≥2 weeks ago): `livekit-server-sdk@2.19.1`, `livekit-client@2.22.3`, `@livekit/components-react@2.9.24`, `@livekit/components-styles@1.2.0`
+- `0029_live_rooms.sql` (rooms, access, presence → attendance, and two fixes: online sessions with no link, and session creation through the API)
+- App: `lib/server/rooms/{config,service}.ts`, `lib/actions/rooms.ts`, `app/api/livekit/webhook/route.ts`, `components/rooms/{live-room,room-page}.tsx`, room pages for student and mentor, "Join room" links, room/link choice in the session form; Permissions-Policy now allows camera/mic/screen share for this site
+- Tests: app 620 (12 new), database 335 (20 new); screenshots in `docs/screenshots/t094/`
+
+What remains:
+- LiveKit Cloud project + keys + webhook URL (runbook); two-browser smoke test on staging
+- T095 recordings (needs a paid LiveKit plan and consent wording for under-18s)
+
+Next task:
+- T100 when keys arrive; then T095 or the remaining Phase 2 items, by owner priority
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

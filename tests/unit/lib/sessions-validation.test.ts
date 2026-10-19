@@ -4,7 +4,7 @@ import { formatIstTimeRange, istToUtcIso, utcIsoToIst, validateSessionInput, val
 const NOW = "2026-10-08T00:00:00.000Z";
 const BATCH = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 const S1 = "11111111-1111-4111-8111-111111111111";
-const base = { batchId: BATCH, title: "GD practice", description: "", date: "2026-10-15", startTime: "18:30", endTime: "20:00", mode: "online", meetingUrl: "https://meet.example.com/x", location: "", forWholeBatch: true, participantIds: [] };
+const base = { batchId: BATCH, title: "GD practice", description: "", date: "2026-10-15", startTime: "18:30", endTime: "20:00", mode: "online", useRoom: false, meetingUrl: "https://meet.example.com/x", location: "", forWholeBatch: true, participantIds: [] };
 
 describe("IST ⇄ UTC", () => {
   it("converts IST wall time to UTC and back (UTC+05:30, no DST)", () => {
@@ -27,7 +27,14 @@ describe("IST ⇄ UTC", () => {
 describe("validateSessionInput", () => {
   it("cleans a valid online session into UTC columns", () => {
     const r = validateSessionInput(base, NOW);
-    expect(r).toEqual({ ok: true, value: { batch_id: BATCH, title: "GD practice", description: null, starts_at: "2026-10-15T13:00:00.000Z", ends_at: "2026-10-15T14:30:00.000Z", mode: "online", meeting_url: "https://meet.example.com/x", location: null, for_whole_batch: true, participantIds: [] } });
+    expect(r).toEqual({ ok: true, value: { batch_id: BATCH, title: "GD practice", description: null, starts_at: "2026-10-15T13:00:00.000Z", ends_at: "2026-10-15T14:30:00.000Z", mode: "online", meeting_url: "https://meet.example.com/x", use_room: false, location: null, for_whole_batch: true, participantIds: [] } });
+  });
+
+  it("defaults online sessions to the built-in room, which needs no link (T094)", () => {
+    const r = validateSessionInput({ ...base, useRoom: undefined, meetingUrl: "" }, NOW);
+    expect(r.ok && { link: r.value.meeting_url, room: r.value.use_room }).toEqual({ link: null, room: true });
+    const off = validateSessionInput({ ...base, mode: "offline", location: "Hall B" }, NOW);
+    expect(off.ok && off.value.use_room).toBe(false);
   });
 
   it("requires an https link online and a location offline", () => {

@@ -18,7 +18,7 @@ const fail = <T>(code: "validation_error" | "not_found" | "unauthorized", messag
 const NOT_FOUND = "We couldn't find that session.";
 
 const COLUMNS =
-  "id, batch_id, mentor_id, title, description, starts_at, ends_at, mode, meeting_url, location, for_whole_batch, status, cancel_reason, batch:batches(name), mentor:profiles!sessions_mentor_id_fkey(full_name), session_participants(student_id)";
+  "id, batch_id, mentor_id, title, description, starts_at, ends_at, mode, meeting_url, use_room, location, for_whole_batch, status, cancel_reason, batch:batches(name), mentor:profiles!sessions_mentor_id_fkey(full_name), session_participants(student_id)";
 
 export function toSession(row: unknown): SessionRecord | null {
   if (typeof row !== "object" || row === null) return null;
@@ -39,6 +39,7 @@ export function toSession(row: unknown): SessionRecord | null {
     endsAt: r.ends_at,
     mode: (r.mode === "offline" ? "offline" : "online") as SessionMode,
     meetingUrl: typeof r.meeting_url === "string" ? r.meeting_url : null,
+    useRoom: r.use_room === true && r.mode !== "offline",
     location: typeof r.location === "string" ? r.location : null,
     forWholeBatch: r.for_whole_batch !== false,
     status: (["scheduled", "completed", "cancelled"].includes(r.status as string) ? r.status : "scheduled") as SessionState,

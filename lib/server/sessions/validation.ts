@@ -52,6 +52,7 @@ export interface CleanSession {
   ends_at: string;
   mode: SessionMode;
   meeting_url: string | null;
+  use_room: boolean;
   location: string | null;
   for_whole_batch: boolean;
   participantIds: string[];
@@ -67,6 +68,8 @@ export function validateSessionInput(input: Partial<Record<keyof SessionInput, u
   const description = str(input.description);
   const mode = input.mode === "online" || input.mode === "offline" ? input.mode : null;
   const meetingUrl = str(input.meetingUrl);
+  // A built-in room unless the mentor chose to paste a link (T094).
+  const useRoom = input.useRoom !== false;
   const location = str(input.location);
   const forWholeBatch = input.forWholeBatch !== false;
   const participantIds = Array.isArray(input.participantIds) ? [...new Set(input.participantIds.filter((p): p is string => typeof p === "string"))] : [];
@@ -87,7 +90,7 @@ export function validateSessionInput(input: Partial<Record<keyof SessionInput, u
   }
 
   if (!mode) errors.mode = "Choose online or offline.";
-  if (mode === "online") {
+  if (mode === "online" && !useRoom) {
     let ok = false;
     try {
       ok = new URL(meetingUrl).protocol === "https:";
@@ -112,7 +115,8 @@ export function validateSessionInput(input: Partial<Record<keyof SessionInput, u
       starts_at: startsAt!,
       ends_at: endsAt!,
       mode: mode!,
-      meeting_url: mode === "online" ? meetingUrl : null,
+      meeting_url: mode === "online" && !useRoom ? meetingUrl : null,
+      use_room: mode === "online" && useRoom,
       location: mode === "offline" ? location : null,
       for_whole_batch: forWholeBatch,
       participantIds: forWholeBatch ? [] : participantIds,

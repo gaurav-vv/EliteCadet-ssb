@@ -844,5 +844,64 @@ select set_config('request.jwt.claim.sub', :'SUPER', false); set role authentica
 select t.eq(case when public.remove_content_file(:'AD') = :'APATH' then 1 else 0 end, 1, 'a super admin can delete a file');
 select t.eq((select count(*) from public.contents where id = :'AD' and status = 'archived' and file_path is null), 1, '...and a published item left empty is archived');
 reset role;
+-- ---------- 21. Live rooms (0029) ----------
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode)
+  values (:'BA', :'MENT_A', :'MENT_A', 'Live GD', now() + interval '5 minutes', now() + interval '65 minutes', 'online');
+select id as "LIVE" from public.sessions where title = 'Live GD' \gset
+select t.eq(t.affected(format('insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode) values (%L, %L, %L, ''Returning check'', now() + interval ''5 days'', now() + interval ''5 days 1 hour'', ''online'') returning id', :'BA', :'MENT_A', :'MENT_A')), 1, 'a mentor can create a session and get it back in one call (the API does this)');
+select t.eq((select count(*) from public.sessions where id = :'LIVE' and use_room and meeting_url is null), 1, 'an online session gets a built-in room by default');
+select t.fails(format('insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, use_room) values (%L, %L, %L, ''No room'', now() + interval ''3 days'', now() + interval ''3 days 1 hour'', ''online'', false)', :'BA', :'MENT_A', :'MENT_A'), 'without a room, an online session still needs a link');
+select t.eq(case when public.room_access(:'LIVE')->>'role' = 'host' then 1 else 0 end, 1, 'the session''s mentor joins as host, 15 minutes early');
+select t.eq(case when public.room_access(:'LIVE')->>'room' = 'session-' || :'LIVE' then 1 else 0 end, 1, '...in the session''s own room');
+select t.fails(format('select public.room_access(%L)', :'SES_WHOLE'), 'a room is closed until 15 minutes before the start');
+select t.fails(format('select public.room_access(%L)', :'SES_PAST'), '...and 30 minutes after the end');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq(case when public.room_access(:'LIVE')->>'role' = 'participant' then 1 else 0 end, 1, 'a student on the session joins as a participant');
+reset role;
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.fails(format('select public.room_access(%L)', :'LIVE'), 'a student from another academy cannot join, even with the link');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.fails(format('select public.room_access(%L)', :'LIVE'), 'another mentor cannot join');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('select public.room_access(%L)', :'LIVE'), 'the academy admin is not in the room');
+reset role;
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select t.fails(format('select public.room_access(%L)', :'LIVE'), 'an under-18 student without consent cannot join');
+reset role;
+-- Cancelled sessions issue nothing.
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+update public.sessions set status = 'cancelled', cancel_reason = 'Unwell' where id = :'LIVE';
+select t.fails(format('select public.room_access(%L)', :'LIVE'), 'a cancelled session has no room');
+reset role;
+-- A picked-students session admits only the picked student.
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, for_whole_batch)
+  values (:'BA', :'MENT_A', :'MENT_A', 'One-to-one live', now() + interval '2 hours', now() + interval '3 hours', 'online', false);
+select id as "LIVE1" from public.sessions where title = 'One-to-one live' \gset
+insert into public.session_participants (session_id, student_id) values (:'LIVE1', :'S1');
+reset role;
+update public.sessions set starts_at = now() - interval '1 minute', ends_at = now() + interval '50 minutes' where id = :'LIVE1';
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('select public.room_access(%L)', :'LIVE1'), 'a student not picked for the session cannot join');
+reset role;
+-- Attendance from the room (webhook, service role).
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails(format('select public.record_room_presence(''session-%s'', %L, ''joined'')', :'LIVE1', :'S1'), 'users cannot report presence themselves');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select public.record_room_presence('session-' || :'LIVE1', :'S1', 'joined');
+select t.eq((select count(*) from public.session_attendance where session_id = :'LIVE1' and student_id = :'S1' and status = 'present'), 1, 'joining the room after the start marks the student present');
+select public.record_room_presence('session-' || :'LIVE1', :'S2', 'joined');
+select t.eq((select count(*) from public.session_attendance where session_id = :'LIVE1' and student_id = :'S2'), 0, 'someone not on the session is never marked');
+update public.session_attendance set status = 'excused' where session_id = :'LIVE1' and student_id = :'S1';
+select public.record_room_presence('session-' || :'LIVE1', :'S1', 'left');
+select t.eq((select count(*) from public.session_attendance where session_id = :'LIVE1' and student_id = :'S1' and status = 'excused'), 1, 'the mentor''s own mark is never overwritten');
+select t.eq((select count(*) from public.session_room_presence where session_id = :'LIVE1' and user_id = :'S1' and last_left_at is not null), 1, 'join and leave times are kept');
+select public.record_room_presence('not-a-room', :'S1', 'joined');
+select t.eq((select count(*) from public.session_room_presence where user_id = :'S1'), 1, 'unknown rooms are ignored');
 \echo
 \echo ALL CHECKS PASSED

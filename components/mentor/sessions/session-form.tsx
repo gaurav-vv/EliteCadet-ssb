@@ -20,7 +20,7 @@ interface SessionFormProps {
   initial?: SessionInput;
 }
 
-const BLANK: SessionInput = { batchId: "", title: "", description: "", date: "", startTime: "", endTime: "", mode: "online", meetingUrl: "", location: "", forWholeBatch: true, participantIds: [] };
+const BLANK: SessionInput = { batchId: "", title: "", description: "", date: "", startTime: "", endTime: "", mode: "online", useRoom: true, meetingUrl: "", location: "", forWholeBatch: true, participantIds: [] };
 
 // Schedule (or edit) a session for one of the mentor's batches. Times are
 // entered in IST; the server converts and re-validates everything.
@@ -121,10 +121,26 @@ export function SessionForm({ batches, sessionId, initial }: SessionFormProps) {
           ))}
         </div>
         {values.mode === "online" ? (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="s-link">Meeting link</Label>
-            <Input id="s-link" type="url" placeholder="https://" className="min-h-11" value={values.meetingUrl} onChange={(e) => set("meetingUrl", e.target.value)} disabled={pending} {...a11y("meetingUrl")} />
-            {err("meetingUrl")}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-4" role="radiogroup" aria-label="How to meet online">
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                <input type="radio" name="s-room" className="size-4 accent-(--brand-accent)" checked={values.useRoom} onChange={() => setValues((v) => ({ ...v, useRoom: true }))} disabled={pending} />
+                Built-in video room
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                <input type="radio" name="s-room" className="size-4 accent-(--brand-accent)" checked={!values.useRoom} onChange={() => setValues((v) => ({ ...v, useRoom: false }))} disabled={pending} />
+                Paste a meeting link
+              </label>
+            </div>
+            {values.useRoom ? (
+              <p className="text-[13px] text-ink-secondary">Only you and the students on this session can join. The room opens 15 minutes before the start.</p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="s-link">Meeting link</Label>
+                <Input id="s-link" type="url" placeholder="https://" className="min-h-11" value={values.meetingUrl} onChange={(e) => set("meetingUrl", e.target.value)} disabled={pending} {...a11y("meetingUrl")} />
+                {err("meetingUrl")}
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">

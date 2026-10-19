@@ -18,6 +18,8 @@ export interface SessionRecord {
   endsAt: string;
   mode: SessionMode;
   meetingUrl: string | null;
+  /** Online sessions meet in the built-in LiveKit room unless a link was pasted instead (T094). */
+  useRoom: boolean;
   location: string | null;
   forWholeBatch: boolean;
   status: SessionState;
@@ -33,6 +35,7 @@ export interface SessionInput {
   startTime: string; // HH:MM, IST
   endTime: string; // HH:MM, IST
   mode: string;
+  useRoom: boolean;
   meetingUrl: string;
   location: string;
   forWholeBatch: boolean;

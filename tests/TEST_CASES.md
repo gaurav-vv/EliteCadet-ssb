@@ -328,6 +328,16 @@ implicit.
 | FIL-03 | The real type is checked from the bytes; a renamed program is deleted, not attached | P0 | `VERIFIED` (`content-files.test.ts`) | Upload `setup.exe` renamed `.pdf` | Refused and removed |
 | FIL-04 | Replacing keeps the item; the old file stops being readable and is removed; archiving hides the file; only a super admin deletes | P1 | `VERIFIED` (`workflow-check.sql`, `content-files.test.ts`) | Replace, archive, delete | As described |
 | FIL-05 | Academy documents reach that academy's students and mentors only | P0 | `VERIFIED` (`workflow-check.sql`, `academy-documents.test.ts`) | Publish as Academy A | B sees nothing |
+
+### 2s. Live rooms (T094)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| ROOM-01 | Only the session's mentor (host) and its students get a token; outsiders, other academies, admins and unconsented minors don't, even with the link | P0 | `VERIFIED` (`workflow-check.sql`, `rooms-service.test.ts`) | Open the room as each role | Not found |
+| ROOM-02 | No token for cancelled sessions or outside 15 min before → 30 min after | P0 | `VERIFIED` (`workflow-check.sql`, `rooms-service.test.ts`) | Open early / late / cancelled | Clear message |
+| ROOM-03 | The token is for one room, expires in 10 minutes, and only the mentor is room admin | P0 | `VERIFIED` (`rooms-service.test.ts`, real SDK) | Decode the token | As described |
+| ROOM-04 | Webhook events are accepted only with a valid signature; joining marks students present without overriding the mentor | P0 | `VERIFIED` (`rooms-service.test.ts`, `workflow-check.sql`) | Forge an event | 401; nothing recorded |
+| ROOM-05 | Mentor and batch meet with video, audio, screen share and chat; mentor mutes/removes | P0 | MANUAL on staging (needs LiveKit) | Two browsers | Works |
 ---
 
 ## 3. Academy isolation / IDOR

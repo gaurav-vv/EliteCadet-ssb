@@ -12,12 +12,13 @@ Nothing here needs code changes; the code side is done and verified offline.
 | Web host (e.g. Vercel) | The Next.js app | Supabase vars above + `NEXT_PUBLIC_SITE_URL` (e.g. `https://app.example.com`) |
 | Worker host (e.g. Railway/Render, Mumbai) | `worker/` as a long-running service | `DATABASE_URL`, `ANTHROPIC_API_KEY`, optional `AI_*` settings (see `worker/README.md`) |
 | SMTP (e.g. Resend, SES, Postmark) | Account emails: invites, password reset | Supabase → Authentication → SMTP settings |
+| LiveKit Cloud (India region) | Video rooms for online sessions | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in the web host; in LiveKit → Settings → Webhooks add `<site>/api/livekit/webhook` (attendance) |
 
 Keys go into the hosts' settings or `.env.local` — never into chat, commits or screenshots.
 
 ## 2. Database
 
-1. In the SQL Editor, run `supabase/migrations/0001` … `0028` **in order**. `0004` and `0027` each run
+1. In the SQL Editor, run `supabase/migrations/0001` … `0029` **in order**. `0004` and `0027` each run
    on their own (they add an enum value). `0028` creates the private `materials` Storage bucket and
    its rules; check under Storage that `materials` exists and is **not** public. Projects that already ran `0001–0004` use
    `supabase/catchup/production_catchup_0005_0015.sql` first, then `0016` onward.
@@ -60,5 +61,10 @@ Keys go into the hosts' settings or `.env.local` — never into chat, commits or
 1. Sign up as a student aged 16 → asked for date of birth → paused; as the Academy Admin, record consent → student can start.
 2. Student: onboarding, diagnostic, a TAT test (AI feedback arrives), an AI interview, a lesson, an AI Mentor question with "Why?".
 3. Mentor: review an assessment with ratings, open a session briefing, answer an escalated question.
+   Schedule an online session starting in 10 minutes; mentor and a student join the room from two
+   browsers (camera, mic, screen share, chat); the mentor mutes and removes the student; the
+   student shows as present in attendance.
+   Upload a PDF to a mentor content item, publish it to the batch, open it as the student and confirm
+   another academy's student gets "not available".
 4. Academy Admin: suspend a student → they can't sign in; reactivate.
 5. Run the logged-in e2e suite against staging (T100).

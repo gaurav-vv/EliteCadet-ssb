@@ -30,6 +30,7 @@ export default async function MentorSessionsPage({ searchParams }: { searchParam
           sessions={result.data}
           show={{ batch: true, link: true }}
           hrefFor={(s) => `/mentor/sessions/${s.id}`}
+          roomBase="/mentor/sessions"
           empty={filter === "upcoming" ? { title: "Nothing scheduled", description: "Schedule a session for one of your batches." } : { title: "Nothing here", description: filter === "past" ? "Sessions you've run appear here." : "Cancelled sessions appear here." }}
         />
       )}

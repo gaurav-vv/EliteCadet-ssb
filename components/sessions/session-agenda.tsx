@@ -16,12 +16,14 @@ interface SessionAgendaProps {
   // Which details to show for this viewer.
   show: { batch?: boolean; mentor?: boolean; link?: boolean };
   hrefFor?: (s: SessionRecord) => string;
+  /** Where this viewer's room pages live, e.g. "/student/sessions" → …/<id>/room (T094). */
+  roomBase?: string;
   empty: { title: string; description: string };
 }
 
 // One agenda for every role (mentor / batch / student / academy calendars):
 // sessions grouped by IST day, each with time, mode and status (dot + text).
-export function SessionAgenda({ sessions, show, hrefFor, empty }: SessionAgendaProps) {
+export function SessionAgenda({ sessions, show, hrefFor, roomBase, empty }: SessionAgendaProps) {
   if (sessions.length === 0) {
     return (
       <div className="glass-regular rounded-card">
@@ -73,7 +75,12 @@ export function SessionAgenda({ sessions, show, hrefFor, empty }: SessionAgendaP
                   ) : (
                     body
                   )}
-                  {show.link && s.mode === "online" && s.meetingUrl && s.status === "scheduled" && (
+                  {show.link && roomBase && s.mode === "online" && s.useRoom && s.status === "scheduled" && (
+                    <Link href={`${roomBase}/${s.id}/room`} className="inline-flex w-fit min-h-11 items-center text-sm text-brand-accent">
+                      Join room
+                    </Link>
+                  )}
+                  {show.link && s.mode === "online" && !s.useRoom && s.meetingUrl && s.status === "scheduled" && (
                     <a href={s.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit min-h-11 items-center text-sm text-brand-accent">
                       Join meeting <span className="sr-only">(opens in a new tab)</span>
                     </a>

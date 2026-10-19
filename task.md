@@ -886,7 +886,7 @@ Storage tables; the real upload/download round trip needs a Supabase project):
 - a draft may be empty; publishing needs text, a link or a file
 **Tests:** 315 database checks; 608 app tests.
 
-## T094 — Live meeting rooms with LiveKit (WebRTC) — P1 — `[ ]`
+## T094 — Live meeting rooms with LiveKit (WebRTC) — P1 — `[-]`
 **Spec:** `specs.md` §8a.4h. **Decided 2026-10-19:** LiveKit (open source; LiveKit Cloud, India
 region).
 **Requirements:**
@@ -899,6 +899,23 @@ region).
 - Online sessions default to a room; a pasted link remains as a fallback.
 **Acceptance:** `specs.md` §8a.4h. Tests cover token scope (outsider, cancelled, outside window).
 **Needs:** a LiveKit Cloud project (free tier). Local testing works with `livekit-server --dev`.
+**Status:** built and tested offline (tokens and webhook signatures verified with the real LiveKit
+SDK and a test secret; the live call needs a LiveKit project):
+- `0029_live_rooms.sql`: `sessions.use_room` (default for online sessions; a pasted link remains);
+  `room_access()` (mentor still teaching the batch = host; students on the session with consent;
+  never cancelled; 15 min before to 30 min after); `session_room_presence` and service-role-only
+  `record_room_presence()` that marks students present from the room (never overriding a mentor's
+  mark)
+- fixed two existing bugs found here: the online-session constraint let a session through with no
+  link (NULL passes a CHECK), and creating a session through the API failed because its read
+  policy couldn't see the just-inserted row
+- server: 10-minute join tokens for one room (`lib/server/rooms`), host-only mute/remove,
+  `/api/livekit/webhook` (signature-checked) for attendance
+- UI: `/student/sessions/[id]/room`, `/mentor/sessions/[id]/room` (LiveKit's VideoConference: camera,
+  mic, screen share, chat; students join muted; host panel to mute/remove); "Join room" on session
+  lists; session form chooses built-in room or a link; Permissions-Policy allows camera, mic and
+  screen share for this site only
+**Tests:** 335 database checks; 620 app tests.
 
 ## T095 — Session recordings — P2 (PRD: after the MVP) — `[ ]`
 **Spec:** `specs.md` §8a.4h. **Depends on:** T093, T094. **Decided 2026-10-19:** record sessions.

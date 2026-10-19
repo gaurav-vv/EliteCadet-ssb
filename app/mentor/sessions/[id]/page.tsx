@@ -57,7 +57,7 @@ export default async function MentorSessionPage({ params, searchParams }: { para
           </div>
         )}
       </div>
-      <SessionAgenda sessions={[s]} show={{ batch: true, link: true }} empty={{ title: "", description: "" }} />
+      <SessionAgenda sessions={[s]} show={{ batch: true, link: true }} roomBase="/mentor/sessions" empty={{ title: "", description: "" }} />
       {s.status !== "cancelled" && roster.ok && roster.data && roster.data.length > 0 && (
         <section aria-labelledby="briefings-heading" className="flex flex-col gap-3">
           <div>
@@ -98,6 +98,7 @@ export default async function MentorSessionPage({ params, searchParams }: { para
               startTime: start.time,
               endTime: end.time,
               mode: s.mode,
+              useRoom: s.useRoom,
               meetingUrl: s.meetingUrl ?? "",
               location: s.location ?? "",
               forWholeBatch: s.forWholeBatch,
