@@ -1103,13 +1103,13 @@ FR-AI-01/02.
 - legal placeholders + legal review — **blocks the pilot** (owner)
 - T100 staging, production hosts, backups, monitoring, SMTP, CAPTCHA — owner, see the runbook
 - full Content-Security-Policy with nonces
-- the header search box is not wired to anything yet — wire per section or hide
-- move the remaining screens' strings (academy navigation first) into the dictionary; Hindi
+- ~~the header search box is not wired to anything yet~~ — done: it opens each role's main list (library, mentees, students, users) with `?q=`
+- move the remaining screens' strings into the dictionary (academy navigation done); Hindi
   translation by a translator
 - `import "server-only"` guards (needs the `server-only` package)
 - co-mentors can edit each other's assessments and feedback in a shared batch — confirm intended
-- suspending an academy narrows its members' access in the database but does not block their
-  sign-in; suspend members individually if needed
+- ~~suspending an academy does not block its members' sign-in~~ — done: members are blocked with
+  the academy and unblocked on reactivation unless suspended individually
 - T064 performance numbers once deployed
 
 **Tests:** 285 database checks; 60 worker tests; 593 app tests.

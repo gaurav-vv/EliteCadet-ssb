@@ -21,6 +21,8 @@ interface WorkspaceHeaderProps {
   roleLabel: string;
   searchPlaceholder: string;
   searchLabel: string;
+  /** The list page the header search opens, with ?q= (T109: the search used to do nothing). */
+  searchHref: string;
   profileHref: string;
   profileLabel: string;
   // Hamburger + drawer, shown below md (see WorkspaceMobileNav).
@@ -35,20 +37,25 @@ function initialsOf(name: string): string {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-export function WorkspaceHeader({ displayName, userName, roleLabel, searchPlaceholder, searchLabel, profileHref, profileLabel, mobileNav, unreadCount, notificationsHref }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ displayName, userName, roleLabel, searchPlaceholder, searchLabel, searchHref, profileHref, profileLabel, mobileNav, unreadCount, notificationsHref }: WorkspaceHeaderProps) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-hairline bg-white/90 px-4 backdrop-blur-sm sm:px-6">
       {mobileNav}
 
-      <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-pill border border-hairline bg-white px-4 focus-within:border-brand-accent focus-within:ring-2 focus-within:ring-brand-accent sm:max-w-md">
-        <Search aria-hidden="true" size={16} className="shrink-0 text-ink-secondary" />
-        <span className="sr-only">{searchLabel}</span>
-        <Input
-          type="search"
-          placeholder={searchPlaceholder}
-          className="h-auto border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0"
-        />
-      </label>
+      <form role="search" action={searchHref} method="get" className="flex min-w-0 flex-1 sm:max-w-md">
+        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-pill border border-hairline bg-white px-4 focus-within:border-brand-accent focus-within:ring-2 focus-within:ring-brand-accent">
+          <Search aria-hidden="true" size={16} className="shrink-0 text-ink-secondary" />
+          <span className="sr-only">{searchLabel}</span>
+          <Input
+            type="search"
+            name="q"
+            maxLength={80}
+            enterKeyHint="search"
+            placeholder={searchPlaceholder}
+            className="h-auto border-0 bg-transparent p-0 text-sm shadow-none focus-visible:outline-none focus-visible:ring-0"
+          />
+        </label>
+      </form>
 
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <NotificationBell unreadCount={unreadCount} allHref={notificationsHref} />

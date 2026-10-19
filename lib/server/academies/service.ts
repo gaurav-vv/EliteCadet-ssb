@@ -5,7 +5,7 @@ import { authorize, getActor, isGuardFailure } from "@/lib/server/auth/guard";
 import * as repo from "@/lib/server/academies/repository";
 import { ACADEMY_PAGE_SIZE, isAcademyStatus, isMemberRole, validateAcademyInput, type AcademyFieldErrors } from "@/lib/server/academies/validation";
 import { can } from "@/lib/server/permissions/rbac";
-import { findAuditForTarget, insertAudit } from "@/lib/server/users/repository";
+import { findAuditForTarget, insertAudit, setSignInBlocked } from "@/lib/server/users/repository";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { checkAcademyChange, isUuid } from "@/lib/server/users/validation";
 import { ROLE_LABELS } from "@/types/auth";
@@ -117,12 +117,17 @@ export async function changeAcademyStatus(id: string, status: unknown): Promise<
   const updated = await repo.updateAcademy(id, { status });
   if (updated.error) return mapDbError(updated.error, "We couldn't change the academy's status. Please try again.");
   if (updated.data === 0) return fail("not_found", NOT_FOUND);
+  // Members' sign-in follows the academy (security follow-up, T109). On
+  // reactivation, anyone suspended individually stays blocked.
+  const members = await repo.findMembers(id);
+  const affected = (members.data ?? []).filter((m) => status === "suspended" || m.status === "active");
+  const results = await Promise.all(affected.map((m) => setSignInBlocked(m.id, status === "suspended")));
   await insertAudit({
     actorId: actor.id,
     action: status === "suspended" ? "academy.suspended" : "academy.reactivated",
     targetType: "academy",
     targetId: id,
-    details: { summary: status === "suspended" ? "Academy suspended" : "Academy reactivated" },
+    details: { summary: status === "suspended" ? "Academy suspended" : "Academy reactivated", signInUpdated: results.filter(Boolean).length, signInFailed: results.filter((r) => !r).length + (members.error ? 1 : 0) },
   });
   return { ok: true, data: null };
 }

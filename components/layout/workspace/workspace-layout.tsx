@@ -18,6 +18,7 @@ interface WorkspaceLayoutProps {
   contextName: string;
   searchPlaceholder: string;
   searchLabel: string;
+  searchHref: string;
   profileHref: string;
   profileLabel: string;
   // Unread badge on the bell (the role layout reads it server-side).
@@ -40,6 +41,7 @@ export function WorkspaceLayout({
   contextName,
   searchPlaceholder,
   searchLabel,
+  searchHref,
   profileHref,
   profileLabel,
   unreadCount = 0,
@@ -73,6 +75,7 @@ export function WorkspaceLayout({
           roleLabel={roleLabel}
           searchPlaceholder={searchPlaceholder}
           searchLabel={searchLabel}
+          searchHref={searchHref}
           profileHref={profileHref}
           profileLabel={profileLabel}
           unreadCount={unreadCount}

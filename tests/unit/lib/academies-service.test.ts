@@ -24,9 +24,11 @@ vi.mock("@/lib/server/academies/repository", () => ({
 vi.mock("@/lib/server/users/repository", () => ({
   insertAudit: vi.fn().mockResolvedValue({ data: null, error: null }),
   findAuditForTarget: vi.fn().mockResolvedValue({ data: [], error: null }),
+  setSignInBlocked: vi.fn().mockResolvedValue(true),
 }));
 
 import { authorize, getActor } from "@/lib/server/auth/guard";
+import { setSignInBlocked } from "@/lib/server/users/repository";
 import * as repo from "@/lib/server/academies/repository";
 import * as service from "@/lib/server/academies/service";
 import { insertAudit } from "@/lib/server/users/repository";
@@ -82,7 +84,10 @@ describe("createAcademy", () => {
 });
 
 describe("changeAcademyStatus", () => {
-  beforeEach(() => vi.mocked(authorize).mockResolvedValue(superActor));
+  beforeEach(() => {
+    vi.mocked(authorize).mockResolvedValue(superActor);
+    vi.mocked(repo.findMembers).mockResolvedValue({ data: [], error: null });
+  });
 
   it("suspends and audits", async () => {
     vi.mocked(repo.findAcademyById).mockResolvedValue({ data: academy, error: null });
@@ -90,6 +95,23 @@ describe("changeAcademyStatus", () => {
     expect((await service.changeAcademyStatus(AC, "suspended")).ok).toBe(true);
     expect(repo.updateAcademy).toHaveBeenCalledWith(AC, { status: "suspended" });
     expect(insertAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "academy.suspended" }));
+  });
+
+  it("blocks members' sign-in on suspension; reactivation leaves individually suspended members blocked", async () => {
+    const members = [
+      { id: "m1", fullName: "A", email: null, role: "mentor", status: "active" },
+      { id: "m2", fullName: "B", email: null, role: "student", status: "suspended" },
+    ];
+    vi.mocked(repo.findMembers).mockResolvedValue({ data: members, error: null } as never);
+    vi.mocked(repo.updateAcademy).mockResolvedValue({ data: 1, error: null });
+    vi.mocked(setSignInBlocked).mockClear();
+    vi.mocked(repo.findAcademyById).mockResolvedValue({ data: academy, error: null });
+    await service.changeAcademyStatus(AC, "suspended");
+    expect(vi.mocked(setSignInBlocked).mock.calls).toEqual([["m1", true], ["m2", true]]);
+    vi.mocked(setSignInBlocked).mockClear();
+    vi.mocked(repo.findAcademyById).mockResolvedValue({ data: { ...academy, status: "suspended" }, error: null });
+    await service.changeAcademyStatus(AC, "active");
+    expect(vi.mocked(setSignInBlocked).mock.calls).toEqual([["m1", false]]);
   });
 
   it("rejects an invalid status and a no-op", async () => {

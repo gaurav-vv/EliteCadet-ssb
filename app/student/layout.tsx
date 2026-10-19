@@ -39,8 +39,9 @@ export default async function StudentLayout({ children }: { children: React.Reac
       userName={name}
       displayName={name}
       contextName="Student"
-      searchPlaceholder="Search practice, resources, news…"
-      searchLabel="Search practice, resources and news"
+      searchPlaceholder="Search the library…"
+      searchLabel="Search the library"
+      searchHref="/student/library"
       profileHref="/student/profile"
       profileLabel="Profile"
       unreadCount={unreadCount}

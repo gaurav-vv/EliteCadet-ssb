@@ -31,6 +31,7 @@ export default async function MentorLayout({ children }: { children: React.React
       contextName="Mentor"
       searchPlaceholder="Search mentees…"
       searchLabel="Search mentees"
+      searchHref="/mentor/mentees"
       profileHref="/mentor/profile"
       profileLabel="Profile"
       unreadCount={unreadCount}

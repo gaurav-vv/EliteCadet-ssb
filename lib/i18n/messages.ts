@@ -3,7 +3,7 @@
 // the page is marked lang="hi" only once every key is translated, so screen
 // readers never read English text with Hindi pronunciation. Screens move
 // their strings here gradually (shell, navigation, AI Mentor and consent
-// first); see task.md T109.
+// first, academy navigation since); see task.md T109.
 
 export const en = {
   "shell.skip": "Skip to main content",
@@ -30,6 +30,14 @@ export const en = {
   "nav.courses": "Courses",
   "nav.practiceBanks": "Practice Banks",
   "nav.analytics": "Analytics",
+  "nav.students": "Students",
+  "nav.batches": "Batches",
+  "nav.mentors": "Mentors",
+  "nav.performance": "Performance",
+  "nav.activities": "Activities",
+  "nav.reports": "Reports",
+  "nav.notifications": "Notifications",
+  "nav.settings": "Settings",
 
   "aiMentor.label": "AI Mentor · AI-generated guidance, not an SSB assessment",
   "aiMentor.retention": "Conversations are kept for 180 days after your last message, then deleted. You can delete one at any time.",

@@ -1905,6 +1905,23 @@ What remains:
 Next task:
 - T100 — Staging environment live (needs the owner's Supabase and Anthropic keys), then the pilot
 
+Date: 2026-10-19
+Task: T109 follow-ups (no keys needed)
+Status: VERIFIED offline
+
+What changed:
+- Header search now works: a GET form to each role's main list with `?q=` (student library, mentees, academy students, users)
+- Academy navigation labels moved into `lib/i18n/messages.ts`
+- Suspending an academy blocks its members' sign-in; reactivating unblocks those not suspended individually (audited with counts)
+- Tests: app 594 (1 new)
+
+What remains:
+- Keys for T100 (none in `.env.local` / `worker/.env` yet); legal placeholders (B7)
+- Decision: may co-mentors in one batch edit each other's assessments and feedback?
+
+Next task:
+- T100 when keys arrive; meanwhile Phase 2 (T093 file materials, T094 video rooms) can be built offline
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

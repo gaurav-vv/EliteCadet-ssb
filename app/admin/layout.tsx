@@ -32,6 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       contextName="Platform"
       searchPlaceholder="Search users…"
       searchLabel="Search users"
+      searchHref="/admin/users"
       profileHref={`/admin/users/${actor.id}`}
       profileLabel="My account"
       unreadCount={unreadCount}
