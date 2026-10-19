@@ -7,6 +7,8 @@ import { MentorChat } from "@/components/ai-mentor/mentor-chat";
 import { ListPanel, ListRow } from "@/components/ui/list-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { getConversation, listConversations } from "@/lib/server/ai-mentor/service";
+import { getMyPreferences } from "@/lib/server/student/preferences";
+import { toLocale } from "@/lib/i18n/messages";
 import { formatIstDay } from "@/lib/server/sessions/validation";
 import { AI_MENTOR_RETENTION } from "@/types/ai-mentor";
 
@@ -14,7 +16,8 @@ export const metadata: Metadata = { title: "AI Mentor" };
 
 export default async function AiMentorPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const { c } = await searchParams;
-  const [list, current] = await Promise.all([listConversations(), c ? getConversation(c) : Promise.resolve(null)]);
+  const [list, current, prefs] = await Promise.all([listConversations(), c ? getConversation(c) : Promise.resolve(null), getMyPreferences()]);
+  const locale = toLocale(prefs.ok ? prefs.data?.preferredLanguage : "en");
   if (current && !current.ok && current.error?.code === "not_found") notFound();
   return (
     <div className="flex flex-col gap-6 pb-10">
@@ -51,7 +54,7 @@ export default async function AiMentorPage({ searchParams }: { searchParams: Pro
                   <DeleteConversation id={current.data.id} />
                 </div>
               )}
-              <MentorChat key={current?.data?.id ?? "new"} conversation={current?.data ?? null} />
+              <MentorChat key={current?.data?.id ?? "new"} conversation={current?.data ?? null} locale={locale} />
             </>
           )}
         </section>

@@ -303,6 +303,21 @@ implicit.
 | AIM-05 | Chats are the student's own; mentors see only escalated questions; other academies see nothing | P0 | `VERIFIED` (`workflow-check.sql`, `ai-mentor-service.test.ts`) | Read as other roles | Nothing visible |
 | AIM-06 | A failed reply keeps the question and can be retried; one reply at a time; 30 questions a day | P0 | `VERIFIED` (`workflow-check.sql`, `mentor-chat.test.tsx`) | Kill the AI job | "Try again" works |
 | AIM-07 | Retention: delete removes the conversation, its escalations and job copies; idle conversations purged after 180 days | P0 | `VERIFIED` (`workflow-check.sql`) | Delete / run the purge | Gone |
+
+### 2q. Consent and hardening (T109)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| CON-01 | A new student gives a date of birth first; under-18s cannot save anything, use AI or take the diagnostic until consent is recorded | P0 | `VERIFIED` (`workflow-check.sql`, `consent-service.test.ts`) | Sign up aged 16 | Paused on "Waiting for your guardian's consent" |
+| CON-02 | Only the student's own Academy Admin (or a super admin) records, withdraws or corrects, with a parent/guardian and a signed form; every change audited | P0 | `VERIFIED` (`workflow-check.sql`, `consent-service.test.ts`) | Try as mentor / other academy | Refused |
+| SEC-01 | Moving a user's academy or role removes their batch memberships; stale rows never grant access | P0 | `VERIFIED` (`workflow-check.sql`) | Move a mentor | Old students unreachable |
+| SEC-02 | Suspended accounts/academies lose database access through the helpers; suspension also blocks sign-in | P0 | `VERIFIED` (`workflow-check.sql`, `users-service.test.ts`); MANUAL on staging for the Auth ban | Suspend a mentor | No mentee access; can't sign in |
+| SEC-03 | A mentor removed from a batch loses its briefings, even for their own sessions | P1 | `VERIFIED` (`workflow-check.sql`) | Remove, then open briefing | Not found |
+| SEC-04 | Invites never apply metadata chosen by an existing account's owner | P0 | `VERIFIED` (`workflow-check.sql`) | Invite an existing account | Stays a student, no academy |
+| SEC-05 | Daily AI caps: 10 AI interviews, 20 psychology evaluations, 30 AI Mentor questions | P1 | `VERIFIED` (`workflow-check.sql`) | Exceed the cap | Refused / not queued; answers kept |
+| SEC-06 | Security headers on every response (frame-ancestors none, HSTS, nosniff, referrer policy) | P1 | `VERIFIED` (curl against `next dev`) | `curl -I /` | Headers present |
+| UX-01 | A dropped connection on any submit keeps the input and shows a plain message | P0 | `VERIFIED` (`consent-service.test.ts` safeAction; code review of each form) | Go offline, submit | Message; input kept |
+| UX-02 | No horizontal overflow at 320px on public and auth pages | P0 | `VERIFIED` (Chrome at 320px: `/`, `/login`, `/signup`, `/forgot-password`, `/privacy`, `/terms`, `/request-demo`) | — | Overflow 0 |
 ---
 
 ## 3. Academy isolation / IDOR

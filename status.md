@@ -255,6 +255,15 @@ Finalise when document / audio / resource workflows are implemented. Not blockin
 ### B6 — Payments — `DEFERRED`
 Not required to validate the MVP. Pricing page shows information and CTAs only.
 
+### B7 — Legal review of the privacy notice and terms — `BLOCKED` (owner)
+`/privacy` and `/terms` are written but contain `[placeholders]` (legal entity, address, Grievance
+Officer, providers, retention after closure, jurisdiction) and need a DPDP-aware legal review.
+**Blocks:** the pilot launch.
+
+### B8 — Production accounts and keys — `BLOCKED` (owner)
+Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
+`docs/ops/production-runbook.md`. **Blocks:** T100 and the pilot.
+
 ---
 
 ## 8. Decisions Register
@@ -314,6 +323,10 @@ Not required to validate the MVP. Pricing page shows information and CTAs only.
 | 2026-10-19 | **Lessons are versioned; only drafts can change, and a different super admin must approve** (T106). The rule lives in the database (`guard_lesson_version` trigger + `transition_lesson_version`), not the UI, so no client can bypass it. Publishing a new version retires the old one; a student's completion keeps the version they read and is shown as "updated" until they re-read. Lesson text is plain text with two conventions (`## `, `- `) rendered as React, so lessons cannot carry markup; video is embedded only from YouTube (nocookie) or Vimeo (dnt) | PRD §14.4, FR-CONT-01 |
 | 2026-10-19 | **Mentor ratings use the readiness dimensions and lead over AI; briefings are facts first, AI second** (T107). A review rates the readiness areas it shows (dimension → evidence → rating → recommendation); ratings are stored on the review, shown to the student as the mentor's evaluation, and counted by readiness next to AI feedback, with the mentor leading once there are two mentor items (PRD §12.12). A briefing's facts are gathered by the database, are the AI's only input, and are always shown; the AI summary is labelled "AI-prepared briefing", ties every focus point to a fact, and when it fails the mentor still has the facts. Briefings are visible only to the session's mentor, and are reused for six hours | PRD §5.3, §12.12; FR-MENT-01/02 |
 | 2026-10-19 | **The AI Mentor runs through the worker queue, answers only from retrieved lessons and the student's own records, and keeps memory to an explicit policy** (T108). Same architecture as the interview: the Claude key stays in the worker; the page polls every 2 s while a reply is pending. Retrieval is Postgres full-text search over live lesson versions (no embeddings yet: enough for a pilot's lesson count, no extra service). Memory: working = question + last 8 messages; session = the conversation, kept 180 days after the last message or until the student deletes it (with job copies); learner = gathered fresh per question, never stored as AI memory; knowledge = published lessons; job inputs emptied after 30 days. Mentors see only questions the student chooses to send them. 30 questions a day, one reply at a time | PRD §12.1, §12.7, §12.11–12.12; FR-AI-01/02; specs.md §0.5 |
+| 2026-10-19 | **Guardian consent is collected by the academy and enforced by the database** (owner decision, T109). Every student gives a date of birth first; under-18s can sign in but every write to their preparation data is refused (trigger) until their Academy Admin records a signed parent/guardian form (who, relationship, paper or digital). Withdrawal pauses the student again; corrections are audited. Staff and the worker are never blocked | DPDP Act 2023 s.9; specs.md §0.5 |
+| 2026-10-19 | **Hindi-ready, not translated, for the pilot** (owner decision, T109). One typed dictionary (`lib/i18n/messages.ts`), no new library; English is the source, Hindi falls back key by key, and a page is marked `lang="hi"` only when every key is translated. Screens move their strings gradually | specs.md §0.5 |
+| 2026-10-19 | **Suspension blocks sign-in at Supabase Auth; the database helpers also require an active account and academy** (security audit, T109). `current_user_role()` was deliberately NOT changed to return null for suspended users: many functions compare it with `<>`, and a null there would skip the check rather than refuse | AGENTS.md §10 |
+| 2026-10-19 | **Touch targets: 44px on touch screens only** (`pointer-coarse:` in the button/input/select primitives), keeping desktop density; this applies §7.10 rather than changing the design system | AGENTS.md §7.10 |
 
 ---
 
@@ -1873,6 +1886,24 @@ What remains:
 
 Next task:
 - T109 — MVP hardening + pilot launch
+
+Date: 2026-10-19
+Task: T109 — MVP hardening + pilot launch (code side)
+Status: Code side complete; VERIFIED offline (local Postgres 17, fake model, Chrome at 320px). Launch steps are the owner's (docs/ops/production-runbook.md)
+
+What changed:
+- Audits T060/T061/T062/T063/T065 (static review by three parallel read-only audits, then fixes and checks)
+- `0025_guardian_consent.sql`: `student_consents`, `consent_status`, a consent gate trigger on every student-written table, `set_my_date_of_birth`, `record_guardian_consent`, `withdraw_guardian_consent`, `correct_date_of_birth`, notifications; pg_cron schedule for the AI Mentor purge
+- `0026_security_hardening.sql`: membership cleanup on role/academy moves; active-account and same-academy checks in the membership helpers; briefings need current batch membership; invite metadata trusted only for brand-new accounts; daily AI caps; DB length limits; generic add-student refusal; helper functions no longer anonymous
+- App: consent screens (`/onboarding/consent`, Academy student page panel); `/privacy`, `/terms`; error boundaries, 404, loading shells; `safeAction` on every flagged form; focus ring, text-grade status colours, touch targets, dialog scroll, skip link, 320px fixes; security headers; suspension blocks sign-in; `NEXT_PUBLIC_SITE_URL` for invites; `lib/i18n/messages.ts`
+- Tests: app 593 (8 new), worker 60, database 285 (44 new); screenshots in `docs/screenshots/t109/`
+
+What remains:
+- Owner: fill the legal placeholders and get them reviewed (blocks the pilot); keys and hosts (T100); backups, monitoring, SMTP, CAPTCHA, pg_cron (runbook)
+- Tracked follow-ups in task.md T109 (full CSP, header search, remaining i18n, server-only guards, co-mentor edits, academy-suspension sign-in, T064)
+
+Next task:
+- T100 — Staging environment live (needs the owner's Supabase and Anthropic keys), then the pilot
 
 ## 14. North Star
 

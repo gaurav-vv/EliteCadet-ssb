@@ -69,7 +69,7 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
   }
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-8 py-10">
+    <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
       <div className="flex flex-col gap-1 text-center">
         <h1 className="text-xl font-semibold text-ink">Create your account</h1>
         <p className="text-sm text-ink-secondary">Start preparing, or set up your academy.</p>
@@ -81,7 +81,7 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
         </Alert>
       )}
 
-      <div className="flex justify-center gap-2" role="radiogroup" aria-label="Account type">
+      <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Account type">
         <FilterChip label="I'm a student" selected={role === "student"} onClick={() => setRole("student")} />
         <FilterChip
           label="I run an academy"

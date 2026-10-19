@@ -687,5 +687,86 @@ reset role;
 -- Staff and the worker are never blocked by a student's consent state.
 update public.student_consents set withdrawn_at = null, recorded_at = null, guardian_name = null, consent_method = null, guardian_relationship = null, date_of_birth = (current_date - interval '15 years')::date where student_id = :'S4';
 select t.eq(t.affected(format('update public.student_profiles set goals = ''x'' where user_id = %L', :'S4')), 1, 'the database owner (worker) can still write');
+-- ---------- 19. Security hardening (0026) ----------
+-- A mentor who moves academy loses their old batches at once.
+\set MENT_C '00000000-0000-4000-8000-0000000000a6'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'MENT_C', 'mentc@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb, '{"full_name":"Mentor C"}');
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_C');
+select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 1, 'a batch mentor reads their mentee');
+reset role;
+select set_config('app.trusted_change', 'on', false);
+update public.profiles set academy_id = :'AC_B' where id = :'MENT_C';
+select set_config('app.trusted_change', 'off', false);
+select t.eq((select count(*) from public.batch_mentors where mentor_id = :'MENT_C'), 0, 'moving academy removes the old batch memberships');
+select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 0, '...so the old academy''s students are out of reach');
+select t.eq((select count(*) from public.ai_evaluations where student_id = :'S1'), 0, '...including their AI feedback');
+reset role;
+-- Even a stale membership row never grants access across academies.
+alter table public.batch_mentors disable trigger user;
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_C');
+alter table public.batch_mentors enable trigger user;
+select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') or public.is_batch_mentor(:'BA') then 1 else 0 end, 0, 'a membership row in another academy''s batch is ignored');
+reset role;
+delete from public.batch_mentors where mentor_id = :'MENT_C';
+-- Suspension.
+select set_config('app.trusted_change', 'on', false);
+update public.profiles set status = 'suspended' where id = :'MENT_A';
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 0, 'a suspended mentor loses mentee access in the database');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S1'), '...and briefings');
+reset role;
+update public.profiles set status = 'active' where id = :'MENT_A';
+select set_config('app.trusted_change', 'off', false);
+select set_config('request.jwt.claim.sub', '', false);
+update public.academies set status = 'suspended' where id = :'AC_A';
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.eq(case when public.current_admin_academy_id() is null then 1 else 0 end, 1, 'a suspended academy''s admin loses admin scope');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 0, '...and its mentors lose mentee access');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+update public.academies set status = 'active' where id = :'AC_A';
+-- A mentor removed from a batch loses that batch's briefings, even for their own sessions.
+delete from public.batch_mentors where batch_id = :'BA' and mentor_id = :'MENT_A';
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails(format('select * from public.session_briefing_roster(%L)', :'SES_WHOLE'), 'a removed mentor cannot list the session''s students');
+select t.eq((select count(*) from public.session_briefings where session_id = :'SES_WHOLE'), 0, '...or read its briefings');
+reset role;
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_A');
+-- Invites never apply metadata chosen by an existing account's owner.
+\set EVIL2 '00000000-0000-4000-8000-0000000000fe'
+insert into auth.users (id, email, raw_user_meta_data) values (:'EVIL2', 'evil2@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb);
+update auth.users set invited_at = now() where id = :'EVIL2';
+select t.eq((select count(*) from public.profiles where id = :'EVIL2' and role = 'student' and academy_id is null), 1, 'inviting an existing account does not make it a mentor of the academy it named');
+-- Daily caps on AI cost.
+insert into public.student_consents (student_id, date_of_birth) values ('00000000-0000-4000-8000-0000000000ff', '2000-01-01') on conflict do nothing;
+insert into public.interview_sessions (student_id, mode, max_questions) select :'S3', 'guided', 5 from generate_series(1, 10);
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.fails('select public.start_interview_session(''guided'', null, ''{}'')', 'an 11th AI interview in a day is refused');
+reset role;
+insert into public.ai_jobs (kind, subject_type, subject_id, student_id, rubric_id, rubric_version, input) select 'evaluation', 'practice_attempt', gen_random_uuid(), :'S3', 'psychology-wat', 1, '{"items":[]}' from generate_series(1, 25);
+select t.eq((select count(*) from public.ai_jobs where student_id = :'S3' and rubric_id like 'psychology-%' and created_at > now() - interval '1 day'), 20, 'psychology AI evaluations stop at 20 a day');
+delete from public.ai_jobs where student_id = :'S3' and rubric_id like 'psychology-%';
+delete from public.interview_sessions where student_id = :'S3';
+-- Length limits hold for direct API writes.
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('update public.profiles set full_name = %L where id = %L', repeat('x', 500), :'S2'), 'a 500-character name is refused');
+reset role;
+-- Adding a student by email reveals nothing about other academies.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails('select * from public.academy_add_student(''s3@x.test'')', 'another academy''s student cannot be added');
+select t.fails('select * from public.academy_add_student(''mentb@x.test'')', 'a non-student cannot be added');
+reset role;
+-- Lookup helpers are not callable anonymously.
+grant usage on schema t to anon;
+grant execute on all functions in schema t to anon;
+set role anon;
+select t.fails(format('select public.batch_academy(%L)', :'BA'), 'anonymous callers cannot use lookup helpers');
+reset role;
+
 \echo
 \echo ALL CHECKS PASSED

@@ -24,7 +24,8 @@ async function superAdmin() {
 // your own lesson"); pass those through, map anything else.
 function explain<T>(error: { code?: string; message?: string } | null, fallback: string): ServiceResult<T> | null {
   if (!error) return null;
-  if (error.code === "23514" || error.code === "42501") return fail("validation_error", error.message ? error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." : fallback);
+  if ((error.code === "23514" || error.code === "42501") && error.message && !/violates|relation|policy|constraint|permission denied/i.test(error.message)) return fail("validation_error", error.message.charAt(0).toUpperCase() + error.message.slice(1) + ".");
+  if (error.code === "23514") return fail("validation_error", fallback);
   return mapDbError(error, fallback);
 }
 

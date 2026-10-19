@@ -468,22 +468,26 @@ chart.
 
 # Phase 6 — Cross-Cutting Quality
 
-## T060 — Authorization audit — P0 — `[ ]`
+## T060 — Authorization audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 **Covers:** role permissions, resource ownership, academy isolation, direct URL access, manipulated
 IDs, expired sessions.
 **Acceptance:** every finding is either fixed or filed as a P0 bug in `status.md`. No client-only
 control remains on a sensitive path.
 **Tests:** the full security set in `AGENTS.md` §17.
 
-## T061 — State audit — P0 — `[ ]`
+## T061 — State audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 For every major feature: loading, empty, error, success, retry/recovery.
 **Acceptance:** no feature reaches production with an undefined state; no raw technical error surfaces.
 
-## T062 — Responsive audit — P0 — `[ ]`
+## T062 — Responsive audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 Desktop, laptop, tablet, mobile; navigation, capsules, tables, charts, forms, dialogs.
 **Acceptance:** no horizontal overflow at 320px; capsules adapt rather than shrink.
 
-## T063 — Accessibility audit — P0 — `[ ]`
+## T063 — Accessibility audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 Keyboard, focus, labels, semantic headings, button names, contrast (with glass applied), screen-reader
 structure, non-colour status, touch targets, reduced motion.
 **Acceptance:** no critical action or status depends on colour alone; all interactive capsules are
@@ -494,7 +498,8 @@ Initial load, dashboard requests, duplicate requests, large lists, charts, image
 blur cost (no stacked or animated `backdrop-filter`).
 **Acceptance:** measured numbers recorded in `status.md`; no invented targets.
 
-## T065 — Security audit — P0 — `[ ]`
+## T065 — Security audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 No committed secrets, environment variables checked, server-side authorization, input validation,
 cross-academy isolation, sensitive API responses, safe error messages, rate limiting where required.
 
@@ -1066,13 +1071,48 @@ FR-AI-01/02.
 
 **Tests:** 241 database checks; 60 worker tests; 585 app tests.
 
-## T109 — MVP hardening + pilot launch — P0 — `[ ]`
+## T109 — MVP hardening + pilot launch — P0 — `[-]`
 - Run the audits: T060–T065 (authorization, state, responsive, accessibility, performance,
   security).
 - Hindi-ready UI strings.
 - Production environment with backups, monitoring and SMTP.
 - Privacy policy, terms and consent (students may be under 18).
 - Pilot with one academy.
+**Status:** code side done and verified offline; launch steps need the owner (docs/ops/production-runbook.md):
+- audits T060/T061/T062/T063/T065 run (static review + checks); every P0/P1 finding fixed or
+  tracked below; T064 needs a deployed environment to measure
+- guardian consent (`0025`): date of birth first; under-18s paused until their Academy Admin
+  records a signed parent/guardian form; enforced by a database trigger on every table a student
+  writes; audited; withdraw and date-of-birth correction
+- security (`0026` + app): memberships follow role/academy moves; helpers require an active
+  account and academy; suspension also blocks sign-in at Supabase Auth; removed mentors lose
+  briefings; invite metadata never applied to existing accounts; daily AI caps (10 interviews,
+  20 psychology evaluations); DB length limits; one message for add-student refusals; security
+  headers; invite links from `NEXT_PUBLIC_SITE_URL`; no raw constraint text in the UI
+- state: error boundaries per workspace, root 404 and global error; loading shells for student and
+  mentor; every flagged form survives a dropped connection (`lib/utils/safe-action.ts`)
+- accessibility/responsive: one focus ring (2px accent, 2px offset); text-grade status colours;
+  44px touch targets on touch screens; dialogs scroll; skip link; 320px fixes (auth pages, batch
+  names, metric labels, notification popover)
+- privacy notice and terms (`/privacy`, `/terms`) with owner placeholders; linked from sign-up and
+  the footer
+- Hindi-ready: `lib/i18n/messages.ts` (English source, Hindi falls back, `lang` only when complete);
+  shell, student/mentor/admin navigation, AI Mentor and consent strings moved
+- AI Mentor retention purge scheduled via `pg_cron` where enabled
+**Tracked follow-ups (not blocking the pilot unless noted):**
+- legal placeholders + legal review — **blocks the pilot** (owner)
+- T100 staging, production hosts, backups, monitoring, SMTP, CAPTCHA — owner, see the runbook
+- full Content-Security-Policy with nonces
+- the header search box is not wired to anything yet — wire per section or hide
+- move the remaining screens' strings (academy navigation first) into the dictionary; Hindi
+  translation by a translator
+- `import "server-only"` guards (needs the `server-only` package)
+- co-mentors can edit each other's assessments and feedback in a shared batch — confirm intended
+- suspending an academy narrows its members' access in the database but does not block their
+  sign-in; suspend members individually if needed
+- T064 performance numbers once deployed
+
+**Tests:** 285 database checks; 60 worker tests; 593 app tests.
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 

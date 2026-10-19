@@ -4,6 +4,7 @@ import { WorkspaceMobileNav } from "@/components/layout/workspace/workspace-mobi
 import { WorkspaceNavigation } from "@/components/layout/workspace/workspace-navigation";
 import { WorkspaceSidebarFooter } from "@/components/layout/workspace/workspace-sidebar-footer";
 import type { WorkspaceNavItem } from "@/lib/navigation/workspace";
+import { translator, type Locale } from "@/lib/i18n/messages";
 
 interface WorkspaceLayoutProps {
   // Under the wordmark and in the header: makes the signed-in role obvious.
@@ -21,6 +22,9 @@ interface WorkspaceLayoutProps {
   profileLabel: string;
   // Unread badge on the bell (the role layout reads it server-side).
   unreadCount?: number;
+  /** Strings come from the dictionary in this locale; `lang` is what the page actually reads in. */
+  locale?: Locale;
+  lang?: Locale;
   children: React.ReactNode;
 }
 
@@ -39,14 +43,17 @@ export function WorkspaceLayout({
   profileHref,
   profileLabel,
   unreadCount = 0,
+  locale = "en",
+  lang = "en",
   children,
 }: WorkspaceLayoutProps) {
+  const t = translator(locale);
   const homeHref = items[0]?.href ?? "/";
 
   return (
-    <div className="workspace-app flex min-h-screen">
-      <a href="#workspace-content" className="sr-only z-50 rounded-control bg-white px-4 py-3 text-sm text-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
-        Skip to main content
+    <div lang={lang} className="workspace-app flex min-h-screen">
+      <a href="#workspace-content" className="sr-only z-50 rounded-control bg-white text-sm text-ink shadow-md focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-4 focus:py-3">
+        {t("shell.skip")}
       </a>
       <aside
         aria-label={`${workspaceLabel} sidebar`}

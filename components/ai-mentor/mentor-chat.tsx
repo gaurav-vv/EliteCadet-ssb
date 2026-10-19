@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { askAction, escalateAction, rateAction, retryAction } from "@/lib/actions/ai-mentor";
-import { AI_MENTOR_LABEL, type MentorConversation, type MentorMessage } from "@/types/ai-mentor";
+import { translator, type Locale } from "@/lib/i18n/messages";
+import type { MentorConversation, MentorMessage } from "@/types/ai-mentor";
 
 const FROM: Record<MentorMessage["evidence"][number]["from"], string> = { lesson: "Lesson", your_progress: "Your progress", your_plan: "Your plan" };
-const STARTERS = ["What are the OLQs, and how are they assessed?", "What should I focus on this week, and why?", "How should I practise for the TAT?"];
+const STARTERS = ["aiMentor.starter1", "aiMentor.starter2", "aiMentor.starter3"] as const;
 
 type Result = { ok: boolean; error?: { message: string } };
 
@@ -52,7 +53,7 @@ function Why({ m }: { m: MentorMessage }) {
   );
 }
 
-function AssistantMessage({ m, onAct, pending }: { m: MentorMessage; onAct: (fn: () => Promise<Result>, done?: string) => void; pending: boolean }) {
+function AssistantMessage({ m, onAct, pending, label }: { m: MentorMessage; onAct: (fn: () => Promise<Result>, done?: string) => void; pending: boolean; label: string }) {
   if (m.status === "pending") {
     return (
       <div role="status" className="glass-regular flex items-center gap-2 rounded-card px-5 py-4 text-sm text-ink-secondary">
@@ -75,7 +76,7 @@ function AssistantMessage({ m, onAct, pending }: { m: MentorMessage; onAct: (fn:
     <article className="glass-regular flex flex-col gap-3 rounded-card px-5 py-4" aria-label="AI Mentor reply">
       <p className="inline-flex items-center gap-1.5 text-[12px] text-ink-secondary">
         <Sparkles aria-hidden="true" size={14} />
-        {AI_MENTOR_LABEL}
+        {label}
       </p>
       <p className="text-[15px] whitespace-pre-wrap text-ink">{m.body}</p>
       <Why m={m} />
@@ -100,7 +101,8 @@ function AssistantMessage({ m, onAct, pending }: { m: MentorMessage; onAct: (fn:
   );
 }
 
-export function MentorChat({ conversation }: { conversation: MentorConversation | null }) {
+export function MentorChat({ conversation, locale = "en" }: { conversation: MentorConversation | null; locale?: Locale }) {
+  const t = translator(locale);
   const router = useRouter();
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
@@ -148,12 +150,12 @@ export function MentorChat({ conversation }: { conversation: MentorConversation 
       {messages.length === 0 ? (
         <div className="glass-regular flex flex-col items-center gap-3 rounded-card px-6 py-8 text-center">
           <Sparkles aria-hidden="true" size={20} className="text-ink-secondary" />
-          <p className="text-[14px] font-semibold text-ink">Ask about your SSB preparation</p>
-          <p className="text-[13px] text-ink-secondary">Answers come from approved lessons and your own progress, with the evidence one tap away.</p>
+          <p className="text-[14px] font-semibold text-ink">{t("aiMentor.emptyTitle")}</p>
+          <p className="text-[13px] text-ink-secondary">{t("aiMentor.emptyBody")}</p>
           <div className="flex flex-wrap justify-center gap-2">
-            {STARTERS.map((s) => (
-              <Button key={s} type="button" variant="outline" className="min-h-11 rounded-pill text-[13px]" disabled={pending} onClick={() => void send(s)}>
-                {s}
+            {STARTERS.map((k) => (
+              <Button key={k} type="button" variant="outline" className="min-h-11 rounded-pill text-[13px]" disabled={pending} onClick={() => void send(t(k))}>
+                {t(k)}
               </Button>
             ))}
           </div>
@@ -176,7 +178,7 @@ export function MentorChat({ conversation }: { conversation: MentorConversation 
                   <p className="text-[15px] whitespace-pre-wrap text-ink">{m.body}</p>
                 </article>
               ) : (
-                <AssistantMessage m={m} onAct={(fn, done) => void act(fn, done)} pending={pending} />
+                <AssistantMessage m={m} onAct={(fn, done) => void act(fn, done)} pending={pending} label={t("aiMentor.label")} />
               )}
             </li>
           ))}
@@ -197,7 +199,7 @@ export function MentorChat({ conversation }: { conversation: MentorConversation 
           value={text}
           maxLength={2000}
           rows={3}
-          placeholder={waiting ? "Waiting for the reply…" : "Ask a question about your preparation"}
+          placeholder={waiting ? "Waiting for the reply…" : t("aiMentor.placeholder")}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -209,7 +211,7 @@ export function MentorChat({ conversation }: { conversation: MentorConversation 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[12px] text-ink-secondary">Enter to send · Shift+Enter for a new line</p>
           <Button type="submit" className="min-h-11" disabled={pending || waiting || text.trim().length < 2}>
-            {pending ? "Sending…" : "Send"}
+            {pending ? "Sending…" : t("aiMentor.send")}
           </Button>
         </div>
         {msg && (

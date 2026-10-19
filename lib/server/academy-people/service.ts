@@ -87,9 +87,8 @@ export async function addAcademyStudent(input: { email?: unknown; fullName?: unk
       return { ok: true, data: { id: invited.data.id, name: named.fullName, invited: true } };
     }
     case "23505":
-      return { ...fail("validation_error", "That student already belongs to another academy."), field: "email" };
     case "23514":
-      return { ...fail("validation_error", "That account isn't a student account."), field: "email" };
+      return { ...fail("validation_error", "That account can't be added to your academy. Ask the platform team if you think it should be."), field: "email" };
     default:
       return mapDbError(existing.error, "We couldn't add the student. Please try again.");
   }

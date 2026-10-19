@@ -8,6 +8,7 @@ import { isRole } from "@/lib/server/permissions/rbac";
 import { isUserStatus, sanitizeSearch, USER_PAGE_SIZE } from "@/lib/server/users/validation";
 import type { Role, UserStatus } from "@/types/auth";
 import type { AuditEntry, PlatformUserSummary, UserListParams, UserRecord } from "@/types/users";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface DbError {
   code?: string;
@@ -120,6 +121,21 @@ export async function updateUserStatus(id: string, status: UserStatus): Promise<
   const { data, error } = await supabase.from("profiles").update({ status }).eq("id", id).select("id");
   if (error) return { data: null, error };
   return { data: data?.length ?? 0, error: null };
+}
+
+// Suspension also blocks sign-in at Supabase Auth, so a suspended account
+// can't keep using the API with an old session (security audit, T109). The
+// ban lifts on reactivation. Returns false when it couldn't be applied.
+export async function setSignInBlocked(id: string, blocked: boolean): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: blocked ? "876000h" : "none" });
+    if (error) console.error("[users] sign-in block failed", { code: (error as { code?: string }).code });
+    return !error;
+  } catch (error) {
+    console.error("[users] admin client unavailable for sign-in block", { error: error instanceof Error ? error.name : "unknown" });
+    return false;
+  }
 }
 
 export async function insertAudit(entry: {

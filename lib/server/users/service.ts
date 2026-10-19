@@ -120,13 +120,14 @@ export async function changeUserStatus(targetId: string, newStatus: unknown): Pr
   const updated = await repo.updateUserStatus(targetId, check.status);
   if (updated.error) return mapDbError(updated.error, "We couldn't change this account's status. Please try again.");
   if (updated.data === 0) return fail("not_found", "We couldn't find that user.");
+  const signInBlocked = await repo.setSignInBlocked(targetId, check.status === "suspended");
 
   await repo.insertAudit({
     actorId: actor.id,
     action: check.status === "suspended" ? "user.suspended" : "user.reactivated",
     targetType: "user",
     targetId,
-    details: { summary: check.status === "suspended" ? "Account suspended" : "Account reactivated" },
+    details: { summary: check.status === "suspended" ? "Account suspended" : "Account reactivated", signInBlockUpdated: signInBlocked },
   });
   return { ok: true, data: null };
 }

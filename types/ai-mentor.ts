@@ -1,3 +1,5 @@
+import { en } from "@/lib/i18n/messages";
+
 // AI Mentor (T108, FR-AI-01/02): grounded chat for students, with the
 // evidence behind every reply and a path to a human mentor.
 
@@ -54,7 +56,7 @@ export interface MentorEscalation {
   answeredAt: string | null;
 }
 
-/** Shown wherever the AI Mentor speaks (specs.md §0.1). */
-export const AI_MENTOR_LABEL = "AI Mentor · AI-generated guidance, not an SSB assessment";
-export const AI_MENTOR_RETENTION = "Conversations are kept for 180 days after your last message, then deleted. You can delete one at any time.";
+/** Shown wherever the AI Mentor speaks (specs.md §0.1). The text lives in lib/i18n/messages.ts. */
+export const AI_MENTOR_LABEL = en["aiMentor.label"];
+export const AI_MENTOR_RETENTION = en["aiMentor.retention"];
 export const AI_MENTOR_DAILY_LIMIT = 30;

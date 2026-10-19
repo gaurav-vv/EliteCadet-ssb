@@ -15,6 +15,7 @@ vi.mock("@/lib/server/users/repository", () => ({
   findRecentUsers: vi.fn(),
   updateUserRole: vi.fn(),
   updateUserStatus: vi.fn(),
+  setSignInBlocked: vi.fn().mockResolvedValue(true),
   insertAudit: vi.fn().mockResolvedValue({ data: null, error: null }),
   findAuditForTarget: vi.fn().mockResolvedValue({ data: [], error: null }),
 }));
@@ -142,7 +143,9 @@ describe("changeUserStatus", () => {
     vi.mocked(repo.findUserById).mockResolvedValue({ data: user(), error: null });
     vi.mocked(repo.updateUserStatus).mockResolvedValue({ data: 1, error: null });
     expect((await changeUserStatus(OTHER, "suspended")).ok).toBe(true);
-    expect(repo.insertAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.suspended", targetId: OTHER }));
+    expect(repo.insertAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.suspended", targetId: OTHER, details: expect.objectContaining({ signInBlockUpdated: true }) }));
+    // Suspension also blocks sign-in at Supabase Auth, so old sessions can't keep using the API.
+    expect(repo.setSignInBlocked).toHaveBeenCalledWith(OTHER, true);
   });
 
   it("refuses suspending yourself", async () => {

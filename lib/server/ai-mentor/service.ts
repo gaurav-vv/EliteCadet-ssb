@@ -43,7 +43,7 @@ async function student() {
 function refused<T>(error: { code?: string; message?: string }, fallback: string): ServiceResult<T> {
   if (error.code === "54000") return fail("validation_error", "You've asked 30 questions in the last day. Please come back tomorrow, or ask your mentor.");
   if (error.code === "55000") return fail("validation_error", "Wait for the current reply first.");
-  if (error.code === "23514") return fail("validation_error", error.message ? error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." : fallback);
+  if (error.code === "23514") return fail("validation_error", error.message && !/violates|relation|constraint/i.test(error.message) ? error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." : fallback);
   if (error.code === "42501") return fail("not_found", NOT_FOUND);
   return mapDbError(error, fallback);
 }
