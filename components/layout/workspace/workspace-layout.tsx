@@ -45,6 +45,9 @@ export function WorkspaceLayout({
 
   return (
     <div className="workspace-app flex min-h-screen">
+      <a href="#workspace-content" className="sr-only z-50 rounded-control bg-white px-4 py-3 text-sm text-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        Skip to main content
+      </a>
       <aside
         aria-label={`${workspaceLabel} sidebar`}
         className="workspace-sidebar sticky top-0 hidden h-screen w-[76px] shrink-0 flex-col gap-6 overflow-y-auto p-3 md:flex lg:w-[260px] lg:p-4 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-3"
@@ -75,7 +78,7 @@ export function WorkspaceLayout({
             />
           }
         />
-        <main id="workspace-content" className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="workspace-content" tabIndex={-1} className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>

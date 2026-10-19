@@ -18,9 +18,9 @@ export function Toast({ message, tone = "success", onDismiss }: ToastProps) {
       className="fixed bottom-6 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center gap-3 rounded-card border border-hairline bg-white px-4 py-3 shadow-md"
     >
       {isError ? (
-        <AlertCircle aria-hidden="true" size={18} className="shrink-0 text-danger" />
+        <AlertCircle aria-hidden="true" size={18} className="shrink-0 text-danger-text" />
       ) : (
-        <CheckCircle2 aria-hidden="true" size={18} className="shrink-0 text-success" />
+        <CheckCircle2 aria-hidden="true" size={18} className="shrink-0 text-success-text" />
       )}
       <p className="flex-1 text-[13px] text-ink">{message}</p>
       <button

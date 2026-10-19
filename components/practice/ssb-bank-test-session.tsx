@@ -10,6 +10,7 @@ import { submitAttemptAction } from "@/lib/actions/practice";
 import type { CarouselTiming } from "@/lib/practice/config";
 import type { McqItem, SsbBankItemKind } from "@/types/ssb-journey";
 import type { PracticeItem } from "@/types/practice";
+import { safeAction } from "@/lib/utils/safe-action";
 
 interface SsbBankTestSessionProps {
   /** The practice bank (0014) this test's items come from. */
@@ -74,12 +75,12 @@ export function SsbBankTestSession({
     setErrorMessage(null);
 
     // Every item is sent; MCQ is scored on the server, never in the browser.
-    const result = await submitAttemptAction(
+    const result = await safeAction(submitAttemptAction(
       slug,
       "test",
       idempotencyKey,
       items.map((item) => (itemKind === "mcq" ? { key: item.id, ...(answers[item.id] ? { optionId: answers[item.id] } : {}) } : { key: item.id, response: answers[item.id] ?? "" })),
-    );
+    ));
     if (!result.ok || !result.data) {
       setPhase("error");
       setErrorMessage(result.error?.message ?? "We couldn't submit your test. Please try again.");

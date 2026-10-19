@@ -10,9 +10,9 @@ interface StatCardProps {
 }
 
 const deltaClass: Record<NonNullable<StatCardProps["deltaTone"]>, string> = {
-  success: "text-success",
-  warning: "text-warning",
-  danger: "text-danger",
+  success: "text-success-text",
+  warning: "text-warning-text",
+  danger: "text-danger-text",
 };
 
 export function StatCard({ icon, label, value, delta, deltaTone = "success" }: StatCardProps) {

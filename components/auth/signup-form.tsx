@@ -142,6 +142,17 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
           />
         </div>
 
+        <p className="text-[12px] text-ink-secondary">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className="text-brand-accent hover:underline">
+            terms of use
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="text-brand-accent hover:underline">
+            privacy notice
+          </Link>
+          . Under 18? Your academy will ask your parent or guardian for consent.
+        </p>
         <Button type="submit" disabled={status === "loading"}>
           {status === "loading" ? "Creating account…" : "Create account"}
         </Button>

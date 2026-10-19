@@ -32,7 +32,7 @@ export function DeleteConversation({ id }: { id: string }) {
           <DialogDescription>It is removed for good, including any question you sent to your mentor from it.</DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="text-[13px] text-danger">
+          <p role="alert" className="text-[13px] text-danger-text">
             {error}
           </p>
         )}

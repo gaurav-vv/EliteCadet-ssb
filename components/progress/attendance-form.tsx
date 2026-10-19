@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { markAttendanceAction } from "@/lib/actions/progress";
 import type { AttendanceStatus } from "@/types/progress";
+import { safeAction } from "@/lib/utils/safe-action";
 
 const OPTIONS: { value: AttendanceStatus; label: string }[] = [
   { value: "present", label: "Present" },
@@ -25,7 +26,7 @@ export function AttendanceForm({ sessionId, rows }: { sessionId: string; rows: R
   const save = () =>
     start(async () => {
       const entries = Object.entries(marks).filter(([, s]) => s).map(([studentId, status]) => ({ studentId, status }));
-      const result = await markAttendanceAction(sessionId, entries);
+      const result = await safeAction(markAttendanceAction(sessionId, entries));
       setMessage(result.ok ? { ok: true, text: "Attendance saved." } : { ok: false, text: result.error?.message ?? "We couldn't save attendance. Please try again." });
     });
 
@@ -49,7 +50,7 @@ export function AttendanceForm({ sessionId, rows }: { sessionId: string; rows: R
       </ul>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" onClick={save} disabled={pending}>{pending ? "Saving…" : "Save attendance"}</Button>
-        {message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger"}>{message.text}</p>}
+        {message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>{message.text}</p>}
       </div>
     </div>
   );

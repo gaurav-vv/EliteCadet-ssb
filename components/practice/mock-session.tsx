@@ -13,6 +13,7 @@ import { readPiq } from "@/lib/student/piq-storage";
 import { saveMockReviewAction, submitAttemptAction } from "@/lib/actions/practice";
 import type { MockAttemptRecord } from "@/types/practice";
 import type { GuidedPracticeItem } from "@/types/ssb-journey";
+import { safeAction } from "@/lib/utils/safe-action";
 
 export type MockKind = "interview" | "conference";
 
@@ -73,12 +74,12 @@ export function MockSession({ kind, slug, initialLast, title, intro, tips, quest
   async function save(run: MockAttemptRecord) {
     setSaving(true);
     const bankIds = new Set(questions.map((q) => q.id));
-    const result = await submitAttemptAction(
+    const result = await safeAction(submitAttemptAction(
       slug,
       "mock",
       runKey,
       run.questions.map((q) => (bankIds.has(q.id) ? { key: q.id, response: run.answers[q.id] ?? "" } : { prompt: q.prompt, response: run.answers[q.id] ?? "" })),
-    );
+    ));
     setSaving(false);
     if (!result.ok || !result.data) {
       setSaveError(result.error?.message ?? "We couldn't save this run. Your answers are still here.");
@@ -133,7 +134,7 @@ export function MockSession({ kind, slug, initialLast, title, intro, tips, quest
           </p>
         </div>
         {saveError && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger-text">
             <span>{saveError}</span>
             <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void save(attempt)}>
               Retry save

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { submitDiagnosticAction } from "@/lib/actions/student";
 import type { DiagnosticFormItem } from "@/types/diagnostic";
+import { safeAction } from "@/lib/utils/safe-action";
 
 // Low-pressure on purpose (PRD §9.3): no timer, every question can be
 // skipped, and nothing is marked right or wrong while answering.
@@ -24,7 +25,7 @@ export function DiagnosticRunner({ items }: { items: DiagnosticFormItem[] }) {
   async function submit() {
     setPending(true);
     setError(null);
-    const result = await submitDiagnosticAction(Object.entries(answers).map(([key, v]) => ({ key, ...v })));
+    const result = await safeAction(submitDiagnosticAction(Object.entries(answers).map(([key, v]) => ({ key, ...v }))));
     if (result.ok && result.data) router.push(`/student/diagnostic/${result.data.id}`);
     else {
       setPending(false);
@@ -66,7 +67,7 @@ export function DiagnosticRunner({ items }: { items: DiagnosticFormItem[] }) {
         <Textarea aria-label="Your answer" value={answer.response ?? ""} onChange={(e) => setAnswer({ response: e.target.value })} maxLength={2000} className="min-h-32" />
       )}
       {error && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}

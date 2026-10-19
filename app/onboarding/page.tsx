@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { PreferencesForm } from "@/components/student/preferences-form";
+import { getMyConsentStatus } from "@/lib/server/consent/service";
 import { getMyPreferences } from "@/lib/server/student/preferences";
 
 export const metadata: Metadata = { title: "Onboarding" };
 
 // Step 1 of 2: preferences, saved to the account. Step 2 is the diagnostic.
 export default async function OnboardingPage() {
+  const consent = await getMyConsentStatus();
+  if (consent && consent !== "ok") redirect("/onboarding/consent");
   const prefs = await getMyPreferences();
   if (prefs.ok && prefs.data?.onboarded) redirect("/student");
   return (

@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } 
 import { EmptyState } from "@/components/ui/empty-state";
 import { loadNotificationsAction, markNotificationReadAction } from "@/lib/actions/notifications";
 import type { NotificationRecord } from "@/types/notifications";
+import { safeAction } from "@/lib/utils/safe-action";
 
 const WHEN = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
@@ -22,7 +23,7 @@ export function NotificationBell({ unreadCount, allHref }: { unreadCount: number
 
   const load = () =>
     start(async () => {
-      const result = await loadNotificationsAction();
+      const result = await safeAction(loadNotificationsAction());
       if (result.ok && result.data) {
         setItems(result.data.items);
         setUnread(result.data.unread);
@@ -32,7 +33,7 @@ export function NotificationBell({ unreadCount, allHref }: { unreadCount: number
 
   const markAll = () =>
     start(async () => {
-      const result = await markNotificationReadAction();
+      const result = await safeAction(markNotificationReadAction());
       if (result.ok) {
         setItems((list) => list?.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })) ?? null);
         setUnread(0);
@@ -42,7 +43,7 @@ export function NotificationBell({ unreadCount, allHref }: { unreadCount: number
   const open = (n: NotificationRecord) => {
     if (!n.readAt) {
       setUnread((u) => Math.max(0, u - 1));
-      void markNotificationReadAction(n.id);
+      void safeAction(markNotificationReadAction(n.id));
     }
     if (n.href) router.push(n.href);
   };
@@ -65,7 +66,7 @@ export function NotificationBell({ unreadCount, allHref }: { unreadCount: number
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 rounded-card border border-hairline bg-white p-0 shadow-md">
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] rounded-card border border-hairline bg-white p-0 shadow-md">
         <PopoverHeader className="flex flex-row items-center justify-between border-b border-hairline px-4 py-3">
           <PopoverTitle>Notifications</PopoverTitle>
           {unread > 0 && (
@@ -76,7 +77,7 @@ export function NotificationBell({ unreadCount, allHref }: { unreadCount: number
         </PopoverHeader>
         <div className="max-h-96 overflow-y-auto" aria-live="polite" aria-busy={pending && items === null}>
           {error ? (
-            <p role="alert" className="px-4 py-6 text-[13px] text-danger">{error}</p>
+            <p role="alert" className="px-4 py-6 text-[13px] text-danger-text">{error}</p>
           ) : items === null ? (
             <p className="px-4 py-6 text-[13px] text-ink-secondary">Loading…</p>
           ) : items.length === 0 ? (

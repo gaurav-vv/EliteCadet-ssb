@@ -12,6 +12,7 @@ import { newVersionAction, saveDraftAction, transitionAction } from "@/lib/actio
 import type { DraftErrors } from "@/lib/courses/content";
 import { LESSON_STATES, type LessonVersion } from "@/types/courses";
 import type { DashboardTone } from "@/types/academy";
+import { safeAction } from "@/lib/utils/safe-action";
 
 const TONE: Record<LessonVersion["state"], DashboardTone> = { draft: "neutral", review: "info", approved: "info", published: "success", deprecated: "neutral", archived: "neutral" };
 
@@ -31,7 +32,7 @@ export function LessonEditor({ lessonId, version, me, canStartNew }: { lessonId:
   async function run(fn: () => Promise<{ ok: boolean; error?: { message: string }; fieldErrors?: DraftErrors }>, done: string) {
     setPending(true);
     setMsg(null);
-    const r = await fn();
+    const r = await safeAction(fn());
     setPending(false);
     if (!r.ok) {
       setErrors(r.fieldErrors ?? {});
@@ -61,7 +62,7 @@ export function LessonEditor({ lessonId, version, me, canStartNew }: { lessonId:
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="l-title">Title</Label>
             <Input id="l-title" value={v.title} onChange={(e) => setV((s) => ({ ...s, title: e.target.value }))} className="min-h-11" aria-invalid={errors.title ? true : undefined} />
-            {errors.title && <p role="alert" className="text-[13px] text-danger">{errors.title}</p>}
+            {errors.title && <p role="alert" className="text-[13px] text-danger-text">{errors.title}</p>}
           </div>
           <fieldset className="flex flex-wrap gap-4">
             <legend className="mb-1 text-sm font-medium text-ink">Format</legend>
@@ -76,14 +77,14 @@ export function LessonEditor({ lessonId, version, me, canStartNew }: { lessonId:
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="l-video">YouTube or Vimeo link</Label>
               <Input id="l-video" value={v.videoUrl} onChange={(e) => setV((s) => ({ ...s, videoUrl: e.target.value }))} className="min-h-11" aria-invalid={errors.videoUrl ? true : undefined} />
-              {errors.videoUrl && <p role="alert" className="text-[13px] text-danger">{errors.videoUrl}</p>}
+              {errors.videoUrl && <p role="alert" className="text-[13px] text-danger-text">{errors.videoUrl}</p>}
             </div>
           )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="l-body">{v.format === "video" ? "Notes under the video" : "Lesson"}</Label>
             <p className="text-[12px] text-ink-secondary">Leave a blank line between paragraphs. Start a line with &quot;## &quot; for a heading or &quot;- &quot; for a list item.</p>
             <Textarea id="l-body" value={v.body} onChange={(e) => setV((s) => ({ ...s, body: e.target.value }))} className="min-h-64 font-mono text-[13px]" aria-invalid={errors.body ? true : undefined} />
-            {errors.body && <p role="alert" className="text-[13px] text-danger">{errors.body}</p>}
+            {errors.body && <p role="alert" className="text-[13px] text-danger-text">{errors.body}</p>}
           </div>
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-1.5">
@@ -130,7 +131,7 @@ export function LessonEditor({ lessonId, version, me, canStartNew }: { lessonId:
         {version.state !== "archived" && version.state !== "deprecated" && (
           <Button type="button" variant="outline" disabled={pending} onClick={() => { if (window.confirm("Archive this version? Students will no longer see it.")) void move("archived", "Archived."); }} className="min-h-11">Archive</Button>
         )}
-        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-[13px] text-ink" : "text-[13px] text-danger"}>{msg.text}</p>}
+        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>{msg.text}</p>}
       </div>
     </section>
   );

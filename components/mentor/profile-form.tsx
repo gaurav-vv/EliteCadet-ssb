@@ -13,6 +13,7 @@ import {
   type MentorProfileInput,
 } from "@/lib/mentor/profile-storage";
 import { updateFullName } from "@/lib/auth/update-profile";
+import { safeAction } from "@/lib/utils/safe-action";
 
 interface MentorProfileFormProps {
   realFullName: string;
@@ -37,7 +38,7 @@ export function MentorProfileForm({ realFullName }: MentorProfileFormProps) {
     event.preventDefault();
     setStatus("saving");
 
-    const nameResult = await updateFullName(values.fullName);
+    const nameResult = await safeAction(updateFullName(values.fullName));
     if (!nameResult.ok) {
       setFieldError(nameResult.message ?? "Something went wrong.");
       setStatus("error");

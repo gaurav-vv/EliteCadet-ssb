@@ -28,7 +28,7 @@ export function PrepareBriefing({ sessionId, studentId, label = "Prepare briefin
         {pending ? "Gathering…" : label}
       </Button>
       {error && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}

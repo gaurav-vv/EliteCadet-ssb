@@ -45,7 +45,7 @@ export function BatchPerformance({ batches }: { batches: AcademyDashboard["batch
               key: "name",
               header: "Batch",
               cell: (b) => (
-                <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
+                <span className="inline-flex min-w-0 items-center gap-2.5">
                   <span
                     aria-hidden="true"
                     data-tone={toneById.get(b.batchId)}

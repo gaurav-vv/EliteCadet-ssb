@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { completeLessonAction } from "@/lib/actions/courses";
+import { safeAction } from "@/lib/utils/safe-action";
 
 export function CompleteLesson({ lessonId, done, nextHref, canTrack }: { lessonId: string; done: boolean; nextHref: string | null; canTrack: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<"idle" | "saving" | "error">("idle");
   async function complete() {
     setState("saving");
-    const r = await completeLessonAction(lessonId);
+    const r = await safeAction(completeLessonAction(lessonId));
     if (r.ok) {
       setState("idle");
       router.refresh();
@@ -23,7 +24,7 @@ export function CompleteLesson({ lessonId, done, nextHref, canTrack }: { lessonI
       {canTrack &&
         (done ? (
           <span className="inline-flex items-center gap-2 text-sm text-ink">
-            <CheckCircle2 aria-hidden="true" size={18} className="text-success" />
+            <CheckCircle2 aria-hidden="true" size={18} className="text-success-text" />
             Completed
           </span>
         ) : (
@@ -37,7 +38,7 @@ export function CompleteLesson({ lessonId, done, nextHref, canTrack }: { lessonI
         </Button>
       )}
       {state === "error" && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger-text">
           We couldn&apos;t save your progress. Please try again.
         </p>
       )}

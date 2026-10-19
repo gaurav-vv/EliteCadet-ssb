@@ -9,6 +9,7 @@ import { SelfReviewChecklist } from "@/components/practice/self-review-checklist
 import { saveAnswerAction } from "@/lib/actions/practice";
 import type { AnswerPatch, SavedPracticeAnswer } from "@/types/practice";
 import type { GuidedPracticeItem, McqItem } from "@/types/ssb-journey";
+import { safeAction } from "@/lib/utils/safe-action";
 
 interface BankPracticeRunnerProps {
   /** The practice bank (0014) these items belong to. */
@@ -56,7 +57,7 @@ export function BankPracticeRunner({ slug, onSave, saveNote, backHref, backLabel
 
   async function send(key: string, patch: AnswerPatch) {
     setSaveState("saving");
-    const result = onSave ? await onSave(key, patch) : await saveAnswerAction(slug, key, patch);
+    const result = await safeAction(onSave ? onSave(key, patch) : saveAnswerAction(slug, key, patch));
     if (result.ok) {
       setSaveState("saved");
       setSaveError(null);
@@ -190,12 +191,12 @@ export function BankPracticeRunner({ slug, onSave, saveNote, backHref, backLabel
                 Mark done
               </Button>
             )}
-            {done && <p className="text-xs text-success">Marked done.</p>}
+            {done && <p className="text-xs text-success-text">Marked done.</p>}
           </div>
         )}
 
         {saveState === "error" ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-danger">
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-danger-text">
             <span>{saveError}</span>
             <Button type="button" variant="outline" size="sm" onClick={flush}>
               Retry save

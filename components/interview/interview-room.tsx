@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCountdown } from "@/hooks/use-countdown";
 import { answerTurnAction, skipWaitAction } from "@/lib/actions/interview";
 import type { FollowUpType, InterviewTurn, InterviewView } from "@/types/interview";
+import { safeAction } from "@/lib/utils/safe-action";
 
 const FOLLOW_UP: Record<FollowUpType, string> = {
   clarification: "Follow-up: asks you to make your last answer clearer",
@@ -41,7 +42,7 @@ function Answering({ view, turn }: { view: InterviewView; turn: InterviewTurn })
     if (pending) return;
     setPending(true);
     setError(null);
-    const result = await answerTurnAction(view.id, turn.id, answer);
+    const result = await safeAction(answerTurnAction(view.id, turn.id, answer));
     setPending(false);
     if (result.ok) router.refresh();
     else setError(result.error?.message ?? "We couldn't save your answer. It's still here — please try again.");
@@ -63,7 +64,7 @@ function Answering({ view, turn }: { view: InterviewView; turn: InterviewTurn })
       {view.mode === "guided" && turn.seq === 1 && <p className="text-[13px] text-ink-secondary">Tip: answer with something real you did, and keep it to a few sentences.</p>}
       <Textarea aria-label="Your answer" value={text} onChange={(e) => setText(e.target.value)} maxLength={3000} className="min-h-32" placeholder="Type your answer…" />
       {error && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}
@@ -90,7 +91,7 @@ function Waiting({ view }: { view: InterviewView }) {
 
   async function skip() {
     setPending(true);
-    await skipWaitAction(view.id);
+    await safeAction(skipWaitAction(view.id));
     setPending(false);
     router.refresh();
   }

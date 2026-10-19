@@ -213,7 +213,7 @@ export function MentorChat({ conversation }: { conversation: MentorConversation 
           </Button>
         </div>
         {msg && (
-          <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-[13px] text-ink" : "text-[13px] text-danger"}>
+          <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>
             {msg.text}
           </p>
         )}

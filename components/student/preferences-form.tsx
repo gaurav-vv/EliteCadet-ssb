@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { savePreferencesAction } from "@/lib/actions/student";
 import { ENTRY_SCHEMES, PREPARATION_STAGES, STUDY_MINUTES, type PreferencesInput, type StudentPreferences } from "@/types/student";
+import { safeAction } from "@/lib/utils/safe-action";
 
 type Errors = Partial<Record<keyof PreferencesInput, string>>;
 
@@ -31,7 +32,7 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
   const set = (k: keyof typeof values) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
   const err = (k: keyof PreferencesInput) =>
     errors[k] ? (
-      <p id={`pref-${k}-error`} role="alert" className="text-[13px] text-danger">
+      <p id={`pref-${k}-error`} role="alert" className="text-[13px] text-danger-text">
         {errors[k]}
       </p>
     ) : null;
@@ -41,7 +42,7 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
     e.preventDefault();
     setPending(true);
     setMessage(null);
-    const result = await savePreferencesAction({ ...values, dailyStudyMinutes: values.dailyStudyMinutes ? Number(values.dailyStudyMinutes) : null });
+    const result = await safeAction(savePreferencesAction({ ...values, dailyStudyMinutes: values.dailyStudyMinutes ? Number(values.dailyStudyMinutes) : null }));
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
@@ -140,7 +141,7 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
           {pending ? "Saving…" : mode === "onboarding" ? "Continue" : "Save"}
         </Button>
         {message && (
-          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger"}>
+          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>
             {message.text}
           </p>
         )}

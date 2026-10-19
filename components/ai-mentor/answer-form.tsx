@@ -26,7 +26,7 @@ export function AnswerForm({ id }: { id: string }) {
       <Label htmlFor={`ans-${id}`}>Your answer</Label>
       <Textarea id={`ans-${id}`} rows={3} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} disabled={pending} />
       {error && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}

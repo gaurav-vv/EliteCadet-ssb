@@ -10,6 +10,7 @@ import { timingLabel, type TimingConfig } from "@/lib/practice/config";
 import { submitAttemptAction } from "@/lib/actions/practice";
 import type { PsychologyActivity } from "@/lib/practice/activities";
 import type { PracticeItem, PsychologyTestType } from "@/types/practice";
+import { safeAction } from "@/lib/utils/safe-action";
 
 interface PracticeSessionProps {
   testType: PsychologyTestType;
@@ -49,12 +50,12 @@ export function PracticeSession({ testType, summary, items, timing }: PracticeSe
     setErrorMessage(null);
 
     // Every item is sent (blank if unanswered), so the record shows the whole test.
-    const result = await submitAttemptAction(
+    const result = await safeAction(submitAttemptAction(
       testType,
       "test",
       idempotencyKey,
       items.map((item) => ({ key: item.id, response: finalResponses[item.id] ?? "" })),
-    );
+    ));
 
     if (!result.ok) {
       setPhase("error");

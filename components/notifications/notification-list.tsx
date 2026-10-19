@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { markNotificationReadAction } from "@/lib/actions/notifications";
 import type { NotificationRecord } from "@/types/notifications";
+import { safeAction } from "@/lib/utils/safe-action";
 
 const WHEN = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
@@ -19,7 +20,7 @@ export function NotificationList({ initial }: { initial: NotificationRecord[] })
 
   const markAll = () =>
     start(async () => {
-      const result = await markNotificationReadAction();
+      const result = await safeAction(markNotificationReadAction());
       if (result.ok) {
         setItems((list) => list.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })));
         setError(null);
@@ -30,7 +31,7 @@ export function NotificationList({ initial }: { initial: NotificationRecord[] })
   const open = (n: NotificationRecord) => {
     if (!n.readAt) {
       setItems((list) => list.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)));
-      void markNotificationReadAction(n.id);
+      void safeAction(markNotificationReadAction(n.id));
     }
     if (n.href) router.push(n.href);
   };
@@ -49,7 +50,7 @@ export function NotificationList({ initial }: { initial: NotificationRecord[] })
         <p className="text-[13px] text-ink-secondary" aria-live="polite">{unread === 0 ? "All read" : `${unread} unread`}</p>
         {unread > 0 && <Button type="button" variant="outline" onClick={markAll} disabled={pending} className="min-h-11">Mark all read</Button>}
       </div>
-      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+      {error && <p role="alert" className="text-[13px] text-danger-text">{error}</p>}
       <ul className="glass-regular flex flex-col divide-y divide-hairline overflow-hidden rounded-card">
         {items.map((n) => (
           <li key={n.id}>

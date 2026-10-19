@@ -55,6 +55,8 @@ insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   (:'S3', 's3@x.test', json_build_object('role','student','academy_id',:'AC_B')::jsonb, '{"full_name":"Student Three"}');
 select t.eq((select count(*) from public.profiles), 8, 'signup trigger created 8 profiles');
 select t.eq((select count(*) from public.academies), 2, 'two academies created');
+-- Adult students (guardian consent, 0025, is checked in section 18).
+insert into public.student_consents (student_id, date_of_birth) values (:'S1', '2000-01-01'), (:'S2', '2000-01-01'), (:'S3', '2000-01-01');
 
 -- Browser-supplied role is NOT trusted: user_metadata says super_admin.
 insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000000ff', 'evil@x.test', '{"role":"super_admin"}');
@@ -632,5 +634,58 @@ select t.eq((select count(*) from public.ai_mentor_escalations where id = :'ESC'
 insert into public.ai_mentor_conversations (student_id, title, last_message_at) values (:'S2', 'old', now() - interval '181 days'), (:'S2', 'recent', now() - interval '10 days');
 select t.eq(public.purge_ai_mentor_memory(), 1, 'conversations idle for 180 days are purged');
 select t.eq((select count(*) from public.ai_mentor_conversations where student_id = :'S2' and title = 'recent'), 1, '...recent ones are kept');
+-- ---------- 18. Guardian consent for under-18 students (0025) ----------
+\set S4 '00000000-0000-4000-8000-0000000000a5'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'S4', 's4@x.test', json_build_object('role','student','academy_id',:'AC_A')::jsonb, '{"full_name":"Student Four"}');
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select t.eq(case when public.consent_status(:'S4') = 'needs_dob' then 1 else 0 end, 1, 'a new student is asked for a date of birth first');
+select t.fails('select public.save_student_preferences(''nda'', null, ''just_starting'', ''en'', 60, null)', 'nothing is recorded before the date of birth');
+select t.fails(format('select public.set_my_date_of_birth(%L)', (current_date - interval '10 years')::date), 'an implausible date of birth is refused');
+select t.eq(case when public.set_my_date_of_birth((current_date - interval '16 years')::date) = 'needs_consent' then 1 else 0 end, 1, 'a 16-year-old needs guardian consent');
+select t.fails(format('select public.set_my_date_of_birth(%L)', (current_date - interval '20 years')::date), 'the student cannot change their date of birth afterwards');
+select t.fails('select public.save_student_preferences(''nda'', null, ''just_starting'', ''en'', 60, null)', 'an under-18 without consent cannot save preparation data');
+select t.fails('select * from public.send_mentor_message(null, ''What are the OLQs?'', null)', '...or use the AI Mentor');
+select t.fails('select public.submit_diagnostic(''[]'')', '...or take the diagnostic');
+select t.fails(format('select public.record_guardian_consent(%L, ''Parent'', ''mother'', ''signed_paper_form'')', :'S4'), 'a student cannot record their own consent');
+reset role;
+select t.eq(t.n(:'ADMIN_A', 'consent_needed'), 1, 'notify: the academy admin is asked for consent');
+select set_config('request.jwt.claim.sub', :'ADMIN_B', false); set role authenticated;
+select t.fails(format('select public.record_guardian_consent(%L, ''Parent'', ''mother'', ''signed_paper_form'')', :'S4'), 'another academy''s admin cannot record consent');
+select t.eq((select count(*) from public.student_consents where student_id = :'S4'), 0, '...or see the student''s date of birth');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails(format('select public.record_guardian_consent(%L, ''Parent'', ''mother'', ''signed_paper_form'')', :'S4'), 'a mentor cannot record consent');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('select public.record_guardian_consent(%L, ''Parent'', ''aunt'', ''signed_paper_form'')', :'S4'), 'only a parent or legal guardian can consent');
+select t.fails(format('select public.record_guardian_consent(%L, ''Parent'', ''mother'', ''verbal'')', :'S4'), 'consent must be a signed form');
+select public.record_guardian_consent(:'S4', 'Meera Four', 'mother', 'signed_paper_form');
+select t.eq(case when public.consent_status(:'S4') = 'ok' then 1 else 0 end, 1, 'the academy admin records the signed consent');
+reset role;
+select t.eq((select count(*) from public.audit_log where action = 'consent.recorded' and target_id = :'S4' and actor_id = :'ADMIN_A'), 1, '...and it is audited');
+select t.eq(t.n(:'S4', 'consent_recorded'), 1, 'notify: the student is told they can start');
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select public.save_student_preferences('nda', null, 'just_starting', 'en', 60, null);
+reset role;
+select t.eq((select count(*) from public.student_profiles where user_id = :'S4' and entry_scheme = 'nda'), 1, 'with consent the student can start');
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('select public.withdraw_guardian_consent(%L, '''')', :'S4'), 'withdrawing needs a reason');
+select public.withdraw_guardian_consent(:'S4', 'Parent asked to stop');
+reset role;
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select t.fails('select public.save_student_preferences(''nda'', null, ''in_progress'', ''en'', 60, null)', 'after withdrawal the student is paused again');
+reset role;
+select t.eq((select count(*) from public.student_profiles where user_id = :'S4'), 1, '...while what they did is kept for the academy to handle');
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select public.correct_date_of_birth(:'S4', (current_date - interval '19 years')::date, 'Typo at signup');
+select t.eq(case when public.consent_status(:'S4') = 'ok' then 1 else 0 end, 1, 'a corrected adult date of birth needs no guardian');
+reset role;
+select t.eq((select count(*) from public.audit_log where action = 'consent.dob_corrected' and target_id = :'S4'), 1, '...and the correction is audited');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails(format('select public.consent_status(%L)', :'S4'), 'another student cannot check someone''s consent');
+reset role;
+-- Staff and the worker are never blocked by a student's consent state.
+update public.student_consents set withdrawn_at = null, recorded_at = null, guardian_name = null, consent_method = null, guardian_relationship = null, date_of_birth = (current_date - interval '15 years')::date where student_id = :'S4';
+select t.eq(t.affected(format('update public.student_profiles set goals = ''x'' where user_id = %L', :'S4')), 1, 'the database owner (worker) can still write');
 \echo
 \echo ALL CHECKS PASSED

@@ -40,7 +40,7 @@ export function WorkspaceHeader({ displayName, userName, roleLabel, searchPlaceh
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-hairline bg-white/90 px-4 backdrop-blur-sm sm:px-6">
       {mobileNav}
 
-      <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-pill border border-hairline bg-white px-4 focus-within:border-brand-accent focus-within:ring-2 focus-within:ring-brand-accent/25 sm:max-w-md">
+      <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-pill border border-hairline bg-white px-4 focus-within:border-brand-accent focus-within:ring-2 focus-within:ring-brand-accent sm:max-w-md">
         <Search aria-hidden="true" size={16} className="shrink-0 text-ink-secondary" />
         <span className="sr-only">{searchLabel}</span>
         <Input

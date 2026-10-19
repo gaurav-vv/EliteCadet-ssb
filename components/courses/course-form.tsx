@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveCourseAction } from "@/lib/actions/courses";
 import { COMPETENCIES, type AdminCourse } from "@/types/courses";
+import { safeAction } from "@/lib/utils/safe-action";
 
 export function CourseForm({ course }: { course?: AdminCourse }) {
   const router = useRouter();
@@ -18,7 +19,7 @@ export function CourseForm({ course }: { course?: AdminCourse }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
-    const r = await saveCourseAction({ id: course?.id ?? null, ...v });
+    const r = await safeAction(saveCourseAction({ id: course?.id ?? null, ...v }));
     setPending(false);
     if (!r.ok || !r.data) return setMsg({ ok: false, text: r.error?.message ?? "We couldn't save the course." });
     if (!course) router.push(`/admin/courses/${r.data.id}`);
@@ -70,7 +71,7 @@ export function CourseForm({ course }: { course?: AdminCourse }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending} className="min-h-11">{course ? "Save course" : "Create course"}</Button>
-        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-[13px] text-ink" : "text-[13px] text-danger"}>{msg.text}</p>}
+        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>{msg.text}</p>}
       </div>
     </form>
   );

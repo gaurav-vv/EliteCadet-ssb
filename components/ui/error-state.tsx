@@ -14,7 +14,7 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <div className="glass-regular flex flex-col items-center gap-3 rounded-card border-danger/30 px-6 py-10 text-center">
-      <AlertCircle aria-hidden="true" size={24} className="text-danger" />
+      <AlertCircle aria-hidden="true" size={24} className="text-danger-text" />
       <p className="text-[14px] text-ink">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
