@@ -435,5 +435,77 @@ reset role;
 select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
 select t.eq((select count(*) from public.diagnostic_attempts where student_id = :'S2'), 0, 'another academy''s mentor cannot');
 reset role;
+-- ---------- 15. Courses and lesson review (0022) ----------
+\set SUPER2 '00000000-0000-4000-8000-000000000002'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'SUPER2', 'super2@x.test', '{"role":"super_admin"}', '{"full_name":"Reviewer"}');
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select public.save_course(null, 'check-course', 'Check course', 'A test course', 'general', 'draft') as "CRS" \gset
+select public.add_course_module(:'CRS', 'Basics') as "MOD" \gset
+select public.add_lesson(:'MOD', 'First lesson') as "LES" \gset
+select id as "V1" from public.lesson_versions where lesson_id = :'LES' and version = 1 \gset
+select t.fails(format('select public.save_course(%L, ''check-course'', ''Check course'', null, ''general'', ''published'')', :'CRS'), 'a course with no published lesson cannot be published');
+select t.fails(format('select public.transition_lesson_version(%L, ''review'', null)', :'V1'), 'an empty lesson cannot be sent for review');
+select public.save_lesson_draft(:'V1', 'First lesson', 'text', 'The Officer Like Qualities are fifteen traits the board looks for.', null, 5, false);
+select t.fails(format('select public.save_lesson_draft(%L, ''First lesson'', ''video'', ''body text'', ''https://evil.example/v'', null, false)', :'V1'), 'a video link outside YouTube/Vimeo is refused');
+select public.transition_lesson_version(:'V1', 'review', 'ready');
+select t.fails(format('select public.save_lesson_draft(%L, ''Changed'', ''text'', ''Changed body text here, long enough.'', null, null, false)', :'V1'), 'a lesson in review cannot be edited');
+select t.fails(format('select public.transition_lesson_version(%L, ''approved'', null)', :'V1'), 'the author cannot approve their own lesson');
+reset role;
+select t.fails(format('update public.lesson_versions set body = ''sneaky'' where id = %L', :'V1'), 'content outside a draft cannot change even directly');
+select set_config('request.jwt.claim.sub', :'SUPER2', false); set role authenticated;
+select t.fails(format('select public.transition_lesson_version(%L, ''draft'', null)', :'V1'), 'sending back needs a reason');
+select t.fails(format('select public.transition_lesson_version(%L, ''published'', null)', :'V1'), 'a lesson cannot skip approval');
+select public.transition_lesson_version(:'V1', 'approved', null);
+select public.transition_lesson_version(:'V1', 'published', null);
+reset role;
+select t.eq((select count(*) from public.lessons where id = :'LES' and published_version_id = :'V1'), 1, 'publishing makes v1 the live version');
+select t.eq((select count(*) from public.lesson_versions where id = :'V1' and approved_by = :'SUPER2'), 1, 'the approver is recorded');
+select t.eq((select count(distinct action) from public.audit_log where action in ('lesson.created', 'lesson.review', 'lesson.approved', 'lesson.published')), 4, 'every step is in the audit log');
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select t.eq((select count(*) from public.lesson_versions where lesson_id = :'LES'), 1, 'super admin reads all versions');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.courses where id = :'CRS'), 0, 'students cannot see a draft course');
+select t.fails(format('select public.complete_lesson(%L)', :'LES'), '...or complete its lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select public.save_course(:'CRS', 'check-course', 'Check course', 'A test course', 'general', 'published');
+select public.add_lesson(:'MOD', 'Second lesson') as "LES2" \gset
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.courses where id = :'CRS'), 1, 'students see a published course');
+select t.eq((select count(*) from public.lesson_versions where lesson_id = :'LES'), 1, 'students see the published version');
+select t.eq((select count(*) from public.lesson_versions where lesson_id = :'LES2'), 0, '...but never a draft');
+select public.complete_lesson(:'LES');
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and lesson_id = :'LES' and version_id = :'V1'), 1, 'completion is pinned to the version read');
+select t.fails(format('select public.complete_lesson(%L)', :'LES2'), 'an unpublished lesson cannot be completed');
+select t.fails(format('insert into public.lesson_progress (student_id, lesson_id, version_id) values (%L, %L, %L)', :'S1', :'LES', :'V1'), 'progress cannot be written directly');
+select t.fails(format('select public.add_lesson(%L, ''Mine'')', :'MOD'), 'a student cannot author lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1'), 1, 'their mentor sees lesson progress');
+select t.fails(format('select public.save_course(null, ''m-course'', ''Mentor course'', null, ''general'', ''draft'')'), 'a mentor cannot create courses');
+select t.fails('select public.complete_lesson(gen_random_uuid())', 'a mentor cannot complete lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('select public.transition_lesson_version(%L, ''archived'', null)', :'V1'), 'an academy admin cannot change lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER2', false); set role authenticated;
+select t.fails(format('select public.new_lesson_version(%L)', :'LES2'), 'a new version waits for the one in progress');
+select public.new_lesson_version(:'LES') as "V2" \gset
+select public.save_lesson_draft(:'V2', 'First lesson', 'text', 'Updated: fifteen OLQs in four groups, with examples.', null, 6, true);
+select public.transition_lesson_version(:'V2', 'review', null);
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select public.transition_lesson_version(:'V2', 'approved', null);
+select public.transition_lesson_version(:'V2', 'published', null);
+reset role;
+select t.eq((select count(*) from public.lesson_versions where id = :'V1' and state = 'deprecated'), 1, 'publishing v2 retires v1');
+select t.eq((select count(*) from public.lessons where id = :'LES' and published_version_id = :'V2'), 1, '...and v2 is live');
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and version_id = :'V1'), 1, 'the student''s completion still names v1 (shown as "updated")');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.complete_lesson(:'LES');
+reset role;
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and version_id = :'V2'), 1, 're-reading records the new version');
 \echo
 \echo ALL CHECKS PASSED

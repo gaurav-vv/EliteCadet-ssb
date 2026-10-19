@@ -269,6 +269,17 @@ implicit.
 | RMP-04 | The diagnostic is low-pressure: no timer, skippable, not marked while taking it | P1 | `VERIFIED` (`diagnostic-runner.test.tsx`) | — | — |
 | RMP-05 | The roadmap updates from new evidence and every Daily Mission item says why (max three) | P0 | `VERIFIED` (`roadmap-compute.test.ts`, `roadmap-view.test.tsx`) | New review arrives | Focus/mission change with reasons |
 | RMP-06 | The suggested stage is shown next to the self-reported one and never claims selection | P1 | `VERIFIED` (`roadmap-view.test.tsx`) | — | — |
+
+### 2n. Courses and lesson review (T106)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| CRS-01 | Only a draft can be edited; review/approved/published content is frozen, even by direct SQL | P0 | `VERIFIED` (`workflow-check.sql`, `lesson-editor.test.tsx`) | Edit a version in review | Refused; "Edit as a new version" offered once published |
+| CRS-02 | The author cannot approve their own lesson; sending back needs a reason; approval can't be skipped | P0 | `VERIFIED` (`workflow-check.sql`, `lesson-editor.test.tsx`, `courses-service.test.ts`) | Author clicks Approve | Disabled, and refused by the database |
+| CRS-03 | Publishing a new version retires the old one; every step is in the audit log | P0 | `VERIFIED` (`workflow-check.sql`) | Publish v2 | v1 Replaced; history lists each step |
+| CRS-04 | Students see only published courses and versions; completion is pinned to the version read and shows "updated" after a new version | P0 | `VERIFIED` (`workflow-check.sql`, `courses-service.test.ts`) | Complete v1, publish v2 | Lesson shows "Updated since you read it" |
+| CRS-05 | Only super admins author; students, mentors and academy admins are refused | P0 | `VERIFIED` (`workflow-check.sql`, `courses-service.test.ts`) | Call the functions as each role | Refused |
+| CRS-06 | Lesson text can't inject markup; video embeds only YouTube/Vimeo | P0 | `VERIFIED` (`course-content.test.ts`, `lesson-editor.test.tsx`, DB check constraint) | Paste `<img onerror>` or another host | Shown as text / refused |
 ---
 
 ## 3. Academy isolation / IDOR

@@ -997,7 +997,7 @@ FR-ONB-01/02, FR-PLAN-01.
 **Tests:** 147 database checks; 40 worker tests; 534 app tests.
 
 
-## T106 — Courses + content versioning + review workflow — P0 — `[ ]`
+## T106 — Courses + content versioning + review workflow — P0 — `[-]`
 FR-CONT-01.
 - Program → course → module → lesson structure, with text and video lessons.
 - Lifecycle: Draft → Review → Approved → Published → Deprecated → Archived.
@@ -1005,6 +1005,20 @@ FR-CONT-01.
 - SME review step with audit log. AI drafts are allowed but always reviewed.
 - Uses file materials (T093).
 **Needs (owner):** content authors and SME reviewers (§0.6.2).
+**Status:** built and tested offline:
+- migration `0022_courses.sql`: courses → modules → lessons → versioned `lesson_versions`; content
+  is frozen outside Draft (trigger); every move goes through `transition_lesson_version`, which
+  needs a reason to send back, refuses self-approval and audits each step; publishing retires the
+  previous version; `lesson_progress` pins the version read; four empty course shells seeded
+- Super Admin: `/admin/courses`, `/admin/courses/[id]`, `/admin/courses/lessons/[id]` (editor,
+  review actions, versions, history)
+- Student: `/student/learn`, course and lesson pages; "updated since you read it" when a newer
+  version is live; lesson completions count toward readiness (Library activity) and active days
+- Text lessons are plain text rendered as React (never HTML); video only from YouTube
+  (privacy-enhanced) or Vimeo (do-not-track)
+- Not yet: file materials inside lessons (waits for T093 uploads); lesson content itself (owner)
+
+**Tests:** 177 database checks; 557 app tests.
 
 ## T107 — Structured mentor feedback + AI-prepared briefing — P0 — `[ ]`
 FR-MENT-01/02.

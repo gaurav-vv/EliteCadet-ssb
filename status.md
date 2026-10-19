@@ -311,6 +311,7 @@ Not required to validate the MVP. Pricing page shows information and CTAs only.
 | 2026-10-19 | **AI runs only in a separate worker over a Postgres queue** (T101, `0017_ai_jobs.sql`, `worker/`). The app enqueues; the worker claims (`FOR UPDATE SKIP LOCKED`), calls Claude (`claude-opus-5-5`, effort medium, structured JSON output, `fallbacks: "default"` for refusals, cached rubric system prompt), validates with Zod and guardrails, then stores. An evaluation is discarded, never shown, if it predicts selection, claims an official score or a single readiness number, makes a clinical claim, mentions accent, or quotes words the student didn't write. Retries: SDK x2, then queue backoff x3, then `dead`. Cost and latency per call in `ai_usage` (super admin). The provider key lives only in the worker | PRD §11.7, §12.9–12.11; `specs.md` §0.1; `AGENTS.md` §3 (no provider SDK in the browser) and §11 |
 | 2026-10-19 | **Readiness is a seven-dimension profile computed by fixed rules, never by AI** (T104, `0020_readiness_signals.sql`, `lib/server/readiness/compute.ts`). `readiness_signals()` returns counts and averages only (no answer or feedback text), access-checked for the student, their mentors, their academy admins and super admins. Rules: mentor review averages (≥70 strong, ≥45 developing) lead once there are two reviews, else AI practice ratings weighted by confidence; "improving" when the latest mentor average beats the previous three by 8+ points (or the recent AI average by 0.5); fewer than two pieces of evidence = "not enough evidence"; consistency from active days, revision from retaking tests after feedback and Library reads. Academy admins see states only | PRD §5.3 (deterministic progress math), §11.8, §12.12; `specs.md` §0.1 |
 | 2026-10-19 | **The roadmap is computed by fixed rules from current evidence on every view, not stored and not AI-written** (T105). Inputs: preferences (onboarding, now in `student_profiles`), the diagnostic (first attempt = immutable baseline, enforced by a partial unique index and no update/delete grants; weekly re-assessments kept separately), the readiness profile, the mentor's open work and journey progress. So it "recalculates when new evidence is recorded" (FR-PLAN-01) without a background job. The suggested stage is shown next to the student's self-reported stage, never merged (PRD §5.4); the Daily Mission is at most three actions, each with its reason (FR-DASH-01) | PRD §5.3, §9.3, §13; FR-ONB-01/02, FR-PLAN-01, FR-DASH-01 |
+| 2026-10-19 | **Lessons are versioned; only drafts can change, and a different super admin must approve** (T106). The rule lives in the database (`guard_lesson_version` trigger + `transition_lesson_version`), not the UI, so no client can bypass it. Publishing a new version retires the old one; a student's completion keeps the version they read and is shown as "updated" until they re-read. Lesson text is plain text with two conventions (`## `, `- `) rendered as React, so lessons cannot carry markup; video is embedded only from YouTube (nocookie) or Vimeo (dnt) | PRD §14.4, FR-CONT-01 |
 
 ---
 
@@ -1820,6 +1821,22 @@ What remains:
 
 Next task:
 - T106 — Courses + content versioning + review workflow
+
+Date: 2026-10-19
+Task: T106 — Courses + content versioning + review workflow
+Status: Complete in code; VERIFIED offline (local Postgres 17). Lesson content and SME reviewers come from the owner
+
+What changed:
+- `0022_courses.sql`: `courses`, `course_modules`, `lessons`, `lesson_versions` (Draft → Review → Approved → Published → Deprecated/Archived), `lesson_progress`; super-admin-only authoring functions with audit log entries; `readiness_signals` now counts lesson completions
+- App: `types/courses.ts`; `lib/courses/content.ts`; `lib/server/courses/{admin,learn}.ts`; `lib/actions/courses.ts`; `components/courses/*`; Super Admin Courses pages; student Learn pages; "Courses" and "Learn" nav items
+- Tests: app 557 (23 new), database 177 (30 new); screenshots in `docs/screenshots/t106/`
+
+What remains:
+- Attaching uploaded files to lessons (needs T093 storage)
+- Writing the lessons and naming SME reviewers (owner)
+
+Next task:
+- T107 — Structured mentor feedback + AI-prepared briefing
 
 ## 14. North Star
 
