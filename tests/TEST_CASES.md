@@ -280,6 +280,17 @@ implicit.
 | CRS-04 | Students see only published courses and versions; completion is pinned to the version read and shows "updated" after a new version | P0 | `VERIFIED` (`workflow-check.sql`, `courses-service.test.ts`) | Complete v1, publish v2 | Lesson shows "Updated since you read it" |
 | CRS-05 | Only super admins author; students, mentors and academy admins are refused | P0 | `VERIFIED` (`workflow-check.sql`, `courses-service.test.ts`) | Call the functions as each role | Refused |
 | CRS-06 | Lesson text can't inject markup; video embeds only YouTube/Vimeo | P0 | `VERIFIED` (`course-content.test.ts`, `lesson-editor.test.tsx`, DB check constraint) | Paste `<img onerror>` or another host | Shown as text / refused |
+
+### 2o. Structured mentor feedback and briefings (T107)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| MNT-01 | A review can't be submitted without at least one complete dimension rating; each area once, three levels only | P0 | `VERIFIED` (`workflow-check.sql`, `assessments-validation.test.ts`) | Submit with no ratings | Refused with a clear message |
+| MNT-02 | The student sees each rating with what was seen and what to do next, as the mentor's evaluation | P0 | `VERIFIED` (`briefing-view.test.tsx`) | Open reviewed feedback | Ratings listed by area |
+| MNT-03 | Mentor ratings count in the readiness profile (counts only) and lead over AI feedback | P0 | `VERIFIED` (`workflow-check.sql`, `readiness-compute.test.ts`) | Rate GTO twice | GTO gets a state with mentor evidence |
+| MNT-04 | A briefing is only for the session's mentor and students on it; never the student, other mentors or academy admins | P0 | `VERIFIED` (`workflow-check.sql`, `briefing-service.test.ts`) | Request as each role | Refused / not visible |
+| MNT-05 | Facts show at once; the AI summary is labelled and tied to facts; if the AI fails, the facts remain | P0 | `VERIFIED` (`workflow-check.sql`, `briefing-view.test.tsx`, worker `queue.db.test.ts`) | Kill the AI job | "Facts only"; Prepare again works |
+| MNT-06 | The briefing never predicts selection or gives a readiness number, even when naming the student | P0 | `VERIFIED` (worker `briefing.test.ts`) | Model returns "Asha is likely to be recommended" | Rejected by the guardrail |
 ---
 
 ## 3. Academy isolation / IDOR

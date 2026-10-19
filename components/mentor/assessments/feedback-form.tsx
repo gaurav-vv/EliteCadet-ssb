@@ -8,28 +8,32 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RatingFields, draftsFrom, type RatingDraft } from "@/components/mentor/assessments/rating-fields";
 import { saveFeedbackAction } from "@/lib/actions/assessments";
+import type { FeedbackFieldErrors } from "@/lib/server/assessments/validation";
 import type { FeedbackInput } from "@/types/assessments";
 
-type Errors = Partial<Record<keyof FeedbackInput, string>>;
+type Errors = FeedbackFieldErrors;
+type TextKey = Exclude<keyof FeedbackInput, "dimensions">;
 
 // Save a draft review (kept server-side, so it's recoverable) or submit it.
 // Submitting is final: the student then sees it and it's locked.
-export function FeedbackForm({ attemptId, maxScore, initial }: { attemptId: string; maxScore: number; initial: FeedbackInput }) {
+export function FeedbackForm({ attemptId, maxScore, category, initial }: { attemptId: string; maxScore: number; category: string; initial: FeedbackInput }) {
   const router = useRouter();
   const [values, setValues] = useState<FeedbackInput>(initial);
+  const [ratings, setRatings] = useState<RatingDraft[]>(() => draftsFrom(initial.dimensions, category));
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const set = (key: keyof FeedbackInput) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
-  const err = (key: keyof FeedbackInput) => (errors[key] ? <p role="alert" className="text-[12px] text-(--academy-danger-text)">{errors[key]}</p> : null);
+  const set = (key: TextKey) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
+  const err = (key: TextKey | "dimensions") => (errors[key] ? <p role="alert" className="text-[12px] text-(--academy-danger-text)">{errors[key]}</p> : null);
 
   async function save(final: boolean) {
     setPending(true);
     setMessage(null);
     try {
-      const result = await saveFeedbackAction(attemptId, values, final);
+      const result = await saveFeedbackAction(attemptId, { ...values, dimensions: ratings.filter((r) => r.rating) }, final);
       if (!result.ok) {
         setErrors(result.fieldErrors ?? {});
         setMessage({ tone: "error", text: result.error?.message ?? "We couldn't save your feedback. Please try again." });
@@ -67,6 +71,12 @@ export function FeedbackForm({ attemptId, maxScore, initial }: { attemptId: stri
           {err(key)}
         </div>
       ))}
+      <section aria-labelledby="ratings-heading" className="flex flex-col gap-2">
+        <h3 id="ratings-heading" className="text-[15px] font-semibold text-ink">Rate the areas this answer shows</h3>
+        <p className="text-[12px] text-ink-secondary">Rate at least one. Your ratings are shown to the student as your evaluation and count toward their readiness profile, next to (not instead of) AI practice feedback.</p>
+        {err("dimensions")}
+        <RatingFields drafts={ratings} onChange={setRatings} errors={errors.ratings} disabled={pending} />
+      </section>
       <p className="text-[12px] text-ink-secondary">Focus on specific, actionable guidance for this answer. Never predict SSB selection.</p>
       <div className="flex flex-wrap justify-end gap-3">
         <Button type="button" variant="outline" className="min-h-11" onClick={() => save(false)} disabled={pending}>{pending ? "Saving…" : "Save draft"}</Button>

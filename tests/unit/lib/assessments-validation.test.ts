@@ -43,14 +43,25 @@ describe("validateFeedback", () => {
     expect(validateFeedback({ strengths: "Clear structure" }, 10, false).ok).toBe(true);
     const r = validateFeedback({ comments: "ok" }, 10, true);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["improvementAreas", "score", "strengths"]);
+    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["dimensions", "improvementAreas", "score", "strengths"]);
+  });
+
+  it("takes structured ratings: blank ones are skipped, a started one must be complete, each area once", () => {
+    const gto = { dimension: "gto", rating: "developing", evidence: "Missed the helper rope", recommendation: "List the material first" };
+    const r = validateFeedback({ score: "7", strengths: "Roles", improvementAreas: "Material", dimensions: [gto, { dimension: "interview", rating: "", evidence: "", recommendation: "" }, { ...gto, rating: "strong" }, { dimension: "astrology", rating: "strong", evidence: "x y z", recommendation: "x y z" }] }, 10, true);
+    expect(r.ok && r.value.dimensions).toEqual([gto]);
+    const partial = validateFeedback({ dimensions: [{ dimension: "communication", rating: "strong", evidence: "", recommendation: "" }] }, 10, false);
+    expect(!partial.ok && partial.errors.ratings?.communication).toMatch(/what you saw/);
+    const bad = validateFeedback({ dimensions: [{ dimension: "communication", rating: "excellent", evidence: "Clear", recommendation: "Keep it" }] }, 10, false);
+    expect(!bad.ok && bad.errors.ratings?.communication).toBe("Choose a rating.");
   });
 
   it("keeps the score within 0–max with at most 2 decimals", () => {
     expect(validateFeedback({ score: "11" }, 10, false).ok).toBe(false);
     expect(validateFeedback({ score: "-1" }, 10, false).ok).toBe(false);
     expect(validateFeedback({ score: "7.255" }, 10, false).ok).toBe(false);
-    expect(validateFeedback({ score: "7.5", strengths: "Good", improvementAreas: "Pace" }, 10, true)).toEqual({ ok: true, value: { score: 7.5, strengths: "Good", improvement_areas: "Pace", comments: null } });
+    const rating = { dimension: "communication", rating: "strong", evidence: "Clear plan", recommendation: "Keep summarising" };
+    expect(validateFeedback({ score: "7.5", strengths: "Good", improvementAreas: "Pace", dimensions: [rating] }, 10, true)).toEqual({ ok: true, value: { score: 7.5, strengths: "Good", improvement_areas: "Pace", comments: null, dimensions: [rating] } });
   });
 });
 

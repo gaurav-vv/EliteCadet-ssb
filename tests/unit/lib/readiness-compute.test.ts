@@ -7,6 +7,7 @@ const NOW = "2026-10-19T06:00:00Z";
 const empty = (over: Partial<ReadinessSignals> = {}): ReadinessSignals => ({
   accountCreatedAt: "2026-09-01T00:00:00Z",
   mentor: [],
+  mentorDims: [],
   ai: [],
   practice: { done28d: 0, tests28d: 0, interviews28d: 0, repeatsAfterFeedback28d: 0 },
   library28d: 0,
@@ -96,5 +97,26 @@ describe("readiness profile", () => {
     expect(s.mentor).toEqual([{ category: "gto", n: 2, avgPct: 61.5, recentAvg: null, previousAvg: null }]);
     expect(s.ai).toEqual([]);
     expect(s.activeDays28).toBe(0);
+  });
+  it("counts the mentor's structured ratings as mentor evidence (T107), ahead of AI feedback", () => {
+    const md = (dimension: string, rating: "strong" | "developing" | "needs_attention", n = 1, recent = true) => ({ dimension, rating, recent, n });
+    // Two GTO ratings are enough on their own; there is no GTO practice to compare.
+    const gto = dim(empty({ mentorDims: [md("gto", "developing", 2), md("gto", "strong")] }), "gto");
+    expect(gto.state).toBe("developing");
+    expect(gto.evidence).toContain("Mentor ratings: 1 strong, 2 developing and 0 needs attention");
+    // Mentor ratings outweigh plenty of strong AI feedback.
+    const comm = dim(empty({ mentorDims: [md("communication", "needs_attention", 2)], ai: [ai("general-response", "clarity", "strong", 6)] }), "communication");
+    expect(comm.state).toBe("needs_attention");
+    // A scored review and a rating combine.
+    const mixed = dim(empty({ mentor: [{ category: "psychology", n: 1, avgPct: 80, recentAvg: null, previousAvg: null }], mentorDims: [md("psychology", "strong")] }), "psychology");
+    expect(mixed.state).toBe("strong");
+    // Recent ratings clearly better than older ones read as improving.
+    const up = dim(empty({ mentorDims: [md("interview", "developing", 3, true), md("interview", "needs_attention", 3, false)] }), "interview");
+    expect(up.state).toBe("improving");
+  });
+
+  it("reads mentor ratings from the database JSON, dropping malformed rows", () => {
+    const s = toSignals({ mentor_dims: [{ dimension: "gto", rating: "strong", recent: true, n: 2 }, { dimension: "gto", rating: "great", n: 1 }, { rating: "strong" }] });
+    expect(s.mentorDims).toEqual([{ dimension: "gto", rating: "strong", recent: true, n: 2 }]);
   });
 });

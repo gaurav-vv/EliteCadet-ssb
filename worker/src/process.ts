@@ -1,9 +1,10 @@
 import type { Pool } from "pg";
 import { evaluate, type MessagesClient, type ModelSettings } from "./engine/evaluate.js";
+import { generateBriefing, type BriefingInput } from "./engine/briefing.js";
 import { generateQuestion, type InterviewInput } from "./engine/question.js";
 import type { EvaluationItem } from "./engine/prompt.js";
 import { getRubric } from "./rubrics/registry.js";
-import { claimJobs, completeInterviewQuestion, completeJob, failJob, logUsage, type AiJob } from "./queue.js";
+import { claimJobs, completeBriefing, completeInterviewQuestion, completeJob, failJob, logUsage, type AiJob } from "./queue.js";
 
 export interface RouteSettings {
   evaluation: ModelSettings;
@@ -60,8 +61,36 @@ async function processQuestion(pool: Pool, client: MessagesClient, job: AiJob, w
   return status;
 }
 
+function briefingInputOf(job: AiJob): BriefingInput | null {
+  const { facts, session } = job.input;
+  if (typeof facts !== "object" || facts === null || Array.isArray(facts)) return null;
+  const s = typeof session === "object" && session !== null ? (session as Record<string, unknown>) : {};
+  return { facts: facts as Record<string, unknown>, session: { title: typeof s.title === "string" ? s.title : undefined, starts_on: typeof s.starts_on === "string" ? s.starts_on : undefined } };
+}
+
+async function processBriefing(pool: Pool, client: MessagesClient, job: AiJob, workerId: string, settings: ModelSettings, log: Logger): Promise<string> {
+  const input = briefingInputOf(job);
+  if (!input) {
+    const status = await failJob(pool, job, workerId, "invalid_input", false);
+    log.error("job rejected", { job: job.id, code: "invalid_input", status });
+    return status;
+  }
+  const outcome = await generateBriefing(client, input, settings);
+  await logUsage(pool, job.id, outcome.usage, outcome.ok ? "succeeded" : outcome.code);
+  if (outcome.ok) {
+    await completeBriefing(pool, job, workerId, outcome.model, outcome.summary);
+    log.info("briefing written", { job: job.id, model: outcome.model });
+    return "succeeded";
+  }
+  // Giving up ('dead') leaves the briefing's facts in place without a summary.
+  const status = await failJob(pool, job, workerId, outcome.code, outcome.retryable);
+  log.error("briefing failed", { job: job.id, code: outcome.code, status, attempt: job.attempts });
+  return status;
+}
+
 export async function processJob(pool: Pool, client: MessagesClient, job: AiJob, workerId: string, routes: RouteSettings, log: Logger): Promise<string> {
   if (job.kind === "interview_question") return processQuestion(pool, client, job, workerId, routes.question, log);
+  if (job.kind === "session_briefing") return processBriefing(pool, client, job, workerId, routes.evaluation, log);
   const settings = routes.evaluation;
   const rubric = getRubric(job.rubric_id, job.rubric_version);
   const items = itemsOf(job);

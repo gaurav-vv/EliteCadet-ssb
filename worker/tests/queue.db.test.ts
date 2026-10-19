@@ -178,3 +178,38 @@ describe.skipIf(!URL)("AI interview, end to end", () => {
     }
   });
 });
+
+describe.skipIf(!URL)("session briefing, end to end", () => {
+  it("the mentor's request is summarised from the gathered facts and stored as an AI-prepared briefing", async () => {
+    const pool = new pg.Pool({ connectionString: URL });
+    const db = await pool.connect();
+    try {
+      // A whole-batch session from the workflow check and a student on it, starting without a briefing.
+      const row = (
+        await pool.query(
+          `select s.id as session, s.mentor_id as mentor, bs.student_id as student
+           from public.sessions s join public.batch_students bs on bs.batch_id = s.batch_id
+           where s.for_whole_batch and s.status = 'scheduled' order by bs.student_id desc limit 1`,
+        )
+      ).rows[0];
+      expect(row).toBeTruthy();
+      await pool.query("delete from public.session_briefings where session_id = $1 and student_id = $2", [row.session, row.student]);
+      await pool.query("update public.ai_jobs set run_after = now() + interval '1 hour' where status = 'queued'");
+      await db.query("select set_config('request.jwt.claim.sub', $1, false)", [row.mentor]);
+      await db.query("set role authenticated");
+      const id = (await db.query("select public.request_briefing($1, $2) as id", [row.session, row.student])).rows[0].id;
+      await db.query("reset role");
+
+      const summary = { overview: "Practised steadily this month; one review is waiting.", focus_points: [{ point: "Plan with every material", evidence: "GTO review: developing" }], questions: ["How would you use the helper rope?"] };
+      const ai = fakeClient(() => message({ json: summary }));
+      await runOnce(pool, ai.client, "w-brief", 5, ROUTES, quiet);
+      expect(JSON.stringify(ai.calls[0].body.messages)).toContain("<facts>");
+      const b = (await pool.query("select * from public.session_briefings where id = $1", [id])).rows[0];
+      expect(b).toMatchObject({ status: "ready", label: "AI-prepared briefing", model: "claude-opus-5-5" });
+      expect(b.summary).toEqual(summary);
+    } finally {
+      db.release();
+      await pool.end();
+    }
+  });
+});

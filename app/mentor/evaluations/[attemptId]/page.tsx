@@ -44,7 +44,7 @@ export default async function EvaluatePage({ params }: { params: Promise<{ attem
       {f?.status === "reviewed" ? (
         <FeedbackView feedback={f} maxScore={a.maxScore} />
       ) : (
-        <FeedbackForm attemptId={t.id} maxScore={a.maxScore} initial={{ score: f?.score !== null && f?.score !== undefined ? String(f.score) : "", strengths: f?.strengths ?? "", improvementAreas: f?.improvementAreas ?? "", comments: f?.comments ?? "" }} />
+        <FeedbackForm attemptId={t.id} maxScore={a.maxScore} category={a.category} initial={{ score: f?.score !== null && f?.score !== undefined ? String(f.score) : "", strengths: f?.strengths ?? "", improvementAreas: f?.improvementAreas ?? "", comments: f?.comments ?? "", dimensions: f?.dimensions ?? [] }} />
       )}
     </div>
   );

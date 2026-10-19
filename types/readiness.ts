@@ -25,6 +25,8 @@ export interface ReadinessProfile {
 export interface ReadinessSignals {
   accountCreatedAt: string | null;
   mentor: { category: string; n: number; avgPct: number | null; recentAvg: number | null; previousAvg: number | null }[];
+  /** Mentor ratings per dimension from structured reviews (T107); `recent` = the latest three per dimension. */
+  mentorDims: { dimension: string; rating: "strong" | "developing" | "needs_attention"; recent: boolean; n: number }[];
   ai: { rubricId: string; dimension: string; rating: "strong" | "developing" | "needs_attention"; confidence: "low" | "medium" | "high"; recent: boolean; n: number }[];
   practice: { done28d: number; tests28d: number; interviews28d: number; repeatsAfterFeedback28d: number };
   library28d: number;

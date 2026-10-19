@@ -17,6 +17,9 @@ App / database trigger ──enqueue──▶ ai_jobs (Postgres) ◀──claim�
   - `evaluation`: rubric feedback on psychology tests and whole interviews
   - `interview_question`: the AI interviewer's next question. If that job gives up, the database
     continues the interview from the question bank.
+  - `session_briefing`: the short summary on a mentor's pre-session briefing (uses the evaluation
+    model settings). If it gives up, the briefing keeps its database-gathered facts and is marked
+    "facts only".
 - **Retries:**
   - The SDK retries twice (429/5xx/network).
   - The queue then retries with exponential backoff (30s, 60s…), up to 3 attempts.

@@ -1,5 +1,5 @@
 import { formatIstDay } from "@/lib/server/sessions/validation";
-import type { FeedbackRecord } from "@/types/assessments";
+import { MENTOR_DIMENSIONS, MENTOR_RATING_LEVELS, type FeedbackRecord } from "@/types/assessments";
 
 // Reviewed mentor feedback, with evaluator and date (specs.md §7.5). This is
 // the mentor's guidance on preparation, never an SSB selection outcome.
@@ -25,6 +25,29 @@ export function FeedbackView({ feedback, maxScore }: { feedback: FeedbackRecord;
           <span className="text-[28px] font-bold">{feedback.score}</span>
           <span className="text-ink-secondary"> / {maxScore}</span>
         </p>
+      )}
+      {feedback.dimensions.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-[11px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">Mentor evaluation by area</span>
+          <ul className="flex flex-col gap-3">
+            {feedback.dimensions.map((d) => (
+              <li key={d.dimension} className="rounded-control border border-hairline px-4 py-3">
+                <p className="text-sm text-ink">
+                  <span className="font-semibold">{MENTOR_DIMENSIONS[d.dimension].name}</span>
+                  <span className="text-ink-secondary"> · {MENTOR_RATING_LEVELS[d.rating]}</span>
+                </p>
+                <p className="mt-1 text-[14px] whitespace-pre-wrap text-ink-secondary">
+                  <span className="text-ink">Seen: </span>
+                  {d.evidence}
+                </p>
+                <p className="mt-1 text-[14px] whitespace-pre-wrap text-ink-secondary">
+                  <span className="text-ink">Next: </span>
+                  {d.recommendation}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {block("Strengths", feedback.strengths)}
       {block("Areas to improve", feedback.improvementAreas)}

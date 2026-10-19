@@ -63,15 +63,27 @@ function confidenceFor(items: number, mentorReviews: number, aiOnlyLow: boolean)
 
 const PLURAL = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+// Mentor ratings as rows on the same 0–2 scale as AI ratings, weighted as high confidence.
+function mentorRatingAvg(rows: ReadinessSignals["mentorDims"]): number | null {
+  const n = rows.reduce((t, r) => t + r.n, 0);
+  return n > 0 ? rows.reduce((t, r) => t + RATING_VALUE[r.rating] * r.n, 0) / n : null;
+}
+
 function skillDimension(id: ReadinessDimensionId, s: ReadinessSignals, practiceNote: string | null): ReadinessDimension {
   const category = MENTOR_MAP[id];
   const mentor = category ? s.mentor.find((m) => m.category === category) : undefined;
+  const ratings = s.mentorDims.filter((r) => r.dimension === id);
+  const ratingCount = ratings.reduce((n, r) => n + r.n, 0);
   const ai = aiRowsFor(id, s);
   const aiCount = ai.reduce((n, r) => n + r.n, 0);
-  const mentorCount = mentor?.n ?? 0;
+  const mentorCount = (mentor?.n ?? 0) + ratingCount;
   const evidence: string[] = [];
   if (mentor && mentor.avgPct !== null) {
-    evidence.push(`${PLURAL(mentorCount, "mentor review")} averaging ${Math.round(mentor.avgPct)}%${mentor.recentAvg !== null && mentor.previousAvg !== null ? ` (latest three ${Math.round(mentor.recentAvg)}%, the three before ${Math.round(mentor.previousAvg)}%)` : ""}`);
+    evidence.push(`${PLURAL(mentor.n, "mentor review")} averaging ${Math.round(mentor.avgPct)}%${mentor.recentAvg !== null && mentor.previousAvg !== null ? ` (latest three ${Math.round(mentor.recentAvg)}%, the three before ${Math.round(mentor.previousAvg)}%)` : ""}`);
+  }
+  if (ratingCount > 0) {
+    const by = (lvl: Level) => ratings.filter((r) => r.rating === lvl).reduce((n, r) => n + r.n, 0);
+    evidence.push(`Mentor ratings: ${by("strong")} strong, ${by("developing")} developing and ${by("needs_attention")} needs attention`);
   }
   if (aiCount > 0) {
     const by = (lvl: Level) => ai.filter((r) => r.rating === lvl).reduce((n, r) => n + r.n, 0);
@@ -84,12 +96,21 @@ function skillDimension(id: ReadinessDimensionId, s: ReadinessSignals, practiceN
     return { id, name: NAMES[id], state: "not_enough_evidence", confidence: "low", evidence, next: nextFor(id, "not_enough_evidence") };
   }
 
-  // A mentor's judgement leads once there are two reviews.
+  // A mentor's judgement leads once there are two mentor items (scored
+  // reviews and dimension ratings, combined on the 0–2 scale).
   const aiAvg = weightedAvg(ai);
-  const level: Level = mentorCount >= 2 && mentor?.avgPct != null ? levelFromPct(mentor.avgPct) : aiAvg !== null ? levelFromAiAverage(aiAvg) : levelFromPct(mentor!.avgPct ?? 0);
+  const mentorParts: [number, number][] = [];
+  if (mentor?.avgPct != null && mentor.n > 0) mentorParts.push([RATING_VALUE[levelFromPct(mentor.avgPct)], mentor.n]);
+  const ratingAvg = mentorRatingAvg(ratings);
+  if (ratingAvg !== null) mentorParts.push([ratingAvg, ratingCount]);
+  const mentorAvg = mentorParts.length > 0 ? mentorParts.reduce((t, [v, w]) => t + v * w, 0) / mentorParts.reduce((t, [, w]) => t + w, 0) : null;
+  const level: Level = mentorCount >= 2 && mentorAvg !== null ? levelFromAiAverage(mentorAvg) : aiAvg !== null ? levelFromAiAverage(aiAvg) : levelFromAiAverage(mentorAvg ?? 0);
 
   // Improving: below strong, but the most recent evidence is clearly better.
-  const mentorTrend = mentor?.recentAvg != null && mentor?.previousAvg != null ? mentor.recentAvg - mentor.previousAvg : null;
+  const recentRatings = mentorRatingAvg(ratings.filter((r) => r.recent));
+  const olderRatings = mentorRatingAvg(ratings.filter((r) => !r.recent));
+  const mentorTrend =
+    mentor?.recentAvg != null && mentor?.previousAvg != null ? mentor.recentAvg - mentor.previousAvg : recentRatings !== null && olderRatings !== null ? (recentRatings - olderRatings) * 16 : null;
   const recentAi = weightedAvg(ai.filter((r) => r.recent));
   const olderAi = weightedAvg(ai.filter((r) => !r.recent));
   const aiTrend = recentAi !== null && olderAi !== null ? recentAi - olderAi : null;
@@ -114,7 +135,7 @@ function consistency(s: ReadinessSignals, now: number): ReadinessDimension {
 
 function revision(s: ReadinessSignals): ReadinessDimension {
   const { repeatsAfterFeedback28d: repeats } = s.practice;
-  const hadFeedback = s.ai.length > 0 || s.mentor.length > 0;
+  const hadFeedback = s.ai.length > 0 || s.mentor.length > 0 || s.mentorDims.length > 0;
   const evidence = [`${PLURAL(repeats, "test")} retaken after feedback and ${PLURAL(s.library28d, "Library item")} read in the last 4 weeks`];
   let state: ReadinessState;
   if (!hadFeedback && repeats === 0 && s.library28d === 0) state = "not_enough_evidence";
@@ -170,6 +191,10 @@ export function toSignals(raw: unknown): ReadinessSignals {
   return {
     accountCreatedAt: typeof r.account_created_at === "string" ? r.account_created_at : null,
     mentor: (Array.isArray(r.mentor) ? r.mentor : []).map(o).filter((m) => typeof m.category === "string").map((m) => ({ category: m.category as string, n: n(m.n), avgPct: num(m.avg_pct), recentAvg: num(m.recent_avg), previousAvg: num(m.previous_avg) })),
+    mentorDims: (Array.isArray(r.mentor_dims) ? r.mentor_dims : [])
+      .map(o)
+      .filter((x) => typeof x.dimension === "string" && LEVELS.includes(x.rating as string))
+      .map((x) => ({ dimension: x.dimension as string, rating: x.rating as Level, recent: x.recent === true, n: n(x.n) })),
     ai: (Array.isArray(r.ai) ? r.ai : [])
       .map(o)
       .filter((x) => typeof x.rubric_id === "string" && typeof x.dimension === "string" && LEVELS.includes(x.rating as string) && CONF.includes(x.confidence as string))

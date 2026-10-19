@@ -1020,11 +1020,26 @@ FR-CONT-01.
 
 **Tests:** 177 database checks; 557 app tests.
 
-## T107 — Structured mentor feedback + AI-prepared briefing — P0 — `[ ]`
+## T107 — Structured mentor feedback + AI-prepared briefing — P0 — `[-]`
 FR-MENT-01/02.
 - Mentor evaluation per rubric dimension (dimension → evidence → rating → recommendation), tagged
   as mentor-sourced and merged into the readiness profile.
 - AI briefing per student before a session: history, weak areas, recent activity.
+**Status:** built and tested offline:
+- migration `0023_mentor_feedback_briefing.sql`: `feedback.dimensions` (communication,
+  self-awareness, interview, psychology, GTO; each with rating, evidence and recommendation;
+  at least one to submit, checked by trigger); `readiness_signals` adds `mentor_dims` (counts only);
+  `session_briefings` with `request_briefing`, `session_briefing_roster`, internal `briefing_facts`
+  and worker-side `ai_complete_briefing`; job kind `session_briefing`
+- readiness: mentor ratings count as mentor evidence and lead over AI feedback (GTO now gets
+  evidence from mentors)
+- worker: `engine/briefing.ts` (facts-only input, labelled output, guardrail that catches named
+  selection predictions)
+- mentor: rating section on the evaluation form; "Student briefings" on each session;
+  `/mentor/sessions/[id]/briefing/[studentId]` (facts at once, AI summary when ready, facts-only
+  when the AI is unavailable). Students see the ratings on their feedback; never the briefing.
+
+**Tests:** 205 database checks; 49 worker tests; 572 app tests.
 
 ## T108 — AI Mentor (grounded chat) — P0 — `[ ]`
 FR-AI-01/02.

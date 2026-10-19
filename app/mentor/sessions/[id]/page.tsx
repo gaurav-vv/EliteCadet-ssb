@@ -11,6 +11,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { completeSessionAction } from "@/lib/actions/sessions";
 import { AttendanceForm } from "@/components/progress/attendance-form";
 import { getAttendanceSheet } from "@/lib/server/progress/service";
+import { getBriefingRoster } from "@/lib/server/briefing/service";
+import { StatusBadge } from "@/components/academy/shared/status-badge";
+import { ListPanel, ListRow } from "@/components/ui/list-panel";
 import { getMySessionView, getScheduleFormData } from "@/lib/server/sessions/service";
 import { utcIsoToIst } from "@/lib/server/sessions/validation";
 
@@ -20,7 +23,7 @@ export const metadata: Metadata = { title: "Session" };
 export default async function MentorSessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ scheduled?: string; outside?: string }> }) {
   const { id } = await params;
   const flags = await searchParams;
-  const [result, form, attendance] = await Promise.all([getMySessionView(id), getScheduleFormData(), getAttendanceSheet(id)]);
+  const [result, form, attendance, roster] = await Promise.all([getMySessionView(id), getScheduleFormData(), getAttendanceSheet(id), getBriefingRoster(id)]);
   if (!result.ok && result.error?.code === "not_found") notFound();
   if (!result.ok || !result.data) {
     return (
@@ -55,6 +58,22 @@ export default async function MentorSessionPage({ params, searchParams }: { para
         )}
       </div>
       <SessionAgenda sessions={[s]} show={{ batch: true, link: true }} empty={{ title: "", description: "" }} />
+      {s.status !== "cancelled" && roster.ok && roster.data && roster.data.length > 0 && (
+        <section aria-labelledby="briefings-heading" className="flex flex-col gap-3">
+          <div>
+            <h2 id="briefings-heading" className="text-[18px] font-bold text-ink">Student briefings</h2>
+            <p className="text-[13px] text-ink-secondary">Each student&apos;s recent reviews, practice and activity, with a short AI summary. Only you can see these.</p>
+          </div>
+          <ListPanel>
+            {roster.data.map((r) => (
+              <ListRow key={r.studentId} href={`/mentor/sessions/${s.id}/briefing/${r.studentId}`}>
+                <span className="text-sm text-ink">{r.name}</span>
+                {r.status === "ready" ? <StatusBadge label="Ready" tone="success" /> : r.status === "preparing" ? <StatusBadge label="Preparing" tone="info" /> : r.status === "unavailable" ? <StatusBadge label="Facts only" tone="neutral" /> : <span className="text-[13px] text-ink-secondary">Not prepared</span>}
+              </ListRow>
+            ))}
+          </ListPanel>
+        </section>
+      )}
       {attendance.ok && attendance.data?.canMark && (
         <section aria-labelledby="attendance-heading" className="flex flex-col gap-3">
           <h2 id="attendance-heading" className="text-[18px] font-bold text-ink">Attendance</h2>

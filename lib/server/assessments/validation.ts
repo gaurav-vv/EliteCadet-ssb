@@ -3,7 +3,7 @@
 import { isCategory } from "@/lib/server/content/validation";
 import { istToUtcIso } from "@/lib/server/sessions/validation";
 import type { ContentCategory } from "@/types/content";
-import type { AssessmentInput, AssessmentQuestion, AttemptAnswer, FeedbackInput } from "@/types/assessments";
+import { MENTOR_DIMENSIONS, MENTOR_RATING_LEVELS, type AssessmentInput, type AssessmentQuestion, type AttemptAnswer, type FeedbackInput, type MentorRating } from "@/types/assessments";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -75,13 +75,41 @@ export function unansweredCount(answers: AttemptAnswer[]): number {
   return answers.filter((a) => !a.answer).length;
 }
 
-export type FeedbackFieldErrors = Partial<Record<keyof FeedbackInput, string>>;
+export type FeedbackFieldErrors = Partial<Record<keyof FeedbackInput, string>> & { ratings?: Partial<Record<MentorRating["dimension"], string>> };
 
 export interface CleanFeedback {
   score: number | null;
   strengths: string | null;
   improvement_areas: string | null;
   comments: string | null;
+  dimensions: MentorRating[];
+}
+
+// Ratings left completely blank are dropped; a started one must be complete
+// (the database refuses partial ones too, even in a draft).
+export function cleanRatings(raw: unknown, final: boolean): { ok: true; value: MentorRating[] } | { ok: false; errors: NonNullable<FeedbackFieldErrors["ratings"]>; general?: string } {
+  const list = Array.isArray(raw) ? raw : [];
+  const errors: NonNullable<FeedbackFieldErrors["ratings"]> = {};
+  const value: MentorRating[] = [];
+  const seen = new Set<string>();
+  for (const item of list.slice(0, 10)) {
+    const o = typeof item === "object" && item !== null ? (item as Record<string, unknown>) : {};
+    const dimension = str(o.dimension);
+    if (!(dimension in MENTOR_DIMENSIONS) || seen.has(dimension)) continue;
+    const d = dimension as MentorRating["dimension"];
+    const rating = str(o.rating);
+    const evidence = str(o.evidence);
+    const recommendation = str(o.recommendation);
+    if (!rating && !evidence && !recommendation) continue;
+    seen.add(d);
+    if (!(rating in MENTOR_RATING_LEVELS)) errors[d] = "Choose a rating.";
+    else if (evidence.length < 3 || evidence.length > 1000) errors[d] = "Note what you saw (3–1,000 characters).";
+    else if (recommendation.length < 3 || recommendation.length > 1000) errors[d] = "Add one recommendation (3–1,000 characters).";
+    else value.push({ dimension: d, rating: rating as MentorRating["rating"], evidence, recommendation });
+  }
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  if (final && value.length === 0) return { ok: false, errors, general: "Rate at least one area before submitting." };
+  return { ok: true, value };
 }
 
 // `final` = submitting the review: score, strengths and improvement areas are
@@ -102,6 +130,11 @@ export function validateFeedback(input: Partial<Record<keyof FeedbackInput, unkn
   if (improvementAreas.length > 3000) errors.improvementAreas = "Keep it under 3,000 characters.";
   else if (final && improvementAreas.length < 3) errors.improvementAreas = "Note at least one area to improve.";
   if (comments.length > 3000) errors.comments = "Keep it under 3,000 characters.";
+  const ratings = cleanRatings(input.dimensions, final);
+  if (!ratings.ok) {
+    if (Object.keys(ratings.errors).length > 0) errors.ratings = ratings.errors;
+    if (ratings.general) errors.dimensions = ratings.general;
+  }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { score, strengths: strengths || null, improvement_areas: improvementAreas || null, comments: comments || null } };
+  return { ok: true, value: { score, strengths: strengths || null, improvement_areas: improvementAreas || null, comments: comments || null, dimensions: ratings.ok ? ratings.value : [] } };
 }

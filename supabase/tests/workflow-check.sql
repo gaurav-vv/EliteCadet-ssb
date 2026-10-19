@@ -156,7 +156,11 @@ select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated
 select t.eq((select count(*) from public.feedback), 0, 'student cannot see a draft review');
 reset role;
 select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
-update public.feedback set score = 7, status = 'reviewed' where attempt_id = :'ATT';
+select t.fails(format('update public.feedback set score = 7, status = ''reviewed'' where attempt_id = %L', :'ATT'), 'a review needs at least one dimension rating to be submitted');
+select t.fails(format('update public.feedback set dimensions = ''[{"dimension":"gto","rating":"great","evidence":"Assigned roles","recommendation":"Plan aloud"}]'' where attempt_id = %L', :'ATT'), 'a rating must be one of the three levels');
+select t.fails(format('update public.feedback set dimensions = ''[{"dimension":"gto","rating":"strong","evidence":"Assigned roles","recommendation":"Plan aloud"},{"dimension":"gto","rating":"developing","evidence":"Again","recommendation":"Again"}]'' where attempt_id = %L', :'ATT'), 'each dimension is rated once');
+select t.fails(format('update public.feedback set dimensions = ''[{"dimension":"gto","rating":"strong","evidence":"","recommendation":"Plan aloud"}]'' where attempt_id = %L', :'ATT'), 'a rating needs its evidence');
+update public.feedback set score = 7, status = 'reviewed', dimensions = '[{"dimension":"gto","rating":"developing","evidence":"Assigned clear roles but missed the helper rope","recommendation":"Inventory the material before planning"},{"dimension":"communication","rating":"strong","evidence":"Explained the plan in order","recommendation":"Keep summarising before acting"}]' where attempt_id = :'ATT';
 select t.eq(t.affected(format('update public.feedback set score = 10 where attempt_id = %L', :'ATT')), 0, 'reviewed feedback is locked (update matches nothing)');
 select t.eq((select score::bigint from public.feedback where attempt_id = :'ATT'), 7, 'reviewed score unchanged');
 reset role;
@@ -507,5 +511,52 @@ select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated
 select public.complete_lesson(:'LES');
 reset role;
 select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and version_id = :'V2'), 1, 're-reading records the new version');
+-- ---------- 16. Structured mentor feedback and session briefings (0023) ----------
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.readiness_signals(:'S1') as "RS2" \gset
+reset role;
+select t.eq((select count(*) from jsonb_array_elements((:'RS2')::jsonb -> 'mentor_dims') x where x->>'dimension' = 'gto' and x->>'rating' = 'developing'), 1, 'readiness counts the mentor''s dimension ratings');
+select t.eq((case when (:'RS2')::jsonb::text ~ '(helper rope|Inventory the material)' then 1 else 0 end), 0, '...as counts only, without the mentor''s words');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select public.request_briefing(:'SES_WHOLE', :'S1') as "BR1" \gset
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and status = 'preparing'), 1, 'the mentor prepares a briefing for a student on their session');
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and facts->'mentor_reviews'->0->'ratings' @> '[{"dimension":"gto","rating":"developing"}]'), 1, 'its facts include the latest structured review');
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and facts->'student'->>'first_name' <> '' and facts ? 'activity_28d' and facts ? 'ai_practice_feedback'), 1, '...the student, recent activity and AI practice feedback');
+select t.eq(case when public.request_briefing(:'SES_WHOLE', :'S1') = :'BR1' then 1 else 0 end, 1, 'asking again within six hours reuses it');
+select t.eq((select count(*) from public.session_briefing_roster(:'SES_WHOLE')), 2, 'the roster lists both students on the session');
+select t.eq((select count(*) from public.session_briefing_roster(:'SES_WHOLE') where briefing_id = :'BR1'), 1, '...with the briefing');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S3'), 'a student not on the session cannot be briefed');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_ONE', :'S1'), 'a cancelled session cannot be briefed');
+select t.fails(format('select public.briefing_facts(%L)', :'S2'), 'the facts function is internal');
+select t.fails(format('insert into public.session_briefings (session_id, student_id, mentor_id, facts) values (%L, %L, %L, ''{}'')', :'SES_WHOLE', :'S2', :'MENT_A'), 'briefings cannot be written directly');
+reset role;
+select t.eq((select count(*) from public.ai_jobs where kind = 'session_briefing' and subject_id = :'BR1'), 1, 'one AI summary job is queued');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.session_briefings), 0, 'the student never sees a briefing');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S1'), '...or prepares one');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.session_briefings), 0, 'another academy''s mentor sees none');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S1'), '...and cannot prepare one');
+select t.fails(format('select * from public.session_briefing_roster(%L)', :'SES_WHOLE'), '...or list the roster');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.eq((select count(*) from public.session_briefings), 0, 'the academy admin does not read briefings');
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-brief', locked_at = now(), attempts = attempts + 1 where subject_id = :'BR1';
+select (select id from public.ai_jobs where subject_id = :'BR1') as "BRJOB" \gset
+select t.fails(format('select public.ai_complete_briefing(%L, ''w-brief'', ''m'', ''{"overview":"x"}'')', :'BRJOB'), 'a summary missing its parts is refused');
+select public.ai_complete_briefing(:'BRJOB', 'w-brief', 'claude-opus-5-5', '{"overview":"Steady practice.","focus_points":[{"point":"Plan with all material","evidence":"GTO review: developing"}],"questions":["How would you use the helper rope?"]}');
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and status = 'ready' and label = 'AI-prepared briefing' and model = 'claude-opus-5-5'), 1, 'the AI summary completes the briefing, labelled AI-prepared');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select public.request_briefing(:'SES_PAST', :'S2') as "BR2" \gset
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-brief', locked_at = now(), attempts = attempts + 1 where subject_id = :'BR2';
+select public.ai_fail_job((select id from public.ai_jobs where subject_id = :'BR2'), 'w-brief', 'provider_error', false);
+select t.eq((select count(*) from public.session_briefings where id = :'BR2' and status = 'unavailable' and facts ? 'activity_28d'), 1, 'if the AI gives up, the facts remain and the summary is marked unavailable');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq(case when public.request_briefing(:'SES_PAST', :'S2') <> :'BR2' then 1 else 0 end, 1, 'asking again after a failure prepares a fresh briefing');
+reset role;
+select t.eq((select count(*) from public.session_briefings where session_id = :'SES_PAST' and student_id = :'S2'), 1, '...replacing the failed one');
 \echo
 \echo ALL CHECKS PASSED

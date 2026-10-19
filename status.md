@@ -312,6 +312,7 @@ Not required to validate the MVP. Pricing page shows information and CTAs only.
 | 2026-10-19 | **Readiness is a seven-dimension profile computed by fixed rules, never by AI** (T104, `0020_readiness_signals.sql`, `lib/server/readiness/compute.ts`). `readiness_signals()` returns counts and averages only (no answer or feedback text), access-checked for the student, their mentors, their academy admins and super admins. Rules: mentor review averages (≥70 strong, ≥45 developing) lead once there are two reviews, else AI practice ratings weighted by confidence; "improving" when the latest mentor average beats the previous three by 8+ points (or the recent AI average by 0.5); fewer than two pieces of evidence = "not enough evidence"; consistency from active days, revision from retaking tests after feedback and Library reads. Academy admins see states only | PRD §5.3 (deterministic progress math), §11.8, §12.12; `specs.md` §0.1 |
 | 2026-10-19 | **The roadmap is computed by fixed rules from current evidence on every view, not stored and not AI-written** (T105). Inputs: preferences (onboarding, now in `student_profiles`), the diagnostic (first attempt = immutable baseline, enforced by a partial unique index and no update/delete grants; weekly re-assessments kept separately), the readiness profile, the mentor's open work and journey progress. So it "recalculates when new evidence is recorded" (FR-PLAN-01) without a background job. The suggested stage is shown next to the student's self-reported stage, never merged (PRD §5.4); the Daily Mission is at most three actions, each with its reason (FR-DASH-01) | PRD §5.3, §9.3, §13; FR-ONB-01/02, FR-PLAN-01, FR-DASH-01 |
 | 2026-10-19 | **Lessons are versioned; only drafts can change, and a different super admin must approve** (T106). The rule lives in the database (`guard_lesson_version` trigger + `transition_lesson_version`), not the UI, so no client can bypass it. Publishing a new version retires the old one; a student's completion keeps the version they read and is shown as "updated" until they re-read. Lesson text is plain text with two conventions (`## `, `- `) rendered as React, so lessons cannot carry markup; video is embedded only from YouTube (nocookie) or Vimeo (dnt) | PRD §14.4, FR-CONT-01 |
+| 2026-10-19 | **Mentor ratings use the readiness dimensions and lead over AI; briefings are facts first, AI second** (T107). A review rates the readiness areas it shows (dimension → evidence → rating → recommendation); ratings are stored on the review, shown to the student as the mentor's evaluation, and counted by readiness next to AI feedback, with the mentor leading once there are two mentor items (PRD §12.12). A briefing's facts are gathered by the database, are the AI's only input, and are always shown; the AI summary is labelled "AI-prepared briefing", ties every focus point to a fact, and when it fails the mentor still has the facts. Briefings are visible only to the session's mentor, and are reused for six hours | PRD §5.3, §12.12; FR-MENT-01/02 |
 
 ---
 
@@ -1837,6 +1838,23 @@ What remains:
 
 Next task:
 - T107 — Structured mentor feedback + AI-prepared briefing
+
+Date: 2026-10-19
+Task: T107 — Structured mentor feedback + AI-prepared briefing
+Status: Complete in code; VERIFIED offline (local Postgres 17, fake model). Real Claude call for the briefing summary deferred to the end with the other AI smoke tests
+
+What changed:
+- `0023_mentor_feedback_briefing.sql`: structured ratings on `feedback` (trigger-validated; one needed to submit); `readiness_signals` gains `mentor_dims`; `session_briefings` + `request_briefing` / `session_briefing_roster` / `briefing_facts` (internal) / `ai_complete_briefing` (worker); dead briefing jobs leave the facts and mark the briefing "facts only"
+- Worker: `session_briefing` job kind, `engine/briefing.ts`, `completeBriefing`
+- App: `types/briefing.ts`; `lib/server/briefing/service.ts`; `lib/actions/briefing.ts`; `components/briefing/*`; `components/mentor/assessments/rating-fields.tsx`; rating section in the evaluation form; ratings in the student's feedback view; readiness merges mentor ratings; session page lists student briefings; briefing page
+- Tests: app 572 (15 new), worker 49 (9 new), database 205 (28 new); screenshots in `docs/screenshots/t107/`
+
+What remains:
+- Real Claude briefing summary (deferred with the API key)
+- Mentors' existing reviews made before 0023 carry no ratings; they still count through their score
+
+Next task:
+- T108 — AI Mentor (grounded chat)
 
 ## 14. North Star
 
