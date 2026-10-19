@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useCountdown } from "@/hooks/use-countdown";
 import { useRouter } from "next/navigation";
 import { Mic, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,30 +14,6 @@ import { safeAction } from "@/lib/utils/safe-action";
 type Phase = "choose" | "prepare" | "speak" | "recap";
 const newKey = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-/** Seconds since `running` became true; calls `onLimit` once when `limit` is reached. */
-function useSeconds(running: boolean, limit: number, onLimit: (elapsed: number) => void) {
-  const [elapsed, setElapsed] = useState(0);
-  const limitRef = useRef(onLimit);
-  useEffect(() => {
-    limitRef.current = onLimit;
-  });
-  useEffect(() => {
-    if (!running) return;
-    const started = Date.now();
-    let done = false;
-    const id = setInterval(() => {
-      const e = (Date.now() - started) / 1000;
-      setElapsed(e);
-      if (!done && e >= limit) {
-        done = true;
-        limitRef.current(e);
-      }
-    }, 250);
-    return () => clearInterval(id);
-  }, [running, limit]);
-  return elapsed;
-}
-
 // Choose a chit → prepare (3 min, notes) → speak aloud (≈3 min, timed, not
 // recorded) → write a short recap → submit for AI feedback.
 export function LecturetteRunner({ topics }: { topics: Topic[] }) {
@@ -46,11 +23,6 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
   const [notes, setNotes] = useState("");
   const [recap, setRecap] = useState("");
   const [spoken, setSpoken] = useState<number | null>(null);
-  const prep = useSeconds(phase === "prepare", PREP_SECONDS, () => setPhase("speak"));
-  const talk = useSeconds(phase === "speak", SPEAK_LIMIT_SECONDS, () => {
-    setSpoken(SPEAK_LIMIT_SECONDS);
-    setPhase("recap");
-  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key = useRef(newKey());
@@ -86,61 +58,20 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
     );
   }
 
-  const header = (label: string, seconds: number, total: number) => (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">{label}</p>
-        <h2 className="text-[20px] font-semibold text-ink">{topic?.prompt}</h2>
-      </div>
-      <p className="flex items-center gap-2 text-[28px] font-bold text-ink tabular-nums" aria-live="off">
-        <Timer aria-hidden="true" size={22} className="text-ink-secondary" />
-        {formatClock(total - seconds)}
-      </p>
-    </div>
-  );
-
   if (phase === "prepare") {
-    return (
-      <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Preparation">
-        {header("Preparation", prep, PREP_SECONDS)}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lec-notes">Your notes (keywords, not full sentences)</Label>
-          <Textarea id="lec-notes" rows={10} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={"Intro: …\n1. …\n2. …\n3. …\nConclusion: …"} />
-        </div>
-        <Button type="button" className="min-h-11 w-fit" onClick={() => setPhase("speak")}>
-          I&apos;m ready to speak
-        </Button>
-      </section>
-    );
+    return <PreparePhase topic={topic} notes={notes} setNotes={setNotes} onDone={() => setPhase("speak")} />;
   }
 
   if (phase === "speak") {
-    const left = SPEAK_TARGET_SECONDS - talk;
     return (
-      <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Speaking">
-        {header("Speak aloud now", talk, SPEAK_TARGET_SECONDS)}
-        <p className="flex items-center gap-2 text-sm text-ink">
-          <Mic aria-hidden="true" size={16} className="text-ink-secondary" />
-          Stand up and speak to an imaginary group. Nothing is recorded.
-        </p>
-        {left <= 30 && left > 0 && (
-          <p role="status" className="text-sm font-medium text-warning-text">
-            About 30 seconds left — start concluding.
-          </p>
-        )}
-        {left <= 0 && (
-          <p role="status" className="text-sm font-medium text-warning-text">
-            Time&apos;s up — finish your sentence.
-          </p>
-        )}
-        <details className="text-sm text-ink-secondary">
-          <summary className="cursor-pointer">Your notes</summary>
-          <p className="mt-2 whitespace-pre-wrap">{notes || "(none)"}</p>
-        </details>
-        <Button type="button" className="min-h-11 w-fit" onClick={() => { setSpoken(Math.round(talk)); setPhase("recap"); }}>
-          I&apos;ve finished
-        </Button>
-      </section>
+      <SpeakPhase
+        topic={topic}
+        notes={notes}
+        onDone={(seconds) => {
+          setSpoken(seconds);
+          setPhase("recap");
+        }}
+      />
     );
   }
 
@@ -162,6 +93,71 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
       )}
       <Button type="button" className="min-h-11 w-fit" disabled={pending} onClick={() => void submit()}>
         {pending ? "Submitting…" : "Submit for feedback"}
+      </Button>
+    </section>
+  );
+}
+
+function PhaseHeader({ label, topic, secondsLeft }: { label: string; topic: Topic | null; secondsLeft: number }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">{label}</p>
+        <h2 className="text-[20px] font-semibold text-ink">{topic?.prompt}</h2>
+      </div>
+      <p className="flex items-center gap-2 text-[28px] font-bold text-ink tabular-nums" aria-live="off">
+        <Timer aria-hidden="true" size={22} className="text-ink-secondary" />
+        {formatClock(secondsLeft)}
+      </p>
+    </div>
+  );
+}
+
+// Mounted only while preparing: the countdown starts fresh each time.
+function PreparePhase({ topic, notes, setNotes, onDone }: { topic: Topic | null; notes: string; setNotes: (v: string) => void; onDone: () => void }) {
+  const left = useCountdown(PREP_SECONDS, onDone);
+  return (
+    <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Preparation">
+      <PhaseHeader label="Preparation" topic={topic} secondsLeft={left} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="lec-notes">Your notes (keywords, not full sentences)</Label>
+        <Textarea id="lec-notes" rows={10} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={"Intro: …\n1. …\n2. …\n3. …\nConclusion: …"} />
+      </div>
+      <Button type="button" className="min-h-11 w-fit" onClick={onDone}>
+        I&apos;m ready to speak
+      </Button>
+    </section>
+  );
+}
+
+// Counts down to the hard stop; the clock shows time left to the 3-minute target.
+function SpeakPhase({ topic, notes, onDone }: { topic: Topic | null; notes: string; onDone: (spokenSeconds: number) => void }) {
+  const toLimit = useCountdown(SPEAK_LIMIT_SECONDS, () => onDone(SPEAK_LIMIT_SECONDS));
+  const talked = SPEAK_LIMIT_SECONDS - toLimit;
+  const left = SPEAK_TARGET_SECONDS - talked;
+  return (
+    <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Speaking">
+      <PhaseHeader label="Speak aloud now" topic={topic} secondsLeft={left} />
+      <p className="flex items-center gap-2 text-sm text-ink">
+        <Mic aria-hidden="true" size={16} className="text-ink-secondary" />
+        Stand up and speak to an imaginary group. Nothing is recorded.
+      </p>
+      {left <= 30 && left > 0 && (
+        <p role="status" className="text-sm font-medium text-warning-text">
+          About 30 seconds left — start concluding.
+        </p>
+      )}
+      {left <= 0 && (
+        <p role="status" className="text-sm font-medium text-warning-text">
+          Time&apos;s up — finish your sentence.
+        </p>
+      )}
+      <details className="text-sm text-ink-secondary">
+        <summary className="cursor-pointer">Your notes</summary>
+        <p className="mt-2 whitespace-pre-wrap">{notes || "(none)"}</p>
+      </details>
+      <Button type="button" className="min-h-11 w-fit" onClick={() => onDone(talked)}>
+        I&apos;ve finished
       </Button>
     </section>
   );

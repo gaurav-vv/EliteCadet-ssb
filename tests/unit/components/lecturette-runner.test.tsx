@@ -16,6 +16,14 @@ const topics = [
 ];
 
 beforeEach(() => vi.useFakeTimers());
+// The countdown ticks once a second, each tick scheduled after the last render.
+const tick = async (seconds: number) => {
+  for (let i = 0; i < seconds; i++) {
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+  }
+};
 afterEach(() => vi.useRealTimers());
 
 describe("LecturetteRunner", () => {
@@ -26,13 +34,9 @@ describe("LecturetteRunner", () => {
     expect(screen.getByText("Preparation")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Your notes/), { target: { value: "Intro: water stress" } });
     // Preparation ends on its own after three minutes.
-    await act(async () => {
-      vi.advanceTimersByTime(181_000);
-    });
+    await tick(180);
     expect(screen.getByText("Speak aloud now")).toBeInTheDocument();
-    await act(async () => {
-      vi.advanceTimersByTime(155_000);
-    });
+    await tick(155);
     expect(screen.getByText(/30 seconds left/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "I've finished" }));
     expect(screen.getByText(/You spoke for 2:35/)).toBeInTheDocument();
@@ -50,9 +54,7 @@ describe("LecturetteRunner", () => {
     render(<LecturetteRunner topics={topics} />);
     fireEvent.click(screen.getByRole("button", { name: /Cyber security/ }));
     fireEvent.click(screen.getByRole("button", { name: "I'm ready to speak" }));
-    await act(async () => {
-      vi.advanceTimersByTime(215_000);
-    });
+    await tick(215);
     expect(screen.getByText(/You spoke for 3:30/)).toBeInTheDocument();
   });
 

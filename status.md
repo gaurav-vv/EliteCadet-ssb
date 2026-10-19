@@ -1979,6 +1979,18 @@ What changed:
 Next task:
 - T100 when keys arrive; otherwise GTO digital practice or the next Phase 2 item
 
+Date: 2026-10-19
+Task: T112 — GTO digital practice: Group Planning Exercise
+Status: Complete in code; VERIFIED offline
+
+What changed:
+- `0032_gto_planning.sql`; `worker/src/rubrics/gto.ts`; `lib/practice/gto.ts`; `lib/server/practice/gto.ts`; `components/practice/gpe-runner.tsx`; GTO hub, GPE and results pages; Practice page "Timed practice" list; Day 3 Group Planning module links to the exercise; readiness maps `gto-gpe` to GTO
+- Lecturette runner refactored onto the existing `useCountdown` hook instead of a second timer
+- Tests: app 635 (5 new), worker 62 (1 new), database 361 (5 new); screenshots in `docs/screenshots/gto/`
+
+Next task:
+- T100 when keys arrive; otherwise FR-GTO-03 (simulated group discussion) or the next Phase 2 item
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

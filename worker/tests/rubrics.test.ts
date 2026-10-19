@@ -34,6 +34,13 @@ describe("rubric registry", () => {
     expect(r.rules.join(" ")).toMatch(/in front of others/);
   });
 
+  it("has a GTO planning v1 rubric that judges the plan against the scenario and points to real group practice", () => {
+    const r = getRubric("gto-gpe", 1)!;
+    expect(r.dimensions.map((d) => d.id)).toEqual(["problem_identification", "prioritisation", "resources", "feasibility", "clarity"]);
+    expect(r.rules.join(" ")).toMatch(/never the student's personality/);
+    expect(r.rules.join(" ")).toMatch(/practice with real people/);
+  });
+
   it("psychology dimensions describe the responses, never the person", () => {
     for (const r of listRubrics().filter((x) => x.id.startsWith("psychology-"))) {
       for (const d of r.dimensions) expect(`${d.name} ${d.looksFor}`, `${r.id}.${d.id}`).not.toMatch(CLINICAL);

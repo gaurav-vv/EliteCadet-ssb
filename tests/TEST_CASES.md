@@ -355,6 +355,14 @@ implicit.
 | LEC-02 | Notes, recap and speaking time are submitted and queued for AI feedback; nothing written means nothing queued | P1 | `VERIFIED` (`workflow-check.sql`, `lecturette-runner.test.tsx`) | Submit | Feedback on its way |
 | LEC-03 | Feedback never judges voice or accent and says to rehearse in front of people | P0 | `VERIFIED` (worker `rubrics.test.ts`) | — | — |
 | LEC-04 | A dropped connection keeps the notes and recap | P0 | `VERIFIED` (`lecturette-runner.test.tsx`) | Submit offline | Message; text kept |
+
+### 2v. GTO digital practice (T112)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| GTO-01 | Every GTO task says what can be prepared here and what needs physical practice; outdoor tasks are never offered as digital practice (FR-GTO-02) | P0 | `VERIFIED` (`gto.test.ts`) | Open GTO preparation | Labels shown as text + icon |
+| GTO-02 | GPE: 5-minute reading, 10-minute writing with the situation visible; the plan locks at time-up but can still be handed in | P1 | `VERIFIED` (`gpe-runner.test.tsx`) | Run a GPE | As described |
+| GTO-03 | A submitted plan gets GTO planning feedback, notifies with the right link, shares the daily cap, and counts toward GTO readiness | P1 | `VERIFIED` (`workflow-check.sql`, `gto.test.ts`) | Submit a plan | Feedback; GTO evidence |
 ---
 
 ## 3. Academy isolation / IDOR

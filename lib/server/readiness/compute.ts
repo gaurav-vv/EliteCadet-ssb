@@ -15,6 +15,7 @@ const AI_MAP: { rubric: RegExp; dimension?: RegExp; to: ReadinessDimensionId }[]
   { rubric: /^interview$/, dimension: /^reflection$/, to: "self_awareness" },
   { rubric: /^general-response$/, to: "communication" },
   { rubric: /^lecturette$/, to: "communication" },
+  { rubric: /^gto-gpe$/, to: "gto" },
   { rubric: /^diagnostic$/, dimension: /^communication$/, to: "communication" },
   { rubric: /^diagnostic$/, dimension: /^situational_reasoning$/, to: "psychology" },
   { rubric: /^diagnostic$/, dimension: /^self_awareness$/, to: "self_awareness" },
@@ -152,7 +153,7 @@ const NEXT: Record<ReadinessDimensionId, string> = {
   self_awareness: "Write a Self Description practice, giving each weaker area what you are doing about it.",
   interview: "Take a guided AI interview and answer every follow-up with a real example.",
   psychology: "Take a timed TAT, WAT or SRT practice and read the pattern feedback afterwards.",
-  gto: "Read the GTO tasks in the Day 3 and Day 4 journey and ask your mentor for a GTO assessment.",
+  gto: "Do a timed Group Planning Exercise, and practise the outdoor GTO tasks physically with a group.",
   revision: "Retake a test you've had feedback on, and read one Library item on that area.",
   consistency: "Practise a little every day — even one question keeps the habit going.",
 };

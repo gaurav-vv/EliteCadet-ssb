@@ -27,6 +27,25 @@ export default async function PracticePage() {
         </>
       )}
 
+      <section aria-labelledby="timed-practice" className="flex flex-col gap-3">
+        <h2 id="timed-practice" className="text-[18px] font-semibold text-ink">Timed practice with feedback</h2>
+        <ListPanel>
+          {[
+            { href: "/student/practice/psychology", title: "Psychology tests", note: "TAT, WAT, SRT and Self Description" },
+            { href: "/student/practice/interview/ai", title: "AI interview", note: "Follow-up questions based on your answers" },
+            { href: "/student/practice/lecturette", title: "Lecturette", note: "Prepare and speak for three minutes" },
+            { href: "/student/practice/gto", title: "GTO preparation", note: "Group Planning Exercise, and what needs outdoor practice" },
+          ].map((p) => (
+            <ListRow key={p.href} href={p.href}>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium text-ink">{p.title}</span>
+                <span className="text-xs text-ink-secondary">{p.note}</span>
+              </span>
+            </ListRow>
+          ))}
+        </ListPanel>
+      </section>
+
       <ListPanel>
         {SSB_DAYS.map((day) => (
           <ListRow key={day.id} href={`/student/practice/${day.id}`}>

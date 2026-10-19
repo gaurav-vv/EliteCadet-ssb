@@ -240,8 +240,9 @@ select id as "TAT1" from public.practice_items where bank_slug = 'tat' and key =
 select id as "OIRT1" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-1' \gset
 select correct_option_id as "OIRT1_OK" from public.practice_items where id = :'OIRT1' \gset
 select id as "OIRT2" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-2' \gset
-select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%' and bank_slug <> 'lecturette'), 209, 'seed: 209 practice questions in 11 banks');
+select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%' and bank_slug not in ('lecturette', 'gpe')), 209, 'seed: 209 practice questions in 11 banks');
 select t.eq((select count(*) from public.practice_items where bank_slug = 'lecturette' and key ~ '^lec-[emh]-'), 24, 'seed: 24 Lecturette topics across three levels');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'gpe' and prompt ~ 'Write your plan'), 6, 'seed: 6 Group Planning Exercise scenarios');
 select t.eq((select count(*) from public.practice_items where bank_slug like 'diagnostic-%'), 12, 'seed: 12 diagnostic questions (8 multiple choice, 4 written)');
 
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
@@ -960,5 +961,21 @@ select t.eq((select count(*) from public.notifications where recipient_id = :'S2
 -- Every kind of AI feedback still notifies the student with its own link (guards later redefinitions).
 select t.eq((select count(*) from (values ('practice_attempt', 'psychology-tat', '/student/practice/psychology/results/'), ('practice_attempt', 'lecturette', '/student/practice/lecturette/results/'), ('interview_session', 'interview', '/student/practice/interview/ai/'), ('diagnostic_attempt', 'diagnostic', '/student/diagnostic/')) v(st, rub, link)
   where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0 and position(st in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 4, 'AI feedback notifications cover psychology, Lecturette, interviews and the diagnostic');
+-- ---------- 24. GTO Group Planning Exercise (0032) ----------
+select id as "GPE" from public.practice_items where bank_slug = 'gpe' and key = 'gpe-3' \gset
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
+  values (:'S2', 'gpe', 'test', 'gpe-run-0001', json_build_array(json_build_object('itemId', :'GPE', 'response', 'Priority 1: two of us cycle to the railway line to stop the train with a red cloth; one phones the station master. Priority 2: first aid at the car.'))::jsonb);
+reset role;
+select t.eq((select count(*) from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'gpe-run-0001' and j.rubric_id = 'gto-gpe' and j.input->'items'->0->>'prompt' like 'Railway line at Daulatpur%'), 1, 'a planning exercise is queued for GTO planning feedback with its scenario');
+update public.ai_jobs set status = 'running', locked_by = 'w-gpe', locked_at = now(), attempts = attempts + 1
+  where subject_id = (select id from public.practice_attempts where client_key = 'gpe-run-0001');
+select public.ai_complete_job((select j.id from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'gpe-run-0001'), 'w-gpe', 'm',
+  '[{"dimension":"prioritisation","name":"Prioritisation","rating":"strong","confidence":"medium","evidence":[],"note":"n"}]',
+  '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and href = '/student/practice/gto/gpe/results/' || (select id from public.practice_attempts where client_key = 'gpe-run-0001')), 1, 'notify: the student gets a link to their planning feedback');
+select t.eq((select count(*) from (values ('/student/practice/psychology/results/'), ('/student/practice/lecturette/results/'), ('/student/practice/gto/gpe/results/'), ('/student/practice/interview/ai/'), ('/student/diagnostic/')) v(link)
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 5, 'AI feedback notifications still cover every kind after 0032');
+select t.eq(case when position('gto-gpe' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 and position('lecturette' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 then 1 else 0 end, 1, 'planning feedback shares the daily practice cap');
 \echo
 \echo ALL CHECKS PASSED

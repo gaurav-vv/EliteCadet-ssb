@@ -13,7 +13,7 @@ import type { AiConfidence, AiDimension, AiEvaluation, AiFeedbackState, AiRating
 type Row = Record<string, unknown>;
 type Test = PsychologyAttemptView["test"];
 const TESTS: Test[] = ["tat", "wat", "srt", "sdt"];
-const EVALUATED: Test[] = [...TESTS, "lecturette"];
+const EVALUATED: Test[] = [...TESTS, "lecturette", "gpe"];
 const RATINGS: AiRating[] = ["needs_attention", "developing", "strong"];
 const LEVELS: AiConfidence[] = ["low", "medium", "high"];
 const NOT_FOUND = "That practice attempt isn't available.";
@@ -21,7 +21,7 @@ const fail = <T>(code: "unauthorized" | "not_found", message: string): ServiceRe
 
 const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const isTest = (v: unknown): v is Test => typeof v === "string" && (EVALUATED as string[]).includes(v);
-export const testTitle = (t: Test) => (t === "lecturette" ? "Lecturette" : (PSYCHOLOGY_ACTIVITIES.find((a) => a.testType === t)?.title ?? t.toUpperCase()));
+export const testTitle = (t: Test) => (t === "lecturette" ? "Lecturette" : t === "gpe" ? "Group Planning Exercise" : (PSYCHOLOGY_ACTIVITIES.find((a) => a.testType === t)?.title ?? t.toUpperCase()));
 
 /** Every AI evaluation read includes its id and any mentor review (0030). */
 export const EVAL_COLUMNS = "id, dimensions, feedback, overall_confidence, created_at, review:ai_evaluation_reviews(verdict, note, overrides, updated_at, mentor:profiles!ai_evaluation_reviews_mentor_id_fkey(full_name))";

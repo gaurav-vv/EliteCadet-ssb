@@ -1147,6 +1147,26 @@ FR-AI-01/02.
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 
+## T112 — GTO digital practice: Group Planning Exercise — P1 — `[-]`
+PRD §11.3, §18.7; FR-GTO-01 (digital planning exercises with structured feedback) and FR-GTO-02
+(hard rule: label what needs physical practice).
+**Status:** built and tested offline:
+- `0032_gto_planning.sql`: six original GPE scenarios (`gpe` bank, editable in Practice Banks); a
+  submitted plan is queued for AI feedback with the `gto-gpe` v1 rubric; notifications and the daily
+  cap extended from 0031's versions (database checks guard every notification kind and the cap)
+- worker rubric `gto-gpe`: problems spotted, priorities, people and resources, times and distances,
+  clarity; judged only against the scenario; never about personality; always points to practising
+  the group discussion and outdoor tasks with real people
+- `/student/practice/gto`: every GTO task labelled "Practise here", "Read and prepare" or "Physical
+  task", with what can be prepared here and what needs real practice; `/student/practice/gto/gpe`:
+  5 minutes reading, 10 minutes writing with the situation visible, then feedback; Day 3's Group
+  Planning module opens it; a "Timed practice with feedback" list on the Practice page
+- GPE feedback counts toward the GTO readiness dimension
+- the Lecturette runner now uses the existing `useCountdown` hook (one timer abstraction)
+**Next (FR-GTO-03):** Group Discussion / GPE discussion with AI-simulated participants, clearly
+labelled as simulated — a multi-turn worker job like the AI interview.
+**Tests:** 361 database checks; 62 worker tests; 635 app tests.
+
 ## T111 — Lecturette practice — P1 — `[-]`
 PRD §0.3 (Phase 2: "Lecturette practice (preparation + speaking timers, topic bank)").
 **Status:** built and tested offline:
