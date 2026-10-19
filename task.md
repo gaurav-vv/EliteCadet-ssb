@@ -856,7 +856,7 @@ tests, build pass. **Follow-ups:** T092 super-admin demo-request list + form rat
 cropped reference photos with licensed high-resolution images.
 
 
-## T093 — File materials (PDFs and documents) in Supabase Storage — P1 — `[ ]`
+## T093 — File materials (PDFs and documents) in Supabase Storage — P1 — `[-]`
 **Spec:** `specs.md` §8a.4h. **Decided 2026-10-19:** Super Admin, Mentors and Academy Admins upload;
 students don't.
 **Requirements:**
@@ -871,6 +871,20 @@ students don't.
   size, and open through the signed link.
 **Acceptance:** `specs.md` §8a.4h. Database checks cover cross-academy and non-assigned access.
 **Needs:** a Supabase project (Storage can't be tested on plain Postgres).
+**Status:** built and tested offline (Storage rules checked on Postgres against a stand-in of the
+Storage tables; the real upload/download round trip needs a Supabase project):
+- `0027` (academy owner type, runs alone) + `0028`: file columns on `contents` (written only through
+  `attach_content_file` / super-admin `remove_content_file`), academy documents assigned to their
+  whole academy, the private `materials` bucket (50 MB, allowed types) and Storage RLS: readers get
+  only the current file of an item they can read; managers upload only to their own items' folders
+  with server-shaped names; replaced files can be cleaned up, current ones can't; nothing is public
+- upload (decision): prepare → browser uploads to a one-time signed URL → the server reads the first
+  bytes back, checks the real type and size, then attaches; mismatches are deleted
+- `/files/<id>` opens the current file through a 5-minute signed link
+- file panel on Super Admin and mentor content pages; Library rows and items show type and size;
+  `/academy/documents` (new nav item) for academy-wide documents
+- a draft may be empty; publishing needs text, a link or a file
+**Tests:** 315 database checks; 608 app tests.
 
 ## T094 — Live meeting rooms with LiveKit (WebRTC) — P1 — `[ ]`
 **Spec:** `specs.md` §8a.4h. **Decided 2026-10-19:** LiveKit (open source; LiveKit Cloud, India

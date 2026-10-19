@@ -38,6 +38,7 @@ export const en = {
   "nav.reports": "Reports",
   "nav.notifications": "Notifications",
   "nav.settings": "Settings",
+  "nav.documents": "Documents",
 
   "aiMentor.label": "AI Mentor · AI-generated guidance, not an SSB assessment",
   "aiMentor.retention": "Conversations are kept for 180 days after your last message, then deleted. You can delete one at any time.",

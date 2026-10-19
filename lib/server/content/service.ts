@@ -9,6 +9,8 @@ import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { isUuid } from "@/lib/server/users/validation";
 import { CONTENT_STATUSES, type ContentAssignment, type ContentCategoryCounts, type ContentInput, type ContentListParams, type ContentListResult, type ContentRecord } from "@/types/content";
 
+export const EMPTY_PUBLISH = "Add text, a link or a file before publishing.";
+
 export type ContentServiceResult<T> = ServiceResult<T> & { fieldErrors?: ContentFieldErrors };
 
 const fail = <T>(code: "validation_error" | "not_found" | "unauthorized", message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
@@ -94,6 +96,7 @@ export async function changeContentStatus(id: string, status: unknown): Promise<
   if (!canTransition(found.data.status, status)) return fail("validation_error", `Content that is ${CONTENT_STATUSES[found.data.status].toLowerCase()} can't move to ${CONTENT_STATUSES[status].toLowerCase()}.`);
 
   const updated = await repo.updateContent(id, { status }, actor.id);
+  if (updated.error?.code === "23514") return fail("validation_error", EMPTY_PUBLISH);
   if (updated.error) return mapDbError(updated.error, "We couldn't change the status. Please try again.");
   if (updated.data === 0) return fail("not_found", NOT_FOUND);
   await insertAudit({ actorId: actor.id, action: `content.${status}`, targetType: "content", targetId: id, details: { summary: `Status changed to ${CONTENT_STATUSES[status]}` } });

@@ -104,7 +104,8 @@ export function validateContentInput(input: Partial<Record<keyof ContentInput, u
     }
     if (!ok || externalUrl.length > 500) errors.externalUrl = "Use an https:// link.";
   }
-  if (!body && !externalUrl && !errors.externalUrl) errors.body = "Add the content text, a link, or both.";
+  // Text, a link or a file (T093) is required to PUBLISH, not to save a draft:
+  // a file is attached after the item exists. The database enforces it.
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {

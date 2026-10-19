@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { AssignmentPanel } from "@/components/admin/content/assignment-panel";
 import { ContentForm } from "@/components/admin/content/content-form";
+import { FilePanel } from "@/components/content/file-panel";
 import { CategoryTag, ContentStatusTag } from "@/components/content/content-tags";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { ListPanel, ListRow } from "@/components/ui/list-panel";
@@ -60,6 +61,8 @@ export default async function EditContentPage({ params }: { params: Promise<{ id
       </div>
 
       <ContentForm content={content} />
+
+      <FilePanel contentId={content.id} file={content.file} canRemove />
 
       <section aria-labelledby="assign-heading" className="flex flex-col gap-3">
         <h2 id="assign-heading" className="text-[18px] font-bold text-ink">Assignments</h2>

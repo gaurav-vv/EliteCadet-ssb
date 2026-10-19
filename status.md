@@ -324,6 +324,7 @@ Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
 | 2026-10-19 | **Mentor ratings use the readiness dimensions and lead over AI; briefings are facts first, AI second** (T107). A review rates the readiness areas it shows (dimension → evidence → rating → recommendation); ratings are stored on the review, shown to the student as the mentor's evaluation, and counted by readiness next to AI feedback, with the mentor leading once there are two mentor items (PRD §12.12). A briefing's facts are gathered by the database, are the AI's only input, and are always shown; the AI summary is labelled "AI-prepared briefing", ties every focus point to a fact, and when it fails the mentor still has the facts. Briefings are visible only to the session's mentor, and are reused for six hours | PRD §5.3, §12.12; FR-MENT-01/02 |
 | 2026-10-19 | **The AI Mentor runs through the worker queue, answers only from retrieved lessons and the student's own records, and keeps memory to an explicit policy** (T108). Same architecture as the interview: the Claude key stays in the worker; the page polls every 2 s while a reply is pending. Retrieval is Postgres full-text search over live lesson versions (no embeddings yet: enough for a pilot's lesson count, no extra service). Memory: working = question + last 8 messages; session = the conversation, kept 180 days after the last message or until the student deletes it (with job copies); learner = gathered fresh per question, never stored as AI memory; knowledge = published lessons; job inputs emptied after 30 days. Mentors see only questions the student chooses to send them. 30 questions a day, one reply at a time | PRD §12.1, §12.7, §12.11–12.12; FR-AI-01/02; specs.md §0.5 |
 | 2026-10-19 | **Guardian consent is collected by the academy and enforced by the database** (owner decision, T109). Every student gives a date of birth first; under-18s can sign in but every write to their preparation data is refused (trigger) until their Academy Admin records a signed parent/guardian form (who, relationship, paper or digital). Withdrawal pauses the student again; corrections are audited. Staff and the worker are never blocked | DPDP Act 2023 s.9; specs.md §0.5 |
+| 2026-10-19 | **Files upload straight from the browser to Storage, then the server verifies them** (T093). Web hosts cap request bodies (Vercel: 4.5 MB) far below the 50 MB limit, so the app server can't sit in the upload path. Instead the server authorises the uploader, builds the path and issues a one-time signed upload URL for it; the bucket enforces size and declared type; then the server reads the first 4 KB back, checks the real type from the bytes and only then attaches the file, deleting mismatches. Readers only ever get 5-minute signed links | specs.md §8a.4h |
 | 2026-10-19 | **Hindi-ready, not translated, for the pilot** (owner decision, T109). One typed dictionary (`lib/i18n/messages.ts`), no new library; English is the source, Hindi falls back key by key, and a page is marked `lang="hi"` only when every key is translated. Screens move their strings gradually | specs.md §0.5 |
 | 2026-10-19 | **Suspension blocks sign-in at Supabase Auth; the database helpers also require an active account and academy** (security audit, T109). `current_user_role()` was deliberately NOT changed to return null for suspended users: many functions compare it with `<>`, and a null there would skip the check rather than refuse | AGENTS.md §10 |
 | 2026-10-19 | **Touch targets: 44px on touch screens only** (`pointer-coarse:` in the button/input/select primitives), keeping desktop density; this applies §7.10 rather than changing the design system | AGENTS.md §7.10 |
@@ -1921,6 +1922,22 @@ What remains:
 
 Next task:
 - T100 when keys arrive; meanwhile Phase 2 (T093 file materials, T094 video rooms) can be built offline
+
+Date: 2026-10-19
+Task: T093 — File materials in Supabase Storage
+Status: Complete in code; VERIFIED offline (database + Storage RLS on a stand-in schema, app with mocked Storage). Real upload round trip waits for a Supabase project
+
+What changed:
+- `0027_content_owner_academy.sql` (alone), `0028_file_materials.sql`; `supabase/tests/supabase-stub.sql` gains a minimal `storage` schema for the checks
+- App: `lib/server/content/{files,file-service,academy-service}.ts`; `lib/actions/{content-files,academy-documents}.ts`; `app/files/[contentId]/route.ts`; `components/content/file-panel.tsx`; `components/academy/documents/document-form.tsx`; `/academy/documents` (+ `[id]`); Library shows files; drafts may be empty
+- Tests: app 608 (14 new), database 315 (30 new); screenshots in `docs/screenshots/t093/`
+
+What remains:
+- Real Storage round trip on staging (signed upload, range read, signed download)
+- Files inside course lessons (T106) can now reuse this; not wired yet
+
+Next task:
+- T094 — Live meeting rooms with LiveKit
 
 ## 14. North Star
 

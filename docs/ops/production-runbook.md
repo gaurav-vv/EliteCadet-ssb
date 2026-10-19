@@ -17,8 +17,9 @@ Keys go into the hosts' settings or `.env.local` — never into chat, commits or
 
 ## 2. Database
 
-1. In the SQL Editor, run `supabase/migrations/0001` … `0026` **in order**. `0004` runs on its own
-   (it adds an enum value). Projects that already ran `0001–0004` use
+1. In the SQL Editor, run `supabase/migrations/0001` … `0028` **in order**. `0004` and `0027` each run
+   on their own (they add an enum value). `0028` creates the private `materials` Storage bucket and
+   its rules; check under Storage that `materials` exists and is **not** public. Projects that already ran `0001–0004` use
    `supabase/catchup/production_catchup_0005_0015.sql` first, then `0016` onward.
 2. **Database → Extensions:** enable `pg_cron`, then re-run the last block of `0025` (the `do $$ … cron.schedule …`)
    so the AI Mentor retention purge runs daily at 02:00 IST. Check with `select * from cron.job;`.

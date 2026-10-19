@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen, ChevronLeft, ExternalLink, SearchX } from "lucide-react";
+import { BookOpen, ChevronLeft, ExternalLink, FileText, SearchX } from "lucide-react";
 import { Pagination } from "@/components/academy/shared/pagination";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { ContentToolbar } from "@/components/admin/content/content-toolbar";
@@ -11,6 +11,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getLibrary, getLibraryItem } from "@/lib/server/content/service";
 import { buildContentQuery, hasActiveContentFilters, parseContentParams } from "@/lib/server/content/validation";
 import { formatDay } from "@/lib/utils/format-date";
+import { FILE_KINDS, formatBytes, kindFromMime } from "@/lib/server/content/files";
+
+const fileLabel = (f: { type: string; size: number }) => {
+  const kind = kindFromMime(f.type);
+  return `${kind ? FILE_KINDS[kind].label : "File"} · ${formatBytes(f.size)}`;
+};
 import { CONTENT_DIFFICULTIES, CONTENT_TYPES } from "@/types/content";
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -48,6 +54,7 @@ export async function LibraryList({ basePath, rawParams, subtitle }: { basePath:
                       <p className="truncate text-sm text-ink">{c.title}</p>
                       <p className="truncate text-[13px] text-ink-secondary">
                         {CONTENT_TYPES[c.type]} · {CONTENT_DIFFICULTIES[c.difficulty]}
+                        {c.file ? ` · ${fileLabel(c.file)}` : ""}
                         {c.description ? ` · ${c.description}` : ""}
                       </p>
                     </div>
@@ -88,6 +95,14 @@ export async function LibraryItem({ basePath, id, footer }: { basePath: string; 
             </div>
             {result.data.description && <p className="text-[15px] text-ink-secondary">{result.data.description}</p>}
           </header>
+          {result.data.file && (
+            <a href={`/files/${result.data.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit min-h-11 items-center gap-2 rounded-button border border-hairline bg-white px-4 text-sm text-ink no-underline hover:bg-black/5">
+              <FileText aria-hidden="true" size={16} />
+              Open {result.data.file.name}
+              <span className="text-ink-secondary">({fileLabel(result.data.file)})</span>
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          )}
           {result.data.externalUrl && (
             <a href={result.data.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit min-h-11 items-center gap-2 rounded-button border border-hairline bg-white px-4 text-sm text-ink no-underline hover:bg-black/5">
               <ExternalLink aria-hidden="true" size={16} />

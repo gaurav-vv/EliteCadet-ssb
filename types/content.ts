@@ -45,7 +45,9 @@ export interface ContentRecord {
   status: ContentStatus;
   body: string | null;
   externalUrl: string | null;
-  ownerType: "platform" | "mentor";
+  ownerType: "platform" | "mentor" | "academy";
+  /** The attached file (T093), if any. Opened through /files/<id>. */
+  file: { name: string; type: string; size: number } | null;
   isTemplate: boolean;
   templateSourceId: string | null;
   createdAt: string;

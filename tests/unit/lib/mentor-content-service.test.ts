@@ -26,7 +26,7 @@ const C = "22222222-2222-4222-8222-222222222222";
 const MY_BATCH = "33333333-3333-4333-8333-333333333333";
 const OTHER_BATCH = "44444444-4444-4444-8444-444444444444";
 const actor = (role: "mentor" | "student" | "super_admin") => ({ id: ME, email: null, profile: { id: ME, role, fullName: "M", academyId: "a", status: "active" as const } });
-const content = (over: Partial<ContentRecord> = {}): ContentRecord => ({ id: C, title: "GD tips", description: null, category: "gto", type: "document", difficulty: "medium", targetRole: "student", visibility: "assigned", status: "draft", body: "x", externalUrl: null, ownerType: "mentor", isTemplate: false, templateSourceId: null, createdAt: "t", updatedAt: "t", publishedAt: null, ...over });
+const content = (over: Partial<ContentRecord> = {}): ContentRecord => ({ id: C, title: "GD tips", description: null, category: "gto", type: "document", difficulty: "medium", targetRole: "student", visibility: "assigned", status: "draft", body: "x", externalUrl: null, ownerType: "mentor", file: null, isTemplate: false, templateSourceId: null, createdAt: "t", updatedAt: "t", publishedAt: null, ...over });
 const mine = { type: "mentor", id: ME };
 const input = { title: "GD tips for Batch A", category: "gto", type: "document", difficulty: "medium", body: "Lead with structure." };
 

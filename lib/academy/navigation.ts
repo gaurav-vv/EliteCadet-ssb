@@ -19,6 +19,7 @@ export const ACADEMY_NAVIGATION: AcademyNavItem[] = [
   item("nav.activities", "/academy/activities", "activities", "soon"),
   item("nav.reports", "/academy/reports", "reports"),
   item("nav.library", "/academy/library", "content"),
+  item("nav.documents", "/academy/documents", "resources"),
   item("nav.notifications", "/academy/notifications", "notifications"),
   item("nav.settings", "/academy/settings", "settings"),
 ];

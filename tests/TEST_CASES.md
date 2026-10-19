@@ -318,6 +318,16 @@ implicit.
 | SEC-06 | Security headers on every response (frame-ancestors none, HSTS, nosniff, referrer policy) | P1 | `VERIFIED` (curl against `next dev`) | `curl -I /` | Headers present |
 | UX-01 | A dropped connection on any submit keeps the input and shows a plain message | P0 | `VERIFIED` (`consent-service.test.ts` safeAction; code review of each form) | Go offline, submit | Message; input kept |
 | UX-02 | No horizontal overflow at 320px on public and auth pages | P0 | `VERIFIED` (Chrome at 320px: `/`, `/login`, `/signup`, `/forgot-password`, `/privacy`, `/terms`, `/request-demo`) | — | Overflow 0 |
+
+### 2r. File materials (T093)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| FIL-01 | A file opens for exactly the people who can read its item — not another academy, not an outsider, not anonymously, even with the path | P0 | `VERIFIED` (`workflow-check.sql` on the Storage stand-in); MANUAL on staging | Open `/files/<id>` as each role | Only readers get a link |
+| FIL-02 | Only managers upload, only into their own item's folder, with server-shaped names; students never | P0 | `VERIFIED` (`workflow-check.sql`, `content-files.test.ts`) | Upload as each role | Refused except the manager |
+| FIL-03 | The real type is checked from the bytes; a renamed program is deleted, not attached | P0 | `VERIFIED` (`content-files.test.ts`) | Upload `setup.exe` renamed `.pdf` | Refused and removed |
+| FIL-04 | Replacing keeps the item; the old file stops being readable and is removed; archiving hides the file; only a super admin deletes | P1 | `VERIFIED` (`workflow-check.sql`, `content-files.test.ts`) | Replace, archive, delete | As described |
+| FIL-05 | Academy documents reach that academy's students and mentors only | P0 | `VERIFIED` (`workflow-check.sql`, `academy-documents.test.ts`) | Publish as Academy A | B sees nothing |
 ---
 
 ## 3. Academy isolation / IDOR

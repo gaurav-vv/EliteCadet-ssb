@@ -768,5 +768,81 @@ set role anon;
 select t.fails(format('select public.batch_academy(%L)', :'BA'), 'anonymous callers cannot use lookup helpers');
 reset role;
 
+-- ---------- 20. File materials (0027–0028) ----------
+-- A mentor's file, assigned to their batch (BA: S1, S2).
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+insert into public.contents (title, category, type, status, owner_type, owner_id, created_by) values ('GTO notes (PDF)', 'gto', 'document', 'draft', 'mentor', :'MENT_A', :'MENT_A') returning id as "MC" \gset
+insert into public.content_assignments (content_id, batch_id, created_by) values (:'MC', :'BA', :'MENT_A');
+select format('content/%s/%s.pdf', :'MC', gen_random_uuid()) as "MPATH" \gset
+select format('content/%s/%s.pdf', :'MC', gen_random_uuid()) as "MPATH2" \gset
+select t.fails(format('update public.contents set status = ''published'' where id = %L', :'MC'), 'an empty item cannot be published before its file is attached');
+insert into storage.objects (bucket_id, name, owner) values ('materials', :'MPATH', :'MENT_A');
+select t.fails(format('insert into storage.objects (bucket_id, name) values (''materials'', %L)', 'content/' || :'MC' || '/evil.exe'), 'the upload path must be server-shaped with an allowed type');
+select t.fails(format('insert into storage.objects (bucket_id, name) values (''materials'', %L)', format('content/%s/%s.pdf', :'CONTENT', gen_random_uuid())), 'a mentor cannot upload into the platform''s item');
+select t.fails(format('update public.contents set file_path = %L, file_name = ''x.pdf'', file_type = ''application/pdf'', file_size = 10 where id = %L', :'MPATH', :'MC'), 'file columns cannot be written directly');
+select t.fails(format('select public.attach_content_file(%L, %L, ''notes.pdf'', ''application/pdf'', 10)', :'MC', :'MPATH2'), 'a file that was never uploaded cannot be attached');
+select t.fails(format('select public.attach_content_file(%L, %L, ''notes.exe'', ''application/x-msdownload'', 10)', :'MC', :'MPATH'), 'only allowed types can be attached');
+select t.fails(format('select public.attach_content_file(%L, %L, ''notes.pdf'', ''application/pdf'', 60000000)', :'MC', :'MPATH'), 'files over 50 MB are refused');
+select t.eq(case when public.attach_content_file(:'MC', :'MPATH', 'notes.pdf', 'application/pdf', 12345) is null then 1 else 0 end, 1, 'the mentor attaches the uploaded PDF');
+update public.contents set status = 'published' where id = :'MC';
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 1, 'the mentor can read their own file');
+reset role;
+select t.eq((select count(*) from public.audit_log where action = 'content.file_attached' and target_id = :'MC'), 1, '...and the attachment is audited');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 1, 'a student in the assigned batch can open the file');
+select t.fails(format('insert into storage.objects (bucket_id, name) values (''materials'', %L)', format('content/%s/%s.pdf', :'MC', gen_random_uuid())), 'students cannot upload');
+reset role;
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 0, 'another academy''s student cannot, even knowing the path');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 0, '...nor another academy''s mentor');
+select t.fails(format('select public.attach_content_file(%L, %L, ''x.pdf'', ''application/pdf'', 10)', :'MC', :'MPATH'), '...who cannot attach files to it either');
+reset role;
+-- Replacing keeps the item; the old object stops being readable and can be cleaned up.
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+insert into storage.objects (bucket_id, name, owner) values ('materials', :'MPATH2', :'MENT_A');
+select t.eq(case when public.attach_content_file(:'MC', :'MPATH2', 'notes v2.pdf', 'application/pdf', 23456) = :'MPATH' then 1 else 0 end, 1, 'replacing returns the old file for clean-up');
+select t.eq(t.affected(format('delete from storage.objects where name = %L', :'MPATH2')), 0, 'the current file cannot be deleted by its mentor');
+select t.eq(t.affected(format('delete from storage.objects where name = %L', :'MPATH')), 1, '...the replaced one can');
+select t.fails(format('select public.remove_content_file(%L)', :'MC'), 'only a super admin deletes a file');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH2'), 1, 'students see the new file');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+update public.contents set status = 'archived' where id = :'MC';
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH2'), 0, 'archiving hides the file');
+reset role;
+-- Academy documents: the whole academy, nobody else.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+insert into public.contents (title, category, type, status, target_role, owner_type, owner_id, owner_academy_id, created_by) values ('Academy timetable', 'general', 'document', 'draft', 'both', 'academy', :'ADMIN_A', :'AC_A', :'ADMIN_A') returning id as "AD" \gset
+select format('content/%s/%s.pdf', :'AD', gen_random_uuid()) as "APATH" \gset
+insert into storage.objects (bucket_id, name, owner) values ('materials', :'APATH', :'ADMIN_A');
+select public.attach_content_file(:'AD', :'APATH', 'timetable.pdf', 'application/pdf', 999);
+update public.contents set status = 'published' where id = :'AD';
+select t.eq((select count(*) from public.content_assignments where content_id = :'AD' and academy_id = :'AC_A'), 1, 'an academy document is assigned to its whole academy');
+select t.fails(format('insert into public.contents (title, category, type, owner_type, owner_id, owner_academy_id, created_by) values (''Sneaky'', ''general'', ''document'', ''academy'', %L, %L, %L)', :'ADMIN_A', :'AC_B', :'ADMIN_A'), 'an academy admin cannot create documents for another academy');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'APATH'), 1, 'the academy''s mentors can open its documents');
+reset role;
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'APATH'), 1, '...and its students');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_B', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'APATH'), 0, 'another academy cannot');
+select t.eq((select count(*) from public.contents where id = :'AD'), 0, '...or see the document at all');
+reset role;
+set role anon;
+select t.eq((select count(*) from storage.objects where bucket_id = 'materials'), 0, 'nothing in the bucket is public');
+reset role;
+-- Super admin removes a file.
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select t.eq(case when public.remove_content_file(:'AD') = :'APATH' then 1 else 0 end, 1, 'a super admin can delete a file');
+select t.eq((select count(*) from public.contents where id = :'AD' and status = 'archived' and file_path is null), 1, '...and a published item left empty is archived');
+reset role;
 \echo
 \echo ALL CHECKS PASSED
