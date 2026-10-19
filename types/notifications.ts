@@ -7,7 +7,9 @@ export type NotificationKind =
   | "batch_assigned"
   | "content_request_new"
   | "content_request_update"
-  | "ai_feedback_ready";
+  | "ai_feedback_ready"
+  | "ai_mentor_question"
+  | "ai_mentor_answer";
 
 export interface NotificationRecord {
   id: string;

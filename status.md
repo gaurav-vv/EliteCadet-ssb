@@ -313,6 +313,7 @@ Not required to validate the MVP. Pricing page shows information and CTAs only.
 | 2026-10-19 | **The roadmap is computed by fixed rules from current evidence on every view, not stored and not AI-written** (T105). Inputs: preferences (onboarding, now in `student_profiles`), the diagnostic (first attempt = immutable baseline, enforced by a partial unique index and no update/delete grants; weekly re-assessments kept separately), the readiness profile, the mentor's open work and journey progress. So it "recalculates when new evidence is recorded" (FR-PLAN-01) without a background job. The suggested stage is shown next to the student's self-reported stage, never merged (PRD §5.4); the Daily Mission is at most three actions, each with its reason (FR-DASH-01) | PRD §5.3, §9.3, §13; FR-ONB-01/02, FR-PLAN-01, FR-DASH-01 |
 | 2026-10-19 | **Lessons are versioned; only drafts can change, and a different super admin must approve** (T106). The rule lives in the database (`guard_lesson_version` trigger + `transition_lesson_version`), not the UI, so no client can bypass it. Publishing a new version retires the old one; a student's completion keeps the version they read and is shown as "updated" until they re-read. Lesson text is plain text with two conventions (`## `, `- `) rendered as React, so lessons cannot carry markup; video is embedded only from YouTube (nocookie) or Vimeo (dnt) | PRD §14.4, FR-CONT-01 |
 | 2026-10-19 | **Mentor ratings use the readiness dimensions and lead over AI; briefings are facts first, AI second** (T107). A review rates the readiness areas it shows (dimension → evidence → rating → recommendation); ratings are stored on the review, shown to the student as the mentor's evaluation, and counted by readiness next to AI feedback, with the mentor leading once there are two mentor items (PRD §12.12). A briefing's facts are gathered by the database, are the AI's only input, and are always shown; the AI summary is labelled "AI-prepared briefing", ties every focus point to a fact, and when it fails the mentor still has the facts. Briefings are visible only to the session's mentor, and are reused for six hours | PRD §5.3, §12.12; FR-MENT-01/02 |
+| 2026-10-19 | **The AI Mentor runs through the worker queue, answers only from retrieved lessons and the student's own records, and keeps memory to an explicit policy** (T108). Same architecture as the interview: the Claude key stays in the worker; the page polls every 2 s while a reply is pending. Retrieval is Postgres full-text search over live lesson versions (no embeddings yet: enough for a pilot's lesson count, no extra service). Memory: working = question + last 8 messages; session = the conversation, kept 180 days after the last message or until the student deletes it (with job copies); learner = gathered fresh per question, never stored as AI memory; knowledge = published lessons; job inputs emptied after 30 days. Mentors see only questions the student chooses to send them. 30 questions a day, one reply at a time | PRD §12.1, §12.7, §12.11–12.12; FR-AI-01/02; specs.md §0.5 |
 
 ---
 
@@ -1855,6 +1856,23 @@ What remains:
 
 Next task:
 - T108 — AI Mentor (grounded chat)
+
+Date: 2026-10-19
+Task: T108 — AI Mentor (grounded chat)
+Status: Complete in code; VERIFIED offline (local Postgres 17, fake model). Real Claude replies deferred to the end with the API key
+
+What changed:
+- `0024_ai_mentor.sql`: `ai_mentor_conversations`, `ai_mentor_messages`, `ai_mentor_escalations`; `lesson_versions.search` (tsvector) + internal `mentor_sources`; `send_mentor_message`, `retry_mentor_reply`, `rate_mentor_reply`, `escalate_mentor_reply`, `delete_mentor_conversation`, `answer_mentor_escalation`; worker-side `ai_complete_mentor_reply`; dead jobs mark the reply failed; `purge_ai_mentor_memory()`; notification kinds `ai_mentor_question`, `ai_mentor_answer`
+- Worker: `mentor_reply` kind, `engine/mentor.ts`, `chat` route (`AI_CHAT_*`)
+- App: `types/ai-mentor.ts`; `lib/server/ai-mentor/service.ts`; `lib/actions/ai-mentor.ts`; `components/ai-mentor/*`; `/student/mentor`; `/mentor/questions`; nav items
+- Tests: app 585 (13 new), worker 60 (11 new), database 241 (36 new); screenshots in `docs/screenshots/t108/`
+
+What remains:
+- Schedule `purge_ai_mentor_memory()` daily in the hosted database (T109)
+- Real Claude replies (deferred with the API key); helpfulness ratings are stored for the PRD metric but not yet reported
+
+Next task:
+- T109 — MVP hardening + pilot launch
 
 ## 14. North Star
 

@@ -1041,12 +1041,30 @@ FR-MENT-01/02.
 
 **Tests:** 205 database checks; 49 worker tests; 572 app tests.
 
-## T108 — AI Mentor (grounded chat) — P0 — `[ ]`
+## T108 — AI Mentor (grounded chat) — P0 — `[-]`
 FR-AI-01/02.
 - Conversational guidance grounded in the approved knowledge base (T106), using retrieval.
 - Explains concepts, adjusts the plan, shows "why" on request.
 - Escalates to a mentor for disputed or high-stakes questions.
 - Memory layers with retention and deletion (§0.5). Rate-limited.
+**Status:** built and tested offline:
+- migration `0024_ai_mentor.sql`: conversations, messages and escalations (student-only reads;
+  mentors see only escalated questions); full-text retrieval over the live versions of published
+  lessons; the student's own facts (0023) and current roadmap go with each question; one reply in
+  flight and 30 questions a day; retry, rating, escalation, mentor answer, delete (with job
+  copies); `purge_ai_mentor_memory()` for retention
+- worker: `mentor_reply` jobs (`engine/mentor.ts`, `AI_CHAT_*` settings); replies citing a lesson
+  they weren't given are rejected as `ungrounded`; same selection/score guardrails
+- student: `/student/mentor` (AI Mentor nav), "Why?" evidence with lesson links, helpful rating,
+  "Ask my mentor", try again, delete, retention notice
+- mentor: `/mentor/questions` (Questions nav), answers appear in the student's conversation
+- "Adjusts the plan": the roadmap stays rule-based (T105); the AI Mentor explains it and suggests
+  actions from it, but cannot change it — changes come from new evidence or the student's own
+  preferences
+- Not yet: semantic (embedding) retrieval — full-text search is enough for the pilot's lesson
+  count; scheduling the purge job in the hosted database (T109)
+
+**Tests:** 241 database checks; 60 worker tests; 585 app tests.
 
 ## T109 — MVP hardening + pilot launch — P0 — `[ ]`
 - Run the audits: T060–T065 (authorization, state, responsive, accessibility, performance,

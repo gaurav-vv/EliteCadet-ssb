@@ -1,14 +1,17 @@
 import type { Pool } from "pg";
 import { evaluate, type MessagesClient, type ModelSettings } from "./engine/evaluate.js";
 import { generateBriefing, type BriefingInput } from "./engine/briefing.js";
+import { generateMentorReply, type MentorInput } from "./engine/mentor.js";
 import { generateQuestion, type InterviewInput } from "./engine/question.js";
 import type { EvaluationItem } from "./engine/prompt.js";
 import { getRubric } from "./rubrics/registry.js";
-import { claimJobs, completeBriefing, completeInterviewQuestion, completeJob, failJob, logUsage, type AiJob } from "./queue.js";
+import { claimJobs, completeBriefing, completeMentorReply, completeInterviewQuestion, completeJob, failJob, logUsage, type AiJob } from "./queue.js";
 
 export interface RouteSettings {
   evaluation: ModelSettings;
   question: ModelSettings;
+  /** AI Mentor replies: a student is waiting, so latency matters. */
+  chat: ModelSettings;
 }
 
 // One pass: claim due jobs, evaluate each, record the result. Logs carry ids
@@ -88,9 +91,46 @@ async function processBriefing(pool: Pool, client: MessagesClient, job: AiJob, w
   return status;
 }
 
+const obj = (v: unknown) => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+
+function mentorInputOf(job: AiJob): MentorInput | null {
+  const { question, history, sources, facts, plan } = job.input;
+  if (typeof question !== "string" || question.trim().length < 2 || question.length > 2000) return null;
+  const hist = (Array.isArray(history) ? history : []).flatMap((h) => {
+    const o = obj(h);
+    return o && ["student", "assistant", "mentor"].includes(o.role as string) && typeof o.text === "string" && o.text.trim() ? [{ role: o.role as MentorInput["history"][number]["role"], text: o.text.slice(0, 1500) }] : [];
+  });
+  const srcs = (Array.isArray(sources) ? sources : []).flatMap((s) => {
+    const o = obj(s);
+    return o && typeof o.id === "string" && typeof o.title === "string" && typeof o.text === "string" ? [{ id: o.id, title: o.title, course: typeof o.course === "string" ? o.course : undefined, text: o.text.slice(0, 2500) }] : [];
+  });
+  return { question, history: hist.slice(-8), sources: srcs.slice(0, 6), facts: obj(facts) ?? {}, plan: obj(plan) ?? {} };
+}
+
+async function processMentorReply(pool: Pool, client: MessagesClient, job: AiJob, workerId: string, settings: ModelSettings, log: Logger): Promise<string> {
+  const input = mentorInputOf(job);
+  if (!input) {
+    const status = await failJob(pool, job, workerId, "invalid_input", false);
+    log.error("job rejected", { job: job.id, code: "invalid_input", status });
+    return status;
+  }
+  const outcome = await generateMentorReply(client, input, settings);
+  await logUsage(pool, job.id, outcome.usage, outcome.ok ? "succeeded" : outcome.code);
+  if (outcome.ok) {
+    await completeMentorReply(pool, job, workerId, outcome.model, outcome.reply);
+    log.info("mentor reply written", { job: job.id, model: outcome.model, sources: outcome.reply.sources.length, escalate: outcome.reply.escalate });
+    return "succeeded";
+  }
+  // Giving up ('dead') marks the reply failed; the student can try again.
+  const status = await failJob(pool, job, workerId, outcome.code, outcome.retryable);
+  log.error("mentor reply failed", { job: job.id, code: outcome.code, status, attempt: job.attempts });
+  return status;
+}
+
 export async function processJob(pool: Pool, client: MessagesClient, job: AiJob, workerId: string, routes: RouteSettings, log: Logger): Promise<string> {
   if (job.kind === "interview_question") return processQuestion(pool, client, job, workerId, routes.question, log);
   if (job.kind === "session_briefing") return processBriefing(pool, client, job, workerId, routes.evaluation, log);
+  if (job.kind === "mentor_reply") return processMentorReply(pool, client, job, workerId, routes.chat, log);
   const settings = routes.evaluation;
   const rubric = getRubric(job.rubric_id, job.rubric_version);
   const items = itemsOf(job);

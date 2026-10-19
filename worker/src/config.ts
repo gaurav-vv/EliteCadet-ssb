@@ -12,6 +12,8 @@ export interface WorkerConfig {
   evaluation: { model: string; effort: Effort; maxTokens: number; timeoutMs: number };
   /** The AI interviewer's next question: latency matters, so a lighter effort by default. */
   question: { model: string; effort: Effort; maxTokens: number; timeoutMs: number };
+  /** AI Mentor replies: a student is waiting, so a lighter effort by default. */
+  chat: { model: string; effort: Effort; maxTokens: number; timeoutMs: number };
 }
 
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
@@ -31,6 +33,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
   if (!EFFORTS.includes(effort)) throw new Error(`AI_EVALUATION_EFFORT must be one of ${EFFORTS.join(", ")}`);
   const questionEffort = (env.AI_QUESTION_EFFORT ?? "low") as Effort;
   if (!EFFORTS.includes(questionEffort)) throw new Error(`AI_QUESTION_EFFORT must be one of ${EFFORTS.join(", ")}`);
+  const chatEffort = (env.AI_CHAT_EFFORT ?? "low") as Effort;
+  if (!EFFORTS.includes(chatEffort)) throw new Error(`AI_CHAT_EFFORT must be one of ${EFFORTS.join(", ")}`);
   return {
     databaseUrl: env.DATABASE_URL!,
     workerId: env.WORKER_ID ?? `worker-${process.pid}`,
@@ -47,6 +51,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
       effort: questionEffort,
       maxTokens: int("AI_QUESTION_MAX_TOKENS", 4000, 1024, 16000),
       timeoutMs: int("AI_QUESTION_TIMEOUT_MS", 45_000, 10_000, 300_000),
+    },
+    chat: {
+      model: env.AI_CHAT_MODEL ?? "claude-opus-5-5",
+      effort: chatEffort,
+      maxTokens: int("AI_CHAT_MAX_TOKENS", 6000, 1024, 16000),
+      timeoutMs: int("AI_CHAT_TIMEOUT_MS", 60_000, 10_000, 300_000),
     },
   };
 }

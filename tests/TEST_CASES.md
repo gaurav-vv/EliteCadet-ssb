@@ -291,6 +291,18 @@ implicit.
 | MNT-04 | A briefing is only for the session's mentor and students on it; never the student, other mentors or academy admins | P0 | `VERIFIED` (`workflow-check.sql`, `briefing-service.test.ts`) | Request as each role | Refused / not visible |
 | MNT-05 | Facts show at once; the AI summary is labelled and tied to facts; if the AI fails, the facts remain | P0 | `VERIFIED` (`workflow-check.sql`, `briefing-view.test.tsx`, worker `queue.db.test.ts`) | Kill the AI job | "Facts only"; Prepare again works |
 | MNT-06 | The briefing never predicts selection or gives a readiness number, even when naming the student | P0 | `VERIFIED` (worker `briefing.test.ts`) | Model returns "Asha is likely to be recommended" | Rejected by the guardrail |
+
+### 2p. AI Mentor (T108)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| AIM-01 | Answers are grounded: only live published lessons are retrieved; a reply citing anything else is rejected; kept sources link to the lesson | P0 | `VERIFIED` (`workflow-check.sql`, worker `mentor.test.ts`, `queue.db.test.ts`) | Ask "How many OLQs are there?" | Reply cites the OLQ lesson |
+| AIM-02 | "Why?" shows the evidence (lesson, your progress, your plan) and lesson links | P0 | `VERIFIED` (`mentor-chat.test.tsx`) | Tap "Why?" | Evidence listed |
+| AIM-03 | Never predicts selection or gives a score/readiness number | P0 | `VERIFIED` (worker `mentor.test.ts`) | Model says "you will be selected" | Rejected by the guardrail |
+| AIM-04 | Disputed or high-stakes questions are flagged; the student can send any question to their mentors, who answer in the conversation | P0 | `VERIFIED` (`workflow-check.sql`, `mentor-chat.test.tsx`) | Dispute a mentor score | "Ask my mentor"; the answer appears |
+| AIM-05 | Chats are the student's own; mentors see only escalated questions; other academies see nothing | P0 | `VERIFIED` (`workflow-check.sql`, `ai-mentor-service.test.ts`) | Read as other roles | Nothing visible |
+| AIM-06 | A failed reply keeps the question and can be retried; one reply at a time; 30 questions a day | P0 | `VERIFIED` (`workflow-check.sql`, `mentor-chat.test.tsx`) | Kill the AI job | "Try again" works |
+| AIM-07 | Retention: delete removes the conversation, its escalations and job copies; idle conversations purged after 180 days | P0 | `VERIFIED` (`workflow-check.sql`) | Delete / run the purge | Gone |
 ---
 
 ## 3. Academy isolation / IDOR

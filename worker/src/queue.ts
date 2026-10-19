@@ -7,13 +7,13 @@ import type { CallUsage } from "./engine/evaluate.js";
 
 export interface AiJob {
   id: string;
-  kind: "evaluation" | "interview_question" | "session_briefing";
+  kind: "evaluation" | "interview_question" | "session_briefing" | "mentor_reply";
   subject_type: string;
   subject_id: string;
   student_id: string;
   rubric_id: string;
   rubric_version: number;
-  input: { items?: unknown; context?: unknown; facts?: unknown; session?: unknown };
+  input: { items?: unknown; context?: unknown; facts?: unknown; session?: unknown; question?: unknown; history?: unknown; sources?: unknown; plan?: unknown };
   attempts: number;
   max_attempts: number;
 }
@@ -63,4 +63,8 @@ export async function completeInterviewQuestion(pool: Pool, job: AiJob, workerId
 
 export async function completeBriefing(pool: Pool, job: AiJob, workerId: string, model: string, summary: unknown): Promise<void> {
   await pool.query("select public.ai_complete_briefing($1, $2, $3, $4::jsonb)", [job.id, workerId, model, JSON.stringify(summary)]);
+}
+
+export async function completeMentorReply(pool: Pool, job: AiJob, workerId: string, model: string, reply: unknown): Promise<void> {
+  await pool.query("select public.ai_complete_mentor_reply($1, $2, $3, $4::jsonb)", [job.id, workerId, model, JSON.stringify(reply)]);
 }

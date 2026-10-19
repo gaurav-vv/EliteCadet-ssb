@@ -558,5 +558,79 @@ select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authentic
 select t.eq(case when public.request_briefing(:'SES_PAST', :'S2') <> :'BR2' then 1 else 0 end, 1, 'asking again after a failure prepares a fresh briefing');
 reset role;
 select t.eq((select count(*) from public.session_briefings where session_id = :'SES_PAST' and student_id = :'S2'), 1, '...replacing the failed one');
+-- ---------- 17. AI Mentor (0024) ----------
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select conversation_id as "CONV", reply_id as "R1" from public.send_mentor_message(null, 'What are the OLQs and how many are there?', '{"focus":["gto"]}') \gset
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV'), 2, 'asking stores the question and a pending reply');
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R1' and status = 'pending' and role = 'assistant'), 1, '...the reply is pending');
+select t.fails(format('select * from public.send_mentor_message(%L, ''And the second part?'', null)', :'CONV'), 'one reply at a time per conversation');
+select t.fails('select * from public.send_mentor_message(null, ''x'', null)', 'a question needs at least two characters');
+select t.fails('select public.mentor_sources(''olq'')', 'retrieval is internal');
+reset role;
+select t.eq((select jsonb_array_length(input->'sources') from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R1'), 1, 'the published OLQ lesson is retrieved as a source');
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R1' and input->'sources'->0->>'id' = :'V2'), 1, '...in its live version');
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R1' and input ? 'facts' and input->'plan'->'focus' ? 'gto'), 1, 'the student''s own facts and plan go with the question');
+select t.eq((select jsonb_array_length(public.mentor_sources('cricket batting average'))), 0, 'nothing unrelated is retrieved');
+select t.eq((select jsonb_array_length(public.mentor_sources('First lesson draft'))), 1, 'only the live version of a lesson is retrieved, never older or draft ones');
+-- The worker answers, citing one real source and one it was never given.
+update public.ai_jobs set status = 'running', locked_by = 'w-chat', locked_at = now(), attempts = attempts + 1 where subject_id = :'R1';
+select public.ai_complete_mentor_reply((select id from public.ai_jobs where subject_id = :'R1'), 'w-chat', 'claude-opus-5-5',
+  format('{"reply":"There are fifteen OLQs in four groups.","sources":[%s,"00000000-0000-4000-8000-00000000dead"],"evidence":[{"statement":"Fifteen OLQs","from":"lesson","ref":%s}],"escalate":false,"escalate_reason":null}', to_json(:'V2'::text), to_json(:'V2'::text))::jsonb);
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R1' and status = 'done' and jsonb_array_length(sources) = 1 and sources->0->>'course_slug' = 'check-course'), 1, 'the reply keeps only sources it was given, with links');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.rate_mentor_reply(:'R1', true);
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R1' and helpful), 1, 'the student rates a reply');
+select conversation_id as "CONV2", reply_id as "R2" from public.send_mentor_message(:'CONV', 'My mentor gave me 4/10 on GTO, I think that is unfair', null) \gset
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-chat', locked_at = now(), attempts = attempts + 1 where subject_id = :'R2';
+select public.ai_fail_job((select id from public.ai_jobs where subject_id = :'R2'), 'w-chat', 'overloaded', false);
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R2' and status = 'failed'), 1, 'if the AI gives up, the reply is marked failed');
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV' and role = 'student' and body like 'My mentor gave me%'), 1, '...and the question is kept');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.retry_mentor_reply(:'R2', null);
+reset role;
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R2' and status = 'queued'), 1, 'trying again queues a fresh job');
+update public.ai_jobs set status = 'running', locked_by = 'w-chat', locked_at = now(), attempts = attempts + 1 where subject_id = :'R2';
+select public.ai_complete_mentor_reply((select id from public.ai_jobs where subject_id = :'R2'), 'w-chat', 'm', '{"reply":"Your mentor''s review stands; you can ask them about it.","sources":[],"evidence":[],"escalate":true,"escalate_reason":"disputed evaluation"}');
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R2' and escalate_suggested), 1, 'a disputed evaluation is flagged for a mentor');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.escalate_mentor_reply(:'R2') as "ESC" \gset
+select t.eq(case when public.escalate_mentor_reply(:'R2') = :'ESC' then 1 else 0 end, 1, 'escalating twice is one question');
+reset role;
+select t.eq(t.n(:'MENT_A', 'ai_mentor_question'), 1, 'notify: the student''s mentor is told');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.ai_mentor_escalations where id = :'ESC' and question like 'My mentor gave me%'), 1, 'the mentor sees the escalated question');
+select t.eq((select count(*) from public.ai_mentor_messages), 0, '...but never the student''s chats');
+select public.answer_mentor_escalation(:'ESC', 'Let''s go through the GTO review together on Friday.');
+select t.fails(format('select public.answer_mentor_escalation(%L, ''Again'')', :'ESC'), 'an answered question is closed');
+reset role;
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV' and role = 'mentor' and author_id = :'MENT_A'), 1, 'the mentor''s answer joins the conversation');
+select t.eq(t.n(:'S1', 'ai_mentor_answer'), 1, 'notify: the student is told');
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.ai_mentor_escalations), 0, 'another academy''s mentor sees no questions');
+select t.fails(format('select public.answer_mentor_escalation(%L, ''Hello there'')', :'ESC'), '...and cannot answer');
+reset role;
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV'), 0, 'another student cannot read the chat');
+select t.fails(format('select * from public.send_mentor_message(%L, ''Hi there'', null)', :'CONV'), '...or post in it');
+select t.fails(format('select public.delete_mentor_conversation(%L)', :'CONV'), '...or delete it');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails('select * from public.send_mentor_message(null, ''Hello there'', null)', 'only students use the AI Mentor');
+reset role;
+-- Rate limit: 30 questions a day.
+insert into public.ai_mentor_messages (conversation_id, student_id, seq, role, body) select :'CONV', :'S1', 100 + g, 'student', 'q' from generate_series(1, 30) g;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails('select * from public.send_mentor_message(null, ''One more question'', null)', 'the daily limit is enforced');
+select t.fails(format('insert into public.ai_mentor_messages (conversation_id, student_id, seq, role, body) values (%L, %L, 999, ''assistant'', ''fake'')', :'CONV', :'S1'), 'nobody writes replies directly');
+select public.delete_mentor_conversation(:'CONV');
+reset role;
+select t.eq((select count(*) from public.ai_mentor_conversations where id = :'CONV'), 0, 'the student deletes a conversation');
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id in (:'R1', :'R2')), 0, '...with the job copies of it');
+select t.eq((select count(*) from public.ai_mentor_escalations where id = :'ESC'), 0, '...and its escalations');
+-- Retention.
+insert into public.ai_mentor_conversations (student_id, title, last_message_at) values (:'S2', 'old', now() - interval '181 days'), (:'S2', 'recent', now() - interval '10 days');
+select t.eq(public.purge_ai_mentor_memory(), 1, 'conversations idle for 180 days are purged');
+select t.eq((select count(*) from public.ai_mentor_conversations where student_id = :'S2' and title = 'recent'), 1, '...recent ones are kept');
 \echo
 \echo ALL CHECKS PASSED

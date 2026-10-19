@@ -8,7 +8,7 @@ import { fakeClient, goodEvaluation, message, STUDENT_ANSWER } from "./helpers.j
 
 const URL = process.env.TEST_DATABASE_URL;
 const SETTINGS = { model: "claude-opus-5-5", effort: "medium" as const, maxTokens: 16000, timeoutMs: 120000 };
-const ROUTES = { evaluation: SETTINGS, question: { ...SETTINGS, effort: "low" as const, maxTokens: 4000 } };
+const ROUTES = { evaluation: SETTINGS, question: { ...SETTINGS, effort: "low" as const, maxTokens: 4000 }, chat: { ...SETTINGS, effort: "low" as const, maxTokens: 6000 } };
 const quiet: Logger = { info: () => undefined, error: () => undefined };
 
 describe.skipIf(!URL)("queue against Postgres", () => {
@@ -207,6 +207,36 @@ describe.skipIf(!URL)("session briefing, end to end", () => {
       const b = (await pool.query("select * from public.session_briefings where id = $1", [id])).rows[0];
       expect(b).toMatchObject({ status: "ready", label: "AI-prepared briefing", model: "claude-opus-5-5" });
       expect(b.summary).toEqual(summary);
+    } finally {
+      db.release();
+      await pool.end();
+    }
+  });
+});
+
+describe.skipIf(!URL)("AI Mentor, end to end", () => {
+  it("answers a student's question from the retrieved lesson, keeping only the sources it was given", async () => {
+    const pool = new pg.Pool({ connectionString: URL });
+    const db = await pool.connect();
+    try {
+      const student = (await pool.query("select id from public.profiles where role = 'student' order by id limit 1")).rows[0].id;
+      // A fresh conversation, so the daily limit from the workflow check doesn't apply to this student.
+      await pool.query("delete from public.ai_mentor_messages where student_id = $1", [student]);
+      await pool.query("update public.ai_jobs set run_after = now() + interval '1 hour' where status = 'queued'");
+      await db.query("select set_config('request.jwt.claim.sub', $1, false)", [student]);
+      await db.query("set role authenticated");
+      const { reply_id: replyId } = (await db.query("select * from public.send_mentor_message(null, 'How many OLQs are there?', '{}')")).rows[0];
+      await db.query("reset role");
+
+      const job = (await pool.query("select input from public.ai_jobs where subject_id = $1", [replyId])).rows[0];
+      const sourceId = job.input.sources[0]?.id as string;
+      expect(sourceId).toBeTruthy();
+      const ai = fakeClient(() => message({ json: { reply: "There are fifteen OLQs, in four groups.", sources: [sourceId], evidence: [{ statement: "Fifteen OLQs in four groups", from: "lesson", ref: sourceId }], escalate: false, escalate_reason: null } }));
+      await runOnce(pool, ai.client, "w-chat", 5, ROUTES, quiet);
+      expect(String(ai.calls[0].body.messages[0].content)).toContain(`<source id="${sourceId}"`);
+      const m = (await pool.query("select * from public.ai_mentor_messages where id = $1", [replyId])).rows[0];
+      expect(m).toMatchObject({ status: "done", body: "There are fifteen OLQs, in four groups.", model: "claude-opus-5-5" });
+      expect(m.sources[0]).toMatchObject({ id: sourceId, course_slug: "check-course" });
     } finally {
       db.release();
       await pool.end();
