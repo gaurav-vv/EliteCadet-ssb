@@ -173,8 +173,10 @@ binding, authoritative summary of it.
 ### 7.0 Simple step-by-step look (2026-10-20, owner-approved — overrides §7.1–§7.14 where they differ)
 
 The owner found the product too complex and chose the structure and look of their reference site
-(trinetra.jambagrad.com). Inside signed-in workspaces this replaces the glass tiers, indigo accent
-and sidebar; the public site and auth pages move to it next (task.md T113). What still applies from
+(trinetra.jambagrad.com). It replaces the glass tiers, indigo accent and sidebar everywhere: the
+same tokens apply under `.workspace-app` (signed-in workspaces), `.site-public` (public site and
+auth pages; the 2026-10-18 landing layout and photos are kept, its three heading accents are now
+the one green) and `.flow-page` (onboarding, forbidden, not found). What still applies from
 below: one token set, no per-section colours, status = colour + text, accessibility, reduced motion,
 §7.12's implementation constraints.
 

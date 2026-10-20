@@ -2054,6 +2054,18 @@ What changed:
 Next task:
 - Public site and auth pages in the same look
 
+Date: 2026-10-20
+Task: T113 — Public site, auth and onboarding
+Status: Complete in code; VERIFIED in the browser (landing, login, signup, desktop and 375px; onboarding not opened, needs a not-yet-onboarded student)
+
+What changed:
+- `app/globals.css`: the shared look now also applies to `.site-public` and the new `.flow-page`; site tokens re-pointed (green actions, one accent, mono labels); base `--radius` 6px; green tints replace the indigo ones for selected rows and chips
+- Auth forms: serif headings with labels; `app/onboarding/layout.tsx`; forbidden and not-found pages wrapped
+- Tests: app 649; lint clean
+
+Next task:
+- T100 when keys arrive; otherwise the next Phase 2 item by owner priority
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

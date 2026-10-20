@@ -419,13 +419,16 @@
  * Introduced for Academy on 2026-09-24, extended to every signed-in workspace
  * on 2026-10-07, restyled to the owner's reference site on 2026-10-20
  * (status.md, Decisions).
- * Scoped to the .workspace-app wrapper that WorkspaceLayout renders, so the
- * public site and auth pages keep the Glass UI v3 material. It re-points
+ * Scoped to the .workspace-app wrapper that WorkspaceLayout renders and, since
+ * 2026-10-20, the .site-public / .flow-page wrappers of the public site, auth
+ * pages and onboarding, so the whole product is one look. It re-points
  * existing tokens (surface, radius, materials): glass materials become solid
  * white hairline-bordered cards, so shared components match without
  * per-component changes. The --academy-* token names are historical.
  */
-.workspace-app {
+.workspace-app,
+.site-public,
+.flow-page {
   /* 2026-10-20 (owner): simple, step-by-step look from the owner's reference
      site — navy text on white, forest-green actions, serif headings, mono
      section labels, alternating white/grey bands, a top menu (no sidebar). */
@@ -439,10 +442,13 @@
   --primary: var(--brand-accent);
   --primary-foreground: #ffffff;
   --ring: var(--brand-accent);
+  --accent: rgba(27, 77, 46, 0.06);
+  --accent-foreground: var(--brand-accent);
   /* Orange marks "your next step" only; text in orange uses the darker shade (contrast). */
   --accent-warm: #e46c0a;
   --accent-warm-text: #a14b05;
   --accent-warm-bg: #fdf1e6;
+  --radius: 6px;
   --radius-control: 6px;
   --radius-button: 6px;
   --radius-card: 10px;
@@ -462,12 +468,18 @@
   background: var(--surface-base);
 }
 .workspace-app h1,
-.workspace-app h2 {
+.workspace-app h2,
+.site-public h1,
+.site-public h2,
+.flow-page h1,
+.flow-page h2 {
   font-family: var(--font-serif), Georgia, serif;
   letter-spacing: -0.01em;
 }
 /* Small uppercase section label above a heading ("TODAY", "YOUR PROGRESS"). */
-.workspace-app .eyebrow {
+.workspace-app .eyebrow,
+.site-public .eyebrow,
+.flow-page .eyebrow {
   font-family: var(--font-label), ui-monospace, monospace;
   font-size: 12px;
   font-weight: 500;
@@ -477,7 +489,13 @@
 }
 .workspace-app .glass-thin,
 .workspace-app .glass-regular,
-.workspace-app .glass-thick {
+.workspace-app .glass-thick,
+.site-public .glass-thin,
+.site-public .glass-regular,
+.site-public .glass-thick,
+.flow-page .glass-thin,
+.flow-page .glass-regular,
+.flow-page .glass-thick {
   background: #ffffff;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -490,9 +508,12 @@
 .workspace-app .row-hover-tint:hover {
   background: rgba(27, 77, 46, 0.05);
 }
+.workspace-app .row-hover-tint[data-selected="true"] {
+  background: rgba(27, 77, 46, 0.08);
+}
 
 .academy-tint {
-  background: rgba(74, 85, 232, 0.1);
+  background: rgba(27, 77, 46, 0.08);
   color: var(--brand-accent);
 }
 .academy-tint[data-tone="success"] {
@@ -605,20 +626,25 @@
  * the reference: dark navy text/buttons, restrained blue, green and gold
  * heading accents, pale blue / warm neutral panels, small radii.
  */
+/* 2026-10-20: re-pointed to the one product look (AGENTS.md §7.0): navy text,
+   forest-green actions and a single accent; the three heading accents are now
+   the same green. Token names kept so the page code is unchanged. */
 .site-public {
-  --site-navy: #0b1a38;
-  --site-navy-hover: #172a52;
-  --site-text: #1f2b40;
-  --site-muted: #5f6f87;
-  --site-line: #e3e7ee;
+  --site-navy: #0b2545;
+  --site-navy-hover: #163a63;
+  --site-action: #1b4d2e;
+  --site-action-hover: #143b23;
+  --site-text: #0b2545;
+  --site-muted: #4a5a70;
+  --site-line: #e3e8ef;
   --site-bg: #ffffff;
-  --site-bg-soft: #f9fafc;
-  --site-card: #f2f6fa;
-  --site-panel-blue: #e8f1fc;
-  --site-panel-warm: #f6ede3;
-  --site-accent-blue: #0b62e6;
-  --site-accent-green: #05704b;
-  --site-accent-gold: #a8762a;
+  --site-bg-soft: #f8f9fa;
+  --site-card: #f8f9fa;
+  --site-panel-blue: #f1f5f2;
+  --site-panel-warm: #f8f9fa;
+  --site-accent-blue: #1b4d2e;
+  --site-accent-green: #1b4d2e;
+  --site-accent-gold: #1b4d2e;
   --site-danger: #c0271b;
   --site-radius-sm: 6px;
   --site-radius-md: 10px;
@@ -649,11 +675,11 @@
   outline-offset: 2px;
 }
 .site-btn-primary {
-  background: var(--site-navy);
+  background: var(--site-action);
   color: #ffffff;
 }
 .site-btn-primary:hover {
-  background: var(--site-navy-hover);
+  background: var(--site-action-hover);
 }
 .site-btn-secondary {
   background: #ffffff;
@@ -661,7 +687,7 @@
   color: var(--site-navy);
 }
 .site-btn-secondary:hover {
-  border-color: var(--site-navy);
+  border-color: var(--site-action);
 }
 .site-btn-sm {
   min-height: 40px;
@@ -679,22 +705,23 @@
 }
 
 .site-eyebrow {
-  font-size: 0.8125rem;
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--site-muted);
+  color: var(--site-action);
 }
 
 /* Hero photo fades into the page on wide screens, as in the reference. */
 .site-hero-fade {
-  background: linear-gradient(90deg, var(--site-bg-soft) 0%, rgba(249, 250, 252, 0.7) 12%, rgba(249, 250, 252, 0) 30%);
+  background: linear-gradient(90deg, var(--site-bg-soft) 0%, rgba(248, 249, 250, 0.7) 12%, rgba(248, 249, 250, 0) 30%);
 }
 .site-panel-fade-blue {
-  background: linear-gradient(90deg, var(--site-panel-blue) 0%, rgba(232, 241, 252, 0) 35%);
+  background: linear-gradient(90deg, var(--site-panel-blue) 0%, rgba(241, 245, 242, 0) 35%);
 }
 .site-panel-fade-warm {
-  background: linear-gradient(90deg, var(--site-panel-warm) 0%, rgba(246, 237, 227, 0) 40%);
+  background: linear-gradient(90deg, var(--site-panel-warm) 0%, rgba(248, 249, 250, 0) 40%);
 }
 
 .site-input {

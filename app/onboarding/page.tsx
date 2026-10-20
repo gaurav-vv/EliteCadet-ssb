@@ -16,7 +16,7 @@ export default async function OnboardingPage() {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-xl flex-1 flex-col justify-center gap-6 px-6 py-16">
       <div>
-        <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">Step 1 of 2</p>
+        <p className="eyebrow">Step 1 of 2</p>
         <h1 className="text-[28px] font-bold text-ink">Let&apos;s set up your preparation</h1>
         <p className="text-[14px] text-ink-secondary">This shapes your roadmap. You can change it any time from your profile.</p>
       </div>

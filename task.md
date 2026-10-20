@@ -1147,7 +1147,7 @@ FR-AI-01/02.
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 
-## T113 — Simple step-by-step interface — P0 — `[-]`
+## T113 — Simple step-by-step interface — P0 — `[x]`
 Owner request (2026-10-20): "keep it step by step … understandable and simple", using
 trinetra.jambagrad.com as the reference for structure and look. AGENTS.md §7.0.
 **Acceptance:** each role has at most 5 top tabs (bottom bar on mobile); each role's Home is a short
@@ -1172,7 +1172,9 @@ tasks show "Step N of M"; no horizontal overflow at 375px; no feature lost in th
 - `[x]` Super Admin: 8 → 4 tabs (Home, People = Users/Academies, Content = Library/Courses/Practice
   banks/Requests, Analytics); Home lists requests to quote or start and lessons in review
   (`lib/admin/today.ts`), platform numbers, newest accounts
-- `[ ]` Public site and auth pages
+- `[x]` Public site and auth pages: `.site-public` re-pointed to the same tokens (green actions,
+  serif headings, mono labels, one accent); sign-in forms labelled; onboarding, forbidden and not
+  found wrapped in `.flow-page`; base radius 6px so buttons and inputs match
 **Tests:** `student-today.test.ts`, `mentor-today.test.ts`, `admin-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
 
 ## T112 — GTO digital practice: Group Planning Exercise — P1 — `[-]`

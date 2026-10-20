@@ -53,7 +53,7 @@ export function ResetPasswordForm() {
   if (link === "checking") {
     return (
       <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center" role="status">
-        <h1 className="text-xl font-semibold text-ink">Checking your reset link…</h1>
+        <h1 className="text-[26px] font-bold text-ink">Checking your reset link…</h1>
       </div>
     );
   }
@@ -61,7 +61,7 @@ export function ResetPasswordForm() {
   if (link === "invalid") {
     return (
       <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
-        <h1 className="text-xl font-semibold text-ink">This reset link has expired</h1>
+        <h1 className="text-[26px] font-bold text-ink">This reset link has expired</h1>
         <p className="text-sm text-ink-secondary">
           Reset links work once and expire after a while. Request a new one, then open it in this same browser.
         </p>
@@ -75,7 +75,8 @@ export function ResetPasswordForm() {
   return (
     <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
       <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-xl font-semibold text-ink">Set a new password</h1>
+        <p className="eyebrow">Reset password</p>
+        <h1 className="text-[26px] font-bold text-ink">Set a new password</h1>
       </div>
 
       {status === "error" && errorMessage && (

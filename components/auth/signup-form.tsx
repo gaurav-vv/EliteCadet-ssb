@@ -57,7 +57,7 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
   if (status === "confirm") {
     return (
       <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
-        <h1 className="text-xl font-semibold text-ink">Confirm your email</h1>
+        <h1 className="text-[26px] font-bold text-ink">Confirm your email</h1>
         <p className="text-sm text-ink-secondary">
           We&apos;ve sent a link to {email}. Open it to activate your account, then you&apos;ll be signed in.
         </p>
@@ -71,7 +71,8 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
   return (
     <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
       <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-xl font-semibold text-ink">Create your account</h1>
+        <p className="eyebrow">Sign up</p>
+        <h1 className="text-[26px] font-bold text-ink">Create your account</h1>
         <p className="text-sm text-ink-secondary">Start preparing, or set up your academy.</p>
       </div>
 
