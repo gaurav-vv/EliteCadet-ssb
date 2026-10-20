@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, MessagesSquare, Route } from "lucide-react";
-import { TodaySteps } from "@/components/student/today-steps";
+import { NextSteps } from "@/components/ui/next-steps";
 import { BigStat, PageSection } from "@/components/ui/page-section";
 import { todaySteps } from "@/lib/student/today";
 import type { StudentDashboard } from "@/types/dashboards";
@@ -13,7 +13,7 @@ export function StudentHome({ d, nowIso }: { d: StudentDashboard; nowIso: string
   return (
     <div className="flex flex-col gap-6">
       <PageSection headingLevel={1} eyebrow="Today" title={`Welcome back, ${d.firstName}`} intro={steps.length > 0 ? `${steps.length === 1 ? "One step" : `${steps.length} steps`} for today, in order. Do the first one now.` : undefined}>
-        <TodaySteps steps={steps} />
+        <NextSteps steps={steps} doneText="You're all done for today. Come back tomorrow, or practise anything from the Practice tab." />
       </PageSection>
 
       <PageSection tone="grey" eyebrow="Your progress" title="How you're doing" action={<Link href="/student/me" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-accent no-underline hover:underline">See everything <ArrowRight aria-hidden="true" size={16} /></Link>}>

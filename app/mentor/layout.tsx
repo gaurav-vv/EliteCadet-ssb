@@ -4,16 +4,14 @@ import { getMyUnreadCount } from "@/lib/server/notifications/service";
 import type { WorkspaceNavItem } from "@/lib/navigation/workspace";
 import { translator, type MessageKey } from "@/lib/i18n/messages";
 
+// Five tabs (AGENTS.md §7.0): pages merged into a tab list their paths in `match`.
+// Profile and notifications live in the header's account menu and bell.
 const NAV: (Omit<WorkspaceNavItem, "label"> & { key: MessageKey })[] = [
-  { href: "/mentor", key: "nav.dashboard", icon: "dashboard", availability: "available" },
-  { href: "/mentor/mentees", key: "nav.mentees", icon: "mentees", availability: "available" },
-  { href: "/mentor/assessments", key: "nav.assessments", icon: "checklist", availability: "available" },
-  { href: "/mentor/evaluations", key: "nav.evaluations", icon: "evaluations", availability: "available" },
+  { href: "/mentor", key: "nav.home", icon: "dashboard", availability: "available" },
+  { href: "/mentor/mentees", key: "nav.mentees", icon: "mentees", availability: "available", match: ["/mentor/questions"] },
+  { href: "/mentor/assessments", key: "nav.assessments", icon: "checklist", availability: "available", match: ["/mentor/evaluations"] },
   { href: "/mentor/sessions", key: "nav.sessions", icon: "sessions", availability: "available" },
-  { href: "/mentor/questions", key: "nav.questions", icon: "interview", availability: "available" },
-  { href: "/mentor/content", key: "nav.myContent", icon: "content", availability: "available" },
-  { href: "/mentor/library", key: "nav.library", icon: "resources", availability: "available" },
-  { href: "/mentor/profile", key: "nav.profile", icon: "profile", availability: "available" },
+  { href: "/mentor/content", key: "nav.content", icon: "content", availability: "available", match: ["/mentor/library"] },
 ];
 
 export default async function MentorLayout({ children }: { children: React.ReactNode }) {

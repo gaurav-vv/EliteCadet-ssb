@@ -10,6 +10,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getReviewQueue } from "@/lib/server/assessments/service";
 import { formatIstDay } from "@/lib/server/sessions/validation";
 import { evaluationStatusOf, EVALUATION_STATUSES, type EvaluationStatus } from "@/types/assessments";
+import { SectionLinks } from "@/components/ui/section-links";
+import { ASSESSMENTS_LINKS } from "@/lib/mentor/sections";
 
 export const metadata: Metadata = { title: "Evaluations" };
 
@@ -25,7 +27,8 @@ export default async function EvaluationsPage({ searchParams }: { searchParams: 
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Evaluations" subtitle="Review your batches' submitted assessments." />
+      <PageHeader eyebrow="Assessments" title="Review submissions" subtitle="Your batches' submitted assessments, oldest first." />
+      <SectionLinks label="Assessments" links={ASSESSMENTS_LINKS} current="/mentor/evaluations" />
       <nav aria-label="Evaluation status" className="flex gap-2 overflow-x-auto pb-1">
         {TABS.map((s) => (
           <Link key={s} href={s === "pending" ? "/mentor/evaluations" : `/mentor/evaluations?status=${s}`} aria-current={s === active ? "page" : undefined}

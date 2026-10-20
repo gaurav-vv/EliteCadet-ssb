@@ -10,6 +10,7 @@ export const en = {
 
   "nav.dashboard": "Dashboard",
   "nav.home": "Home",
+  "nav.content": "Content",
   "nav.me": "Me",
   "nav.roadmap": "Roadmap",
   "nav.learn": "Learn",

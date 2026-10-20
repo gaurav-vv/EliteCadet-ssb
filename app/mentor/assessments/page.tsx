@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getMentorAssessments } from "@/lib/server/assessments/service";
 import { formatIstDay } from "@/lib/server/sessions/validation";
+import { SectionLinks } from "@/components/ui/section-links";
+import { ASSESSMENTS_LINKS } from "@/lib/mentor/sections";
 
 export const metadata: Metadata = { title: "Assessments" };
 
@@ -17,7 +19,8 @@ export default async function MentorAssessmentsPage() {
   const result = await getMentorAssessments();
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Assessments" subtitle="Set written assessments for your batches and review submissions." primaryAction={<Button asChild className="min-h-11"><Link href="/mentor/assessments/new">New assessment</Link></Button>} />
+      <PageHeader eyebrow="Assessments" title="Set assessments" subtitle="Written assessments for your batches. Students' answers go to Review submissions." primaryAction={<Button asChild className="min-h-11"><Link href="/mentor/assessments/new">New assessment</Link></Button>} />
+      <SectionLinks label="Assessments" links={ASSESSMENTS_LINKS} current="/mentor/assessments" />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load assessments. Please try again."} />
       ) : result.data.length === 0 ? (

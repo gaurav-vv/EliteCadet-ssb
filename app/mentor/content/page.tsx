@@ -13,6 +13,8 @@ import { getMyContent } from "@/lib/server/content/mentor-service";
 import { buildContentQuery, parseContentParams } from "@/lib/server/content/validation";
 import { formatDay } from "@/lib/utils/format-date";
 import { CONTENT_DIFFICULTIES, CONTENT_TYPES } from "@/types/content";
+import { SectionLinks } from "@/components/ui/section-links";
+import { CONTENT_LINKS } from "@/lib/mentor/sections";
 
 export const metadata: Metadata = { title: "My Content" };
 
@@ -30,11 +32,13 @@ export default async function MyContentPage({ searchParams }: { searchParams: Pr
   return (
     <div className="flex flex-col gap-6 pb-10">
       <PageHeader
+        eyebrow="Content"
         title="My Content"
         subtitle="Teaching material, session templates and exercises you share with your batches."
         primaryAction={<Button asChild className="min-h-11"><Link href="/mentor/content/new">New content</Link></Button>}
         secondaryActions={actions}
       />
+      <SectionLinks label="Content" links={CONTENT_LINKS} current="/mentor/content" />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load your content. Please try again."} />
       ) : result.data.counts.all === 0 ? (

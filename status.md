@@ -2018,6 +2018,18 @@ What changed:
 Next task:
 - Mentor: 5 tabs, Home "Needs you today"
 
+Date: 2026-10-20
+Task: T113 — Mentor workspace
+Status: PARTIAL — Student and Mentor done; VERIFIED in the browser (desktop and 375px) with seeded data
+
+What changed:
+- Mentor nav 9 → 5 tabs; Questions, Review submissions and Library reached from their tab's `SectionLinks` row (`components/ui/section-links.tsx`, groups in `lib/mentor/sections.ts`)
+- Mentor Home: `components/mentor/mentor-home.tsx` with `lib/mentor/today.ts`; the shared `components/ui/next-steps.tsx` (was the student-only `today-steps`); old `MentorDashboardView` removed
+- Tests: app 647 (4 new)
+
+Next task:
+- Academy Admin: about 5 tabs, Home "Needs attention"; then Super Admin
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

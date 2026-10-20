@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import type { TodayStep } from "@/lib/student/today";
 import { cn } from "cn";
 
-// "1 → 2 → 3": today's steps in order, the first one highlighted with a
-// single clear button (the owner's step-by-step pattern).
-export function TodaySteps({ steps }: { steps: TodayStep[] }) {
+export interface NextStep {
+  title: string;
+  why: string;
+  href: string;
+}
+
+// "1 → 2 → 3": what to do next, in order, the first one highlighted with a
+// single clear button (AGENTS.md §7.0). Every role's Home uses it.
+export function NextSteps({ steps, doneText }: { steps: NextStep[]; doneText: string }) {
   if (steps.length === 0) {
     return (
       <div className="flex items-center gap-3 rounded-card bg-surface-base px-5 py-4 text-sm text-ink">
         <CheckCircle2 aria-hidden="true" size={20} className="text-brand-accent" />
-        You&apos;re all done for today. Come back tomorrow, or practise anything from the Practice tab.
+        {doneText}
       </div>
     );
   }

@@ -17,6 +17,7 @@ export default async function MentorSessionsPage({ searchParams }: { searchParam
   return (
     <div className="flex flex-col gap-6 pb-10">
       <PageHeader
+        eyebrow="Sessions"
         title="Sessions"
         subtitle="Your schedule across your batches. Times are in IST."
         primaryAction={<Button asChild className="min-h-11"><Link href="/mentor/sessions/new">Schedule session</Link></Button>}

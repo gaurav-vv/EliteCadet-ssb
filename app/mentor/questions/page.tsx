@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { listEscalations } from "@/lib/server/ai-mentor/service";
 import { formatIstDay } from "@/lib/server/sessions/validation";
+import { SectionLinks } from "@/components/ui/section-links";
+import { MENTEES_LINKS } from "@/lib/mentor/sections";
 
 export const metadata: Metadata = { title: "Questions" };
 
@@ -16,7 +18,8 @@ export default async function MentorQuestionsPage() {
   const result = await listEscalations();
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Questions" subtitle="Questions your students sent you from the AI Mentor. Your answer appears in their conversation." />
+      <PageHeader eyebrow="Mentees" title="Questions" subtitle="Questions your students sent you from the AI Mentor. Your answer appears in their conversation." />
+      <SectionLinks label="Mentees" links={MENTEES_LINKS} current="/mentor/questions" />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load students' questions. Please try again."} />
       ) : result.data.length === 0 ? (

@@ -1161,9 +1161,13 @@ tasks show "Step N of M"; no horizontal overflow at 375px; no feature lost in th
 - `[x]` Student: every page has a label saying where it sits ("Me · Your plan", "Practice · Day 3");
   `PageHeader` takes an `eyebrow`; `StepIndicator` ("Step N of M") in Lecturette and the GPE;
   onboarding/diagnostic already "Step 1/2 of 2"; question tests already "Item N of M"
-- `[ ]` Mentor (Home "Needs you today"), Academy Admin (Home "Needs attention"), Super Admin
+- `[x]` Mentor: 5 tabs (Home, Mentees + Questions, Assessments + Review submissions, Sessions,
+  Content + Library); Home "Needs you today" (`lib/mentor/today.ts`: today's session, reviews,
+  students' questions, flagged students); `SectionLinks` row for the pages inside a tab; profile and
+  notifications in the header
+- `[ ]` Academy Admin (Home "Needs attention"), Super Admin
 - `[ ]` Public site and auth pages
-**Tests:** `student-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
+**Tests:** `student-today.test.ts`, `mentor-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
 
 ## T112 — GTO digital practice: Group Planning Exercise — P1 — `[-]`
 PRD §11.3, §18.7; FR-GTO-01 (digital planning exercises with structured feedback) and FR-GTO-02

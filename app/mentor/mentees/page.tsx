@@ -10,6 +10,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getMyMentees } from "@/lib/server/academy-people/service";
 import { getMenteeSummaries } from "@/lib/server/progress/service";
 import { buildStudentQuery, hasActiveStudentFilters, parseStudentParams } from "@/lib/server/academy-people/validation";
+import { SectionLinks } from "@/components/ui/section-links";
+import { MENTEES_LINKS } from "@/lib/mentor/sections";
 
 export const metadata: Metadata = { title: "Mentees" };
 
@@ -35,7 +37,8 @@ export default async function MenteesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Mentees" subtitle={subtitle} />
+      <PageHeader eyebrow="Mentees" title="Mentees" subtitle={subtitle} />
+      <SectionLinks label="Mentees" links={MENTEES_LINKS} current="/mentor/mentees" />
 
       {batches.length === 0 ? (
         <div className="glass-regular rounded-card">

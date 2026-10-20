@@ -24,13 +24,14 @@ type RawParams = Record<string, string | string[] | undefined>;
 // One Library for every reader role. What appears is decided by RLS
 // (can_read_content): published, for this role, and visible to everyone or
 // assigned to the reader's academy/batch.
-export async function LibraryList({ basePath, rawParams, subtitle }: { basePath: string; rawParams: RawParams; subtitle: string }) {
+export async function LibraryList({ basePath, rawParams, subtitle, eyebrow, nav }: { basePath: string; rawParams: RawParams; subtitle: string; eyebrow?: string; nav?: React.ReactNode }) {
   const params = { ...parseContentParams(rawParams), status: "all" as const };
   const result = await getLibrary(params);
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Library" subtitle={subtitle} />
+      <PageHeader eyebrow={eyebrow} title="Library" subtitle={subtitle} />
+      {nav}
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load your library. Please try again."} />
       ) : result.data.total === 0 && !hasActiveContentFilters(params) ? (
