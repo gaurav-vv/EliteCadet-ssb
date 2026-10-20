@@ -24,6 +24,7 @@ export default async function StudentAssessmentPage({ params }: { params: Promis
     <div className="flex flex-col gap-6 pb-10">
       <Link href="/student/assessments" className="inline-flex w-fit items-center gap-1 text-[13px] text-ink-secondary no-underline hover:text-ink"><ChevronLeft aria-hidden="true" size={16} />Assessments</Link>
       <div className="flex flex-col gap-2">
+        <p className="eyebrow">Me · Assessment</p>
         <h1 className="text-[28px] font-bold text-ink">{a.title}</h1>
         <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-secondary">
           {ev ? <EvaluationStatusTag status={ev} /> : <AssessmentStatusTag status={a.status} />}

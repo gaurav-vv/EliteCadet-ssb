@@ -16,7 +16,7 @@ export default async function StudentAssessmentsPage() {
   const result = await getStudentAssessments();
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Assessments" subtitle="Written assessments from your mentors, and their feedback." />
+      <PageHeader eyebrow="Me · Assessments" title="Assessments" subtitle="Written assessments from your mentors, and their feedback." />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load your assessments. Please try again."} />
       ) : result.data.length === 0 ? (

@@ -21,6 +21,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
         ← {l.courseTitle}
       </Link>
       <div>
+        <p className="eyebrow">Learn · Lesson</p>
         <h1 className="text-[28px] font-bold text-ink">{l.title}</h1>
         <p className="text-[13px] text-ink-secondary">
           Version {l.version}

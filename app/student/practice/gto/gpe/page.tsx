@@ -19,7 +19,7 @@ export default async function GpePage() {
       <Link href="/student/practice/gto" className="text-xs text-brand-accent hover:underline">
         ← GTO preparation
       </Link>
-      <PageHeader title="Group Planning Exercise" subtitle="Five minutes to read the situation, ten to write your own plan. Then feedback on your priorities, resources, timings and clarity." />
+      <PageHeader eyebrow="Practice · GTO" title="Group Planning Exercise" subtitle="Five minutes to read the situation, ten to write your own plan. Then feedback on your priorities, resources, timings and clarity." />
       <p className="rounded-control border border-hairline bg-white px-4 py-3 text-[13px] text-ink-secondary">
         At the SSB your written plan is followed by a group discussion to agree one plan. Practise that part with real people — your batch or friends.
       </p>

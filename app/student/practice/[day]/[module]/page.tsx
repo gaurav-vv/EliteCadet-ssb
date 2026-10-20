@@ -45,6 +45,7 @@ export default async function SsbModulePage({
         <Link href={backHref} className="text-xs text-brand-accent hover:underline">
           ← {backLabel}
         </Link>
+        <p className="eyebrow">Practice · {backLabel}</p>
         <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
         <div className="glass-regular px-6 py-6 text-sm leading-relaxed text-ink">{mod.reading.body}</div>
         {mod.reading.articles?.map((article) => (
@@ -63,6 +64,7 @@ export default async function SsbModulePage({
         <Link href={backHref} className="text-xs text-brand-accent hover:underline">
           ← {backLabel}
         </Link>
+        <p className="eyebrow">Practice · {backLabel}</p>
         <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
         {mod.info.durationLabel && <p className="text-[13px] text-ink-secondary">{mod.info.durationLabel}</p>}
         <div className="glass-regular px-6 py-6 text-sm leading-relaxed text-ink">{mod.info.overview}</div>
@@ -136,6 +138,7 @@ export default async function SsbModulePage({
           ← {backLabel}
         </Link>
         <div>
+          <p className="eyebrow">Practice · {backLabel}</p>
           <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
           <p className="text-[14px] text-ink-secondary">{mod.description}</p>
           {mod.context && <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">{mod.context}</p>}
@@ -153,6 +156,7 @@ export default async function SsbModulePage({
           ← {backLabel}
         </Link>
         <div>
+          <p className="eyebrow">Practice · {backLabel}</p>
           <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
           <p className="text-[14px] text-ink-secondary">{mod.description}</p>
           {mod.context && <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">{mod.context}</p>}

@@ -28,6 +28,7 @@ export default async function GpeResultPage({ params }: { params: Promise<{ atte
         <>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
+              <p className="eyebrow">Practice · Your feedback</p>
               <h1 className="text-[28px] font-bold text-ink">{result.data.items[0]?.prompt.split("\n")[0] ?? "Group Planning Exercise"}</h1>
               <p className="text-[14px] text-ink-secondary">Group Planning Exercise · {formatIstDay(result.data.submittedAt)}</p>
             </div>

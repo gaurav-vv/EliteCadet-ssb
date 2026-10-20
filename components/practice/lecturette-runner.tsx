@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { Mic, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { StepIndicator } from "@/components/ui/step-indicator";
 import { Textarea } from "@/components/ui/textarea";
 import { submitAttemptAction } from "@/lib/actions/practice";
 import { PREP_SECONDS, SPEAK_LIMIT_SECONDS, SPEAK_TARGET_SECONDS, buildResponse, formatClock, levelOf, type Topic } from "@/lib/practice/lecturette";
 import { safeAction } from "@/lib/utils/safe-action";
 
 type Phase = "choose" | "prepare" | "speak" | "recap";
+const LECTURETTE_STEPS = ["Pick a topic", "Prepare", "Speak", "Recap and submit"];
 const newKey = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 // Choose a chit → prepare (3 min, notes) → speak aloud (≈3 min, timed, not
@@ -39,62 +41,72 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
     router.push(`/student/practice/lecturette/results/${r.data.id}`);
   }
 
-  if (phase === "choose") {
+  // Step N of M (AGENTS.md §7.0).
+  const view = (() => {
+    if (phase === "choose") {
+      return (
+        <section aria-labelledby="chits" className="flex flex-col gap-4">
+          <h2 id="chits" className="text-[18px] font-semibold text-ink">Pick one topic</h2>
+          <p className="text-sm text-ink-secondary">Choose a topic you have real content for, not the most impressive-sounding one. Your three minutes of preparation start as soon as you pick.</p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {topics.map((t) => (
+              <li key={t.key}>
+                <button type="button" onClick={() => { setTopic(t); setPhase("prepare"); }} className="glass-regular flex min-h-24 w-full flex-col items-start gap-2 rounded-card px-5 py-4 text-left hover:bg-black/[0.02]">
+                  <span className="text-[12px] text-ink-secondary capitalize">{levelOf(t.key)}</span>
+                  <span className="text-[15px] font-medium text-ink">{t.prompt}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    }
+
+    if (phase === "prepare") {
+      return <PreparePhase topic={topic} notes={notes} setNotes={setNotes} onDone={() => setPhase("speak")} />;
+    }
+
+    if (phase === "speak") {
+      return (
+        <SpeakPhase
+          topic={topic}
+          notes={notes}
+          onDone={(seconds) => {
+            setSpoken(seconds);
+            setPhase("recap");
+          }}
+        />
+      );
+    }
+
     return (
-      <section aria-labelledby="chits" className="flex flex-col gap-4">
-        <h2 id="chits" className="text-[18px] font-semibold text-ink">Pick one topic</h2>
-        <p className="text-sm text-ink-secondary">Choose a topic you have real content for, not the most impressive-sounding one. Your three minutes of preparation start as soon as you pick.</p>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {topics.map((t) => (
-            <li key={t.key}>
-              <button type="button" onClick={() => { setTopic(t); setPhase("prepare"); }} className="glass-regular flex min-h-24 w-full flex-col items-start gap-2 rounded-card px-5 py-4 text-left hover:bg-black/[0.02]">
-                <span className="text-[12px] text-ink-secondary capitalize">{levelOf(t.key)}</span>
-                <span className="text-[15px] font-medium text-ink">{t.prompt}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Recap">
+        <div>
+          <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">Recap</p>
+          <h2 className="text-[20px] font-semibold text-ink">{topic?.prompt}</h2>
+          <p className="text-sm text-ink-secondary">You spoke for {formatClock(spoken ?? 0)}. In a few lines, write what you actually said — the feedback is based on this and your notes.</p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="lec-recap">What I said</Label>
+          <Textarea id="lec-recap" rows={6} maxLength={2500} value={recap} onChange={(e) => setRecap(e.target.value)} />
+        </div>
+        {error && (
+          <p role="alert" className="text-[13px] text-danger-text">
+            {error}
+          </p>
+        )}
+        <Button type="button" className="min-h-11 w-fit" disabled={pending} onClick={() => void submit()}>
+          {pending ? "Submitting…" : "Submit for feedback"}
+        </Button>
       </section>
     );
-  }
-
-  if (phase === "prepare") {
-    return <PreparePhase topic={topic} notes={notes} setNotes={setNotes} onDone={() => setPhase("speak")} />;
-  }
-
-  if (phase === "speak") {
-    return (
-      <SpeakPhase
-        topic={topic}
-        notes={notes}
-        onDone={(seconds) => {
-          setSpoken(seconds);
-          setPhase("recap");
-        }}
-      />
-    );
-  }
+  })();
 
   return (
-    <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Recap">
-      <div>
-        <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">Recap</p>
-        <h2 className="text-[20px] font-semibold text-ink">{topic?.prompt}</h2>
-        <p className="text-sm text-ink-secondary">You spoke for {formatClock(spoken ?? 0)}. In a few lines, write what you actually said — the feedback is based on this and your notes.</p>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="lec-recap">What I said</Label>
-        <Textarea id="lec-recap" rows={6} maxLength={2500} value={recap} onChange={(e) => setRecap(e.target.value)} />
-      </div>
-      {error && (
-        <p role="alert" className="text-[13px] text-danger-text">
-          {error}
-        </p>
-      )}
-      <Button type="button" className="min-h-11 w-fit" disabled={pending} onClick={() => void submit()}>
-        {pending ? "Submitting…" : "Submit for feedback"}
-      </Button>
-    </section>
+    <div className="flex flex-col gap-5">
+      <StepIndicator current={(["choose", "prepare", "speak", "recap"] as Phase[]).indexOf(phase) + 1} steps={LECTURETTE_STEPS} />
+      {view}
+    </div>
   );
 }
 

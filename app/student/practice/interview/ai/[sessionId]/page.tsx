@@ -23,6 +23,7 @@ export default async function AiInterviewSessionPage({ params }: { params: Promi
       ) : (
         <>
           <div>
+            <p className="eyebrow">Practice · Interview</p>
             <h1 className="text-[28px] font-bold text-ink">{MODE[result.data.mode]}</h1>
             {result.data.topic && <p className="text-[14px] text-ink-secondary">Topic: {result.data.topic}</p>}
           </div>

@@ -28,6 +28,7 @@ export default async function LecturetteResultPage({ params }: { params: Promise
         <>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
+              <p className="eyebrow">Practice · Your feedback</p>
               <h1 className="text-[28px] font-bold text-ink">{result.data.items[0]?.prompt ?? "Lecturette"}</h1>
               <p className="text-[14px] text-ink-secondary">Lecturette practice · {formatIstDay(result.data.submittedAt)}</p>
             </div>

@@ -21,7 +21,8 @@ export default async function PsychologyPage() {
         <Link href="/student/practice" className="text-xs text-brand-accent hover:underline">
           ← Practice
         </Link>
-        <h1 className="mt-1 text-[28px] font-bold text-ink">Psychology</h1>
+        <p className="eyebrow mt-3">Practice · Day 2</p>
+        <h1 className="text-[28px] font-bold text-ink">Psychology</h1>
         <p className="text-[14px] text-ink-secondary">Four tests, same format as the actual SSB screening. Read the instructions before you start.</p>
       </div>
 

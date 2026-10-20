@@ -30,8 +30,10 @@ describe("LecturetteRunner", () => {
   it("runs choose → prepare → speak → recap and submits the plan, recap and speaking time", async () => {
     vi.mocked(submitAttemptAction).mockResolvedValue({ ok: true, data: { id: "a1", correct: null, total: 1, submittedAt: "t" } });
     render(<LecturetteRunner topics={topics} />);
+    expect(screen.getByText("Step 1 of 4 · Pick a topic")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Water conservation in India/ }));
     expect(screen.getByText("Preparation")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 4 · Prepare")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Your notes/), { target: { value: "Intro: water stress" } });
     // Preparation ends on its own after three minutes.
     await tick(180);
@@ -40,6 +42,7 @@ describe("LecturetteRunner", () => {
     expect(screen.getByText(/30 seconds left/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "I've finished" }));
     expect(screen.getByText(/You spoke for 2:35/)).toBeInTheDocument();
+    expect(screen.getByText("Step 4 of 4 · Recap and submit")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("What I said"), { target: { value: "Rainwater harvesting and drip irrigation." } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Submit for feedback" }));

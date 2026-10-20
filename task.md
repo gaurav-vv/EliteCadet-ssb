@@ -1158,11 +1158,12 @@ tasks show "Step N of M"; no horizontal overflow at 375px; no feature lost in th
 - `[x]` tokens and fonts in `.workspace-app`; `PageSection` / `BigStat`
 - `[x]` Student: Home (today's steps, `lib/student/today.ts`), Learn, Practice, Sessions, Me,
   Resources (defence news moved here from the old dashboard)
-- `[ ]` Student: course/lesson, roadmap, progress, profile and results pages; "Step N of M" in
-  onboarding, diagnostic, Lecturette, GPE and the psychology tests
+- `[x]` Student: every page has a label saying where it sits ("Me · Your plan", "Practice · Day 3");
+  `PageHeader` takes an `eyebrow`; `StepIndicator` ("Step N of M") in Lecturette and the GPE;
+  onboarding/diagnostic already "Step 1/2 of 2"; question tests already "Item N of M"
 - `[ ]` Mentor (Home "Needs you today"), Academy Admin (Home "Needs attention"), Super Admin
 - `[ ]` Public site and auth pages
-**Tests:** `student-today.test.ts`, `workspace-nav.test.ts`.
+**Tests:** `student-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
 
 ## T112 — GTO digital practice: Group Planning Exercise — P1 — `[-]`
 PRD §11.3, §18.7; FR-GTO-01 (digital planning exercises with structured feedback) and FR-GTO-02

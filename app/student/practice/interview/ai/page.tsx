@@ -19,7 +19,8 @@ export default async function AiInterviewPage() {
         <Link href="/student/practice/interview" className="text-xs text-brand-accent hover:underline">
           ← Interview
         </Link>
-        <h1 className="mt-1 text-[28px] font-bold text-ink">AI interview</h1>
+        <p className="eyebrow mt-3">Practice · Interview</p>
+        <h1 className="text-[28px] font-bold text-ink">AI interview</h1>
         <p className="max-w-2xl text-[14px] text-ink-secondary">
           An AI interviewer asks one question at a time and follows up on what you actually say. Feedback comes at the end. It is practice — not an SSB assessment.
         </p>

@@ -21,7 +21,7 @@ export default async function AiMentorPage({ searchParams }: { searchParams: Pro
   if (current && !current.ok && current.error?.code === "not_found") notFound();
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="AI Mentor" subtitle="Answers grounded in approved lessons and your own progress. Ask why any time, or pass a question to your mentor." />
+      <PageHeader eyebrow="Learn · Ask a question" title="AI Mentor" subtitle="Answers grounded in approved lessons and your own progress. Ask why any time, or pass a question to your mentor." />
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <aside className="flex flex-col gap-3" aria-label="Your conversations">
           <Link href="/student/mentor" className="inline-flex min-h-11 items-center text-sm text-brand-accent hover:underline">

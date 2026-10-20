@@ -14,7 +14,7 @@ export default function GtoPage() {
       <Link href="/student/practice/day-3" className="text-xs text-brand-accent hover:underline">
         ← Day 3 — GTO
       </Link>
-      <PageHeader title="GTO preparation" subtitle="What you can prepare here, and what you can only practise with real people outdoors." />
+      <PageHeader eyebrow="Practice · Day 3" title="GTO preparation" subtitle="What you can prepare here, and what you can only practise with real people outdoors." />
       <p className="rounded-control border border-hairline bg-white px-4 py-3 text-[13px] text-ink-secondary">
         <strong className="text-ink">Digital practice is not a substitute for the outdoor tasks.</strong> It helps you plan, prioritise and communicate. Obstacles, carrying and working with a team must be practised physically.
       </p>

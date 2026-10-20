@@ -15,7 +15,7 @@ export default async function ProgressPage() {
   const [result, readiness] = await Promise.all([getMyProgress(now), getMyReadiness(now)]);
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="My Progress" subtitle="Built only from real evidence: mentor reviews, AI practice feedback, practice, attendance and what you've read." />
+      <PageHeader eyebrow="Me · Progress" title="Your progress" subtitle="Built only from real evidence: mentor reviews, AI practice feedback, practice, attendance and what you've read." />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load your progress. Please try again."} />
       ) : (

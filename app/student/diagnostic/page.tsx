@@ -17,7 +17,8 @@ export default async function DiagnosticPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-10">
       <div>
-        {!baseline && <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">Step 2 of 2</p>}
+        {!baseline && <p className="eyebrow">Step 2 of 2</p>}
+        {baseline && <p className="eyebrow">Me · Diagnostic</p>}
         <h1 className="text-[28px] font-bold text-ink">{baseline ? "Diagnostic" : "Your starting point"}</h1>
         <p className="max-w-2xl text-[14px] text-ink-secondary">
           {baseline

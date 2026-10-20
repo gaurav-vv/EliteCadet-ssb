@@ -2007,6 +2007,17 @@ What changed:
 Next task:
 - Rest of the Student pages and "Step N of M", then Mentor, Academy Admin, Super Admin, public site
 
+Date: 2026-10-20
+Task: T113 — Student pages finished
+Status: PARTIAL — Student done; VERIFIED in the browser
+
+What changed:
+- `PageHeader` gains an `eyebrow`; every Student page labels where it sits; `components/ui/step-indicator.tsx` shows "Step N of M" in Lecturette (4 steps) and the GPE (3 steps)
+- Tests: app 643 (runner tests assert the step labels)
+
+Next task:
+- Mentor: 5 tabs, Home "Needs you today"
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

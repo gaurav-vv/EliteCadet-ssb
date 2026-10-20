@@ -23,6 +23,7 @@ export default async function DiagnosticResultPage({ params }: { params: Promise
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
+          <p className="eyebrow">Me · Results</p>
           <h1 className="text-[28px] font-bold text-ink">{d.kind === "baseline" ? "Your starting point" : "Re-assessment"}</h1>
           <p className="text-[14px] text-ink-secondary">Taken {formatIstDay(d.submittedAt)}</p>
         </div>

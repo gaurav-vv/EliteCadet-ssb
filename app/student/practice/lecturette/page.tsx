@@ -21,7 +21,7 @@ export default async function LecturettePage() {
       <Link href="/student/practice/day-3" className="text-xs text-brand-accent hover:underline">
         ← Day 3 — GTO
       </Link>
-      <PageHeader title="Lecturette" subtitle="Pick a topic, prepare for three minutes, then speak aloud for about three minutes." />
+      <PageHeader eyebrow="Practice · Day 3" title="Lecturette" subtitle="Pick a topic, prepare for three minutes, then speak aloud for about three minutes." />
       <p className="flex items-start gap-2 rounded-control border border-hairline bg-white px-4 py-3 text-[13px] text-ink-secondary">
         <Info aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
         <span>

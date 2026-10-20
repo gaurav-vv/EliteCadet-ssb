@@ -29,6 +29,7 @@ describe("GpeRunner", () => {
     render(<GpeRunner scenarios={scenarios} />);
     fireEvent.click(screen.getByRole("button", { name: "Railway line at Daulatpur" }));
     expect(screen.getByText("Reading time")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 3 · Read")).toBeInTheDocument();
     expect(screen.queryByLabelText("Your plan")).toBeNull();
     await tick(300);
     expect(screen.getByText(/a train passes at 16:40/)).toBeInTheDocument();
@@ -48,6 +49,7 @@ describe("GpeRunner", () => {
     fireEvent.change(screen.getByLabelText("Your plan"), { target: { value: "Rescue the family first, then the ankle injury." } });
     await tick(600);
     expect(screen.getByText(/Time's up/)).toBeInTheDocument();
+    expect(screen.getByText("Step 3 of 3 · Write your plan")).toBeInTheDocument();
     expect(screen.getByLabelText("Your plan")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Submit plan for feedback" })).toBeEnabled();
   });
