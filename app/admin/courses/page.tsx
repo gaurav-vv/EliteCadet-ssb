@@ -6,6 +6,8 @@ import { CourseForm } from "@/components/courses/course-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { listCoursesAdmin } from "@/lib/server/courses/admin";
 import { COMPETENCIES } from "@/types/courses";
+import { SectionLinks } from "@/components/ui/section-links";
+import { CONTENT_LINKS } from "@/lib/admin/sections";
 
 export const metadata: Metadata = { title: "Courses" };
 
@@ -13,7 +15,8 @@ export default async function AdminCoursesPage() {
   const result = await listCoursesAdmin();
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Courses" subtitle="Structured learning. Every lesson is reviewed by someone other than its author before students see it." />
+      <PageHeader eyebrow="Content" title="Courses" subtitle="Structured learning. Every lesson is reviewed by someone other than its author before students see it." />
+      <SectionLinks label="Content" links={CONTENT_LINKS} current="/admin/courses" />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load courses. Please try again."} />
       ) : (

@@ -13,6 +13,8 @@ import { getContentLibrary } from "@/lib/server/content/service";
 import { buildContentQuery, parseContentParams } from "@/lib/server/content/validation";
 import { formatDay } from "@/lib/utils/format-date";
 import { CONTENT_AUDIENCES, CONTENT_DIFFICULTIES, CONTENT_TYPES } from "@/types/content";
+import { SectionLinks } from "@/components/ui/section-links";
+import { CONTENT_LINKS } from "@/lib/admin/sections";
 
 export const metadata: Metadata = { title: "Content Library" };
 
@@ -27,7 +29,8 @@ export default async function ContentLibraryPage({ searchParams }: { searchParam
 
   return (
     <div className="flex flex-col gap-6 pb-10 lg:gap-8">
-      <PageHeader title="Content Library" subtitle="Global learning content for students and mentors across the platform." primaryAction={addButton} />
+      <PageHeader eyebrow="Content" title="Content Library" subtitle="Global learning content for students and mentors across the platform." primaryAction={addButton} />
+      <SectionLinks label="Content" links={CONTENT_LINKS} current="/admin/content" />
 
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load content. Please try again."} />

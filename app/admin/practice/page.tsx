@@ -3,6 +3,8 @@ import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { DataTable } from "@/components/academy/shared/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { listBanksAdmin } from "@/lib/server/practice/service";
+import { SectionLinks } from "@/components/ui/section-links";
+import { CONTENT_LINKS } from "@/lib/admin/sections";
 
 export const metadata: Metadata = { title: "Practice Banks" };
 
@@ -12,7 +14,8 @@ export default async function PracticeBanksPage() {
   const result = await listBanksAdmin();
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Practice Banks" subtitle="The questions behind the Practice journey and tests, shared by every academy." />
+      <PageHeader eyebrow="Content" title="Practice Banks" subtitle="The questions behind the Practice journey and tests, shared by every academy." />
+      <SectionLinks label="Content" links={CONTENT_LINKS} current="/admin/practice" />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load practice banks. Please try again."} />
       ) : (

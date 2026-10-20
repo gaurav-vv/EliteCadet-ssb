@@ -2042,6 +2042,18 @@ What changed:
 Next task:
 - Super Admin: 5 tabs
 
+Date: 2026-10-20
+Task: T113 — Super Admin workspace
+Status: PARTIAL — all four signed-in workspaces done; public site and auth pages remain. VERIFIED in the browser with seeded data
+
+What changed:
+- Super Admin nav 8 → 4 tabs; `lib/admin/sections.ts`; every admin page labelled with its tab
+- Super Admin Home: `lib/admin/today.ts` (requests to quote/start, lessons in review), platform numbers, newest accounts
+- Tests: app 649 (2 new); lint clean; production build compiles
+
+Next task:
+- Public site and auth pages in the same look
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

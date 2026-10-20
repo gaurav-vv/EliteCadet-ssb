@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getAcademyList } from "@/lib/server/academies/service";
 import { buildAcademyListQuery, hasActiveAcademyFilters, parseAcademyListParams } from "@/lib/server/academies/validation";
 import { formatDay } from "@/lib/utils/format-date";
+import { SectionLinks } from "@/components/ui/section-links";
+import { PEOPLE_LINKS } from "@/lib/admin/sections";
 
 export const metadata: Metadata = { title: "Academies" };
 
@@ -21,7 +23,8 @@ export default async function AcademiesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-6 pb-10 lg:gap-8">
-      <PageHeader title="Academies" subtitle="Every academy on the platform, its status and its members." primaryAction={<AcademyFormDialog />} />
+      <PageHeader eyebrow="People" title="Academies" subtitle="Every academy on the platform, its status and its members." primaryAction={<AcademyFormDialog />} />
+      <SectionLinks label="People" links={PEOPLE_LINKS} current="/admin/academies" />
 
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load academies. Please try again."} />

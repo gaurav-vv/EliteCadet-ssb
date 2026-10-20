@@ -1,53 +1,70 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { RoleTag } from "@/components/admin/users/user-tags";
-import { Button } from "@/components/ui/button";
 import { ListPanel, ListRow } from "@/components/ui/list-panel";
-import { PageHeader } from "@/components/ui/page-header";
-import { StatCard } from "@/components/ui/stat-card";
+import { NextSteps } from "@/components/ui/next-steps";
+import { BigStat, PageSection } from "@/components/ui/page-section";
+import { adminSteps } from "@/lib/admin/today";
+import { getAllRequests } from "@/lib/server/content/requests";
+import { listCoursesAdmin } from "@/lib/server/courses/admin";
 import { getPlatformOverview } from "@/lib/server/users/service";
 import { formatDay } from "@/lib/utils/format-date";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Home" };
 
-export default async function AdminDashboardPage() {
-  const result = await getPlatformOverview();
+// The super admin's Home (2026-10-20, AGENTS.md §7.0): what waits on the
+// platform team, then the platform in numbers and the newest accounts.
+export default async function AdminHomePage() {
+  const [result, requests, courses] = await Promise.all([getPlatformOverview(), getAllRequests("all"), listCoursesAdmin()]);
+  // A failed requests/courses load hides those steps rather than blocking the page.
+  const steps = adminSteps(requests.ok ? (requests.data ?? []) : [], courses.ok ? (courses.data ?? []) : []);
 
   return (
-    <div className="flex flex-col gap-8 pb-10">
-      <PageHeader
-        title="Dashboard"
-        subtitle="Super Admin: every account and academy on the platform."
-        primaryAction={
-          <Button asChild className="min-h-11">
-            <Link href="/admin/users">Manage users</Link>
-          </Button>
-        }
-      />
+    <div className="flex flex-col gap-6">
+      <PageSection
+        headingLevel={1}
+        eyebrow="Platform"
+        title="Home"
+        intro={steps.length > 0 ? `${steps.length === 1 ? "One thing waits" : `${steps.length} things wait`} on the platform team, in order.` : undefined}
+      >
+        <NextSteps steps={steps} doneText="Nothing is waiting on the platform team. Content requests and lessons in review show up here." />
+      </PageSection>
 
       {!result.ok || !result.data ? (
-        <RetryErrorState message={result.error?.message ?? "We couldn't load the dashboard. Please try again."} />
+        <RetryErrorState message={result.error?.message ?? "We couldn't load the platform totals. Please try again."} />
       ) : (
         <>
-          <section aria-label="Platform totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <StatCard icon="users" label="Total users" value={result.data.summary.total} />
-            <StatCard icon="students" label="Students" value={result.data.summary.students} />
-            <StatCard icon="mentors" label="Mentors" value={result.data.summary.mentors} />
-            <StatCard icon="academy" label="Academy admins" value={result.data.summary.academyAdmins} />
-            <StatCard icon="batches" label="Academies" value={result.data.summary.academies} />
-            <StatCard icon="attention" label="Suspended accounts" value={result.data.summary.suspended} />
-          </section>
-
-          <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h2 id="recent-heading" className="text-[18px] font-bold text-ink">
-                Newest accounts
-              </h2>
-              <Link href="/admin/users" className="text-[13px] text-brand-accent">
-                View all
+          <PageSection
+            tone="grey"
+            eyebrow="At a glance"
+            title="Every account and academy"
+            action={
+              <Link href="/admin/analytics" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-accent no-underline hover:underline">
+                Analytics <ArrowRight aria-hidden="true" size={16} />
               </Link>
+            }
+          >
+            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
+              <BigStat value={String(result.data.summary.total)} label="Accounts" />
+              <BigStat value={String(result.data.summary.students)} label="Students" />
+              <BigStat value={String(result.data.summary.mentors)} label="Mentors" />
+              <BigStat value={String(result.data.summary.academyAdmins)} label="Academy admins" />
+              <BigStat value={String(result.data.summary.academies)} label="Academies" />
+              <BigStat value={String(result.data.summary.suspended)} label="Suspended accounts" />
             </div>
+          </PageSection>
+
+          <PageSection
+            eyebrow="People"
+            title="Newest accounts"
+            action={
+              <Link href="/admin/users" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-accent no-underline hover:underline">
+                All users <ArrowRight aria-hidden="true" size={16} />
+              </Link>
+            }
+          >
             <ListPanel>
               {result.data.recent.map((user) => (
                 <ListRow key={user.id} href={`/admin/users/${user.id}`}>
@@ -61,7 +78,7 @@ export default async function AdminDashboardPage() {
                 </ListRow>
               ))}
             </ListPanel>
-          </section>
+          </PageSection>
         </>
       )}
     </div>

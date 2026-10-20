@@ -15,6 +15,8 @@ import { getPlatformContentOptions } from "@/lib/server/content/service";
 import { formatInr } from "@/lib/server/content/validation";
 import { formatDay } from "@/lib/utils/format-date";
 import { CONTENT_TYPES } from "@/types/content";
+import { SectionLinks } from "@/components/ui/section-links";
+import { CONTENT_LINKS } from "@/lib/admin/sections";
 
 export const metadata: Metadata = { title: "Content requests" };
 
@@ -35,7 +37,8 @@ export default async function ContentRequestsPage({ searchParams }: { searchPara
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Content requests" subtitle="Mentors asking our team to create content. Fees are recorded here and settled outside the app." />
+      <PageHeader eyebrow="Content" title="Content requests" subtitle="Mentors asking our team to create content. Fees are recorded here and settled outside the app." />
+      <SectionLinks label="Content" links={CONTENT_LINKS} current="/admin/content-requests" />
       <nav aria-label="Filter requests" className="flex gap-2 overflow-x-auto pb-1">
         {FILTERS.map(([value, label]) => (
           <Link key={value} href={value === "all" ? "/admin/content-requests" : `/admin/content-requests?status=${value}`} aria-current={value === active ? "page" : undefined}

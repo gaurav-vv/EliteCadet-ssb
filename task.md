@@ -1169,9 +1169,11 @@ tasks show "Step N of M"; no horizontal overflow at 375px; no feature lost in th
   Performance/Assessments/Reports, Sessions, Content = Library/Documents); Home lists what needs
   attention (existing `buildTasks`), five numbers, this week, trend; settings in the account menu;
   the never-built "Activities" item dropped
-- `[ ]` Super Admin
+- `[x]` Super Admin: 8 → 4 tabs (Home, People = Users/Academies, Content = Library/Courses/Practice
+  banks/Requests, Analytics); Home lists requests to quote or start and lessons in review
+  (`lib/admin/today.ts`), platform numbers, newest accounts
 - `[ ]` Public site and auth pages
-**Tests:** `student-today.test.ts`, `mentor-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
+**Tests:** `student-today.test.ts`, `mentor-today.test.ts`, `admin-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
 
 ## T112 — GTO digital practice: Group Planning Exercise — P1 — `[-]`
 PRD §11.3, §18.7; FR-GTO-01 (digital planning exercises with structured feedback) and FR-GTO-02

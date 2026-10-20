@@ -4,15 +4,13 @@ import { getMyUnreadCount } from "@/lib/server/notifications/service";
 import type { WorkspaceNavItem } from "@/lib/navigation/workspace";
 import { translator, type MessageKey } from "@/lib/i18n/messages";
 
-// Super Admin workspace (specs.md §8a).
+// Super Admin workspace (specs.md §8a). Four tabs (AGENTS.md §7.0); pages
+// merged into a tab list their paths in `match` and are reached from that
+// tab's SectionLinks (lib/admin/sections.ts).
 const NAV: (Omit<WorkspaceNavItem, "label"> & { key: MessageKey })[] = [
-  { href: "/admin", key: "nav.dashboard", icon: "dashboard", availability: "available" },
-  { href: "/admin/users", key: "nav.users", icon: "users", availability: "available" },
-  { href: "/admin/academies", key: "nav.academies", icon: "academy", availability: "available" },
-  { href: "/admin/content", key: "nav.contentLibrary", icon: "content", availability: "available" },
-  { href: "/admin/content-requests", key: "nav.contentRequests", icon: "checklist", availability: "available" },
-  { href: "/admin/courses", key: "nav.courses", icon: "lecture", availability: "available" },
-  { href: "/admin/practice", key: "nav.practiceBanks", icon: "practice", availability: "available" },
+  { href: "/admin", key: "nav.home", icon: "dashboard", availability: "available" },
+  { href: "/admin/users", key: "nav.people", icon: "users", availability: "available", match: ["/admin/academies"] },
+  { href: "/admin/content", key: "nav.content", icon: "content", availability: "available", match: ["/admin/courses", "/admin/practice", "/admin/content-requests"] },
   { href: "/admin/analytics", key: "nav.analytics", icon: "reports", availability: "available" },
 ];
 

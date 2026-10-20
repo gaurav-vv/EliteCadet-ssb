@@ -11,6 +11,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getUserList } from "@/lib/server/users/service";
 import { buildUserListQuery, parseUserListParams } from "@/lib/server/users/validation";
 import { formatDay } from "@/lib/utils/format-date";
+import { SectionLinks } from "@/components/ui/section-links";
+import { PEOPLE_LINKS } from "@/lib/admin/sections";
 
 export const metadata: Metadata = { title: "User Management" };
 
@@ -22,7 +24,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="flex flex-col gap-6 pb-10 lg:gap-8">
-      <PageHeader title="User Management" subtitle="Every student, mentor, academy admin and super admin on the platform." />
+      <PageHeader eyebrow="People" title="User Management" subtitle="Every student, mentor, academy admin and super admin on the platform." />
+      <SectionLinks label="People" links={PEOPLE_LINKS} current="/admin/users" />
 
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load users. Please try again."} />

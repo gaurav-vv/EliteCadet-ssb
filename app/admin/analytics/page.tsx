@@ -16,7 +16,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-8 pb-10">
-      <PageHeader title="Platform Analytics" subtitle="Every academy, from real accounts, sessions, submissions and reviews." />
+      <PageHeader eyebrow="Analytics" title="Platform Analytics" subtitle="Every academy, from real accounts, sessions, submissions and reviews." />
 
       <nav aria-label="Time range" className="flex gap-2 overflow-x-auto pb-1">
         {WINDOWS.map((w) => (
