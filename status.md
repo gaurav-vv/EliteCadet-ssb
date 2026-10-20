@@ -328,6 +328,7 @@ Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
 | 2026-10-19 | **Hindi-ready, not translated, for the pilot** (owner decision, T109). One typed dictionary (`lib/i18n/messages.ts`), no new library; English is the source, Hindi falls back key by key, and a page is marked `lang="hi"` only when every key is translated. Screens move their strings gradually | specs.md §0.5 |
 | 2026-10-19 | **Suspension blocks sign-in at Supabase Auth; the database helpers also require an active account and academy** (security audit, T109). `current_user_role()` was deliberately NOT changed to return null for suspended users: many functions compare it with `<>`, and a null there would skip the check rather than refuse | AGENTS.md §10 |
 | 2026-10-19 | **Touch targets: 44px on touch screens only** (`pointer-coarse:` in the button/input/select primitives), keeping desktop density; this applies §7.10 rather than changing the design system | AGENTS.md §7.10 |
+| 2026-10-20 | **Simple step-by-step interface replaces the glass/sidebar look in workspaces** (owner decision, T113). At most 5 top tabs per role (bottom bar on mobile), Home = today's numbered steps, label → serif heading → one sentence sections, navy-on-white with a green action colour, after the owner's reference site. AGENTS.md §7.0 records the binding rules; the public site follows | Owner: "keep it step by step … understandable and simple" |
 
 ---
 
@@ -1990,6 +1991,21 @@ What changed:
 
 Next task:
 - T100 when keys arrive; otherwise FR-GTO-03 (simulated group discussion) or the next Phase 2 item
+
+Date: 2026-10-20
+Task: T113 — Simple step-by-step interface (Student first)
+Status: PARTIAL — shell and main Student pages done; VERIFIED in the browser on local Supabase (desktop and 375px)
+
+What changed:
+- Shell: `top-nav.tsx`, `bottom-tabs.tsx`, rewritten header, brand and layout; removed the sidebar, mobile drawer, sidebar footer and their CSS
+- `.workspace-app` tokens and fonts (Merriweather, Inter, IBM Plex Mono); `components/ui/page-section.tsx`
+- Student: 5 tabs (Home, Learn, Practice, Sessions, Me); Home shows today's steps (`lib/student/today.ts`); new Me page; Learn, Practice, Sessions, Resources restyled; the old dashboard view removed, its defence news moved to Resources
+- LiveKit room height fix (LiveKit's own CSS had overridden the height)
+- Local demo: `scripts/local-demo/` (local-only accounts and seed data), `ssb-local` in `.claude/launch.json`
+- Tests: app 643 (8 new)
+
+Next task:
+- Rest of the Student pages and "Step N of M", then Mentor, Academy Admin, Super Admin, public site
 
 ## 14. North Star
 

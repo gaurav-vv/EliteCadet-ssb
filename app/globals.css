@@ -415,10 +415,10 @@
 }
 
 /*
- * Workspace design language: navy sidebar, white cards, indigo primary,
- * restrained gold. Introduced for Academy on 2026-09-24 and extended to every
- * signed-in workspace (Student, Mentor, Academy, Super Admin) on 2026-10-07 at
- * the user's request, matching their reference image (status.md, Decisions).
+ * Workspace design language: white cards on a light page, one top menu.
+ * Introduced for Academy on 2026-09-24, extended to every signed-in workspace
+ * on 2026-10-07, restyled to the owner's reference site on 2026-10-20
+ * (status.md, Decisions).
  * Scoped to the .workspace-app wrapper that WorkspaceLayout renders, so the
  * public site and auth pages keep the Glass UI v3 material. It re-points
  * existing tokens (surface, radius, materials): glass materials become solid
@@ -426,10 +426,29 @@
  * per-component changes. The --academy-* token names are historical.
  */
 .workspace-app {
-  --surface-base: #f5f6fb;
-  --hairline: #e4e7f1;
-  --radius-card: 16px;
-  --radius-panel: 20px;
+  /* 2026-10-20 (owner): simple, step-by-step look from the owner's reference
+     site — navy text on white, forest-green actions, serif headings, mono
+     section labels, alternating white/grey bands, a top menu (no sidebar). */
+  --ink: #0b2545;
+  --ink-secondary: #4a5a70;
+  --surface-base: #f8f9fa;
+  --hairline: #e3e8ef;
+  --brand-accent: #1b4d2e;
+  --brand-accent-2: #1b4d2e;
+  --brand-accent-fg: #ffffff;
+  --primary: var(--brand-accent);
+  --primary-foreground: #ffffff;
+  --ring: var(--brand-accent);
+  /* Orange marks "your next step" only; text in orange uses the darker shade (contrast). */
+  --accent-warm: #e46c0a;
+  --accent-warm-text: #a14b05;
+  --accent-warm-bg: #fdf1e6;
+  --radius-control: 6px;
+  --radius-button: 6px;
+  --radius-card: 10px;
+  --radius-panel: 12px;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--ink);
   --academy-navy: #0e1836;
   --academy-navy-raised: #17244d;
   --academy-navy-line: rgba(255, 255, 255, 0.1);
@@ -448,6 +467,20 @@
   --academy-chart-ppdt: #3b82f6;
   background: var(--surface-base);
 }
+.workspace-app h1,
+.workspace-app h2 {
+  font-family: var(--font-serif), Georgia, serif;
+  letter-spacing: -0.01em;
+}
+/* Small uppercase section label above a heading ("TODAY", "YOUR PROGRESS"). */
+.workspace-app .eyebrow {
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brand-accent);
+}
 .workspace-app .glass-thin,
 .workspace-app .glass-regular,
 .workspace-app .glass-thick {
@@ -461,7 +494,7 @@
   border-color: color-mix(in srgb, var(--brand-accent) 35%, var(--hairline));
 }
 .workspace-app .row-hover-tint:hover {
-  background: rgba(74, 85, 232, 0.04);
+  background: rgba(27, 77, 46, 0.05);
 }
 
 .academy-tint {
@@ -499,33 +532,6 @@
 }
 .academy-progress-fill[data-tone="danger"] {
   background: var(--status-danger);
-}
-
-.workspace-sidebar {
-  background: var(--academy-navy);
-  color: var(--academy-nav-fg);
-}
-.workspace-nav-item {
-  transition:
-    background var(--motion-duration) var(--motion-easing),
-    color var(--motion-duration) var(--motion-easing);
-}
-.workspace-nav-item[data-active="true"] {
-  background: var(--brand-accent);
-  color: var(--academy-nav-fg-strong);
-  box-shadow: var(--shadow-glow-accent);
-}
-.workspace-nav-item[data-active="false"][data-disabled="false"]:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--academy-nav-fg-strong);
-}
-.workspace-nav-item[data-disabled="true"] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.workspace-sidebar :focus-visible {
-  outline: 2px solid var(--academy-gold);
-  outline-offset: 2px;
 }
 
 /* Ambient background wash (§2 / §7.1) — one persistent instance in the root

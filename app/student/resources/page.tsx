@@ -5,22 +5,23 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ResourceReadBadge } from "@/components/student/resource-read-badge";
 import { Day2Visual } from "@/components/student/day2/day2-visual";
 import { DAY2_CATEGORY_ACCENT } from "@/lib/day2/categories";
+import { PageSection } from "@/components/ui/page-section";
+import { LatestNewsPanel } from "@/components/student/latest-news-panel";
+import { getDashboardNews } from "@/lib/api/news";
 import { getResources } from "@/lib/api/resources";
 
 export const metadata: Metadata = { title: "Resources" };
 
 export default async function ResourcesPage() {
-  const result = await getResources();
+  // News never throws: a failing source is skipped (lib/api/news.ts).
+  const [result, news] = await Promise.all([getResources(), getDashboardNews()]);
   const resources = result.data ?? [];
 
   const categories = Array.from(new Set(resources.map((r) => r.category)));
 
   return (
-    <div className="flex flex-col gap-8 pb-10">
-      <div>
-        <h1 className="text-[28px] font-bold text-ink">Resources</h1>
-        <p className="text-sm text-ink-secondary">Guides to help you prepare beyond practice reps.</p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageSection headingLevel={1} eyebrow="Learn · Resources" title="Resources" intro="Guides for each SSB day, to help you prepare beyond practice.">
 
       <Link
         href="/student/resources/day-2"
@@ -67,6 +68,10 @@ export default async function ResourcesPage() {
           ))}
         </>
       )}
+      </PageSection>
+
+      {/* Defence/SSB news, moved here from the old dashboard (2026-10-20). */}
+      <LatestNewsPanel articles={[...news.importantUpdates, ...news.latestArticles]} />
     </div>
   );
 }

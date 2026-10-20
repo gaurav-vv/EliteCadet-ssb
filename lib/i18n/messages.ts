@@ -9,6 +9,8 @@ export const en = {
   "shell.skip": "Skip to main content",
 
   "nav.dashboard": "Dashboard",
+  "nav.home": "Home",
+  "nav.me": "Me",
   "nav.roadmap": "Roadmap",
   "nav.learn": "Learn",
   "nav.aiMentor": "AI Mentor",

@@ -7,18 +7,13 @@ import type { WorkspaceNavItem } from "@/lib/navigation/workspace";
 import { pageLang, toLocale, translator, type MessageKey } from "@/lib/i18n/messages";
 import { getMyPreferences } from "@/lib/server/student/preferences";
 
+// Five tabs (2026-10-20, owner): every student page belongs to one of them.
 const NAV: (Omit<WorkspaceNavItem, "label"> & { key: MessageKey })[] = [
-  { href: "/student", key: "nav.dashboard", icon: "dashboard", availability: "available" },
-  { href: "/student/roadmap", key: "nav.roadmap", icon: "mission", availability: "available" },
-  { href: "/student/learn", key: "nav.learn", icon: "lecture", availability: "available" },
-  { href: "/student/mentor", key: "nav.aiMentor", icon: "interview", availability: "available" },
-  { href: "/student/practice", key: "nav.practice", icon: "practice", availability: "available" },
+  { href: "/student", key: "nav.home", icon: "dashboard", availability: "available" },
+  { href: "/student/learn", key: "nav.learn", icon: "lecture", availability: "available", match: ["/student/library", "/student/resources", "/student/mentor"] },
+  { href: "/student/practice", key: "nav.practice", icon: "practice", availability: "available", match: ["/student/assessments", "/student/diagnostic"] },
   { href: "/student/sessions", key: "nav.sessions", icon: "sessions", availability: "available" },
-  { href: "/student/assessments", key: "nav.assessments", icon: "evaluations", availability: "available" },
-  { href: "/student/progress", key: "nav.progress", icon: "progress", availability: "available" },
-  { href: "/student/resources", key: "nav.resources", icon: "resources", availability: "available" },
-  { href: "/student/library", key: "nav.library", icon: "content", availability: "available" },
-  { href: "/student/profile", key: "nav.profile", icon: "profile", availability: "available" },
+  { href: "/student/me", key: "nav.me", icon: "profile", availability: "available", match: ["/student/progress", "/student/roadmap", "/student/profile", "/student/notifications"] },
 ];
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {

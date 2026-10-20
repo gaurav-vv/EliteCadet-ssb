@@ -1147,6 +1147,23 @@ FR-AI-01/02.
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 
+## T113 — Simple step-by-step interface — P0 — `[-]`
+Owner request (2026-10-20): "keep it step by step … understandable and simple", using
+trinetra.jambagrad.com as the reference for structure and look. AGENTS.md §7.0.
+**Acceptance:** each role has at most 5 top tabs (bottom bar on mobile); each role's Home is a short
+numbered list of what to do next; pages use the label → heading → sentence sections; multi-part
+tasks show "Step N of M"; no horizontal overflow at 375px; no feature lost in the merge.
+**Status:**
+- `[x]` shell: top tabs, "More" menu, mobile bottom bar, light header and wordmark; sidebar removed
+- `[x]` tokens and fonts in `.workspace-app`; `PageSection` / `BigStat`
+- `[x]` Student: Home (today's steps, `lib/student/today.ts`), Learn, Practice, Sessions, Me,
+  Resources (defence news moved here from the old dashboard)
+- `[ ]` Student: course/lesson, roadmap, progress, profile and results pages; "Step N of M" in
+  onboarding, diagnostic, Lecturette, GPE and the psychology tests
+- `[ ]` Mentor (Home "Needs you today"), Academy Admin (Home "Needs attention"), Super Admin
+- `[ ]` Public site and auth pages
+**Tests:** `student-today.test.ts`, `workspace-nav.test.ts`.
+
 ## T112 — GTO digital practice: Group Planning Exercise — P1 — `[-]`
 PRD §11.3, §18.7; FR-GTO-01 (digital planning exercises with structured feedback) and FR-GTO-02
 (hard rule: label what needs physical practice).

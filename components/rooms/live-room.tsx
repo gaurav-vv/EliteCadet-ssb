@@ -44,7 +44,10 @@ export function LiveRoom({ sessionId, serverUrl, token, role, leaveHref }: { ses
         audio={host}
         video={host}
         data-lk-theme="default"
-        className="relative h-[min(72vh,760px)] overflow-hidden rounded-card"
+        // LiveKit's stylesheet is unlayered CSS and overrides Tailwind height
+        // utilities (AGENTS.md §7.12), so the size is set inline.
+        style={{ height: "min(72vh, 760px)", position: "relative" }}
+        className="overflow-hidden rounded-card"
         onDisconnected={() => setLeft(true)}
         onError={() => setProblem("We couldn't connect to the room. Check your connection, then rejoin.")}
         onMediaDeviceFailure={() => setProblem("Your camera or microphone isn't available. Check the browser's permission for this site.")}

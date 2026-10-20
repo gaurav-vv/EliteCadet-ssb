@@ -170,6 +170,31 @@ below, without inventing new colours, radii, shadows or motion values.
 descriptive reference material, not one of the four governing files in §0; this section is the
 binding, authoritative summary of it.
 
+### 7.0 Simple step-by-step look (2026-10-20, owner-approved — overrides §7.1–§7.14 where they differ)
+
+The owner found the product too complex and chose the structure and look of their reference site
+(trinetra.jambagrad.com). Inside signed-in workspaces this replaces the glass tiers, indigo accent
+and sidebar; the public site and auth pages move to it next (task.md T113). What still applies from
+below: one token set, no per-section colours, status = colour + text, accessibility, reduced motion,
+§7.12's implementation constraints.
+
+- **Navigation:** a top menu of at most 5 text tabs per role (`VISIBLE_TABS` in
+  `lib/navigation/workspace.ts`), active tab underlined; extra items go under "More". On mobile the
+  same tabs are a bottom bar. No sidebar. Pages merged into a tab list their paths in the nav item's
+  `match` so the tab stays active.
+- **Home = what to do next:** a short numbered list (at most 3) of today's steps with one button
+  each; step 1 is highlighted and is the only filled button on the screen.
+- **Sections:** every block is `PageSection` (`components/ui/page-section.tsx`) — mono uppercase
+  label (`.eyebrow`) → serif heading → one plain sentence → content. Blocks alternate white
+  (hairline border) and light grey. Pages in a tab's flow say which step they are ("Step 2 ·
+  Practise"). Multi-part tasks show "Step N of M" with a single Next action.
+- **Tokens** (scoped to `.workspace-app` in `app/globals.css`): ink `#0b2545`, ink-secondary
+  `#4a5a70`, surface `#f8f9fa`, hairline `#e3e8ef`, primary/action green `#1b4d2e`, one warm
+  highlight `#e46c0a` (text `#a14b05`, background `#fdf1e6`) used only for "do this first"; radius
+  6px controls/buttons, 10px cards, 12px panels; no glows or gradients.
+- **Type:** Merriweather for h1/h2 (`--font-serif`), Inter for text (`--font-inter`), IBM Plex Mono
+  for labels (`--font-label`).
+
 ### 7.1 Visual direction
 
 The whole product reads as **one continuous surface**, not a dashboard with separate "app" pages
@@ -222,14 +247,11 @@ One-off values in components are a review failure. If a value is needed twice, i
 
 ### 7.3 App shell (persists across every authenticated section)
 
-> **Decision 2026-10-07 (user-approved, from their reference image):** every signed-in workspace
-> (Student, Mentor, Academy, Super Admin) uses the one shared `WorkspaceLayout`
-> (`components/layout/workspace/`): a navy sidebar whose wordmark names the workspace, a white sticky
-> header with the role label, and solid white hairline cards. That material is scoped to
-> `.workspace-app` in `app/globals.css`, so the public site and auth pages keep the glass material
-> described here. Where this section's glass-tier rules conflict with that, `.workspace-app` wins
-> inside workspaces. Tokens, radius, typography, motion, accessibility and the content patterns in
-> §7.4–§7.13 still apply everywhere. Never build a per-role shell.
+> **Decision 2026-10-07, revised 2026-10-20:** every signed-in workspace (Student, Mentor, Academy,
+> Super Admin) uses the one shared `WorkspaceLayout` (`components/layout/workspace/`): a white
+> sticky header with the wordmark, the role's top tabs and the account menu, and a bottom tab bar on
+> mobile (§7.0). The diagram below is the superseded sidebar layout, kept for history. Never build a
+> per-role shell.
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
