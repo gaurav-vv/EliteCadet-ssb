@@ -2030,6 +2030,18 @@ What changed:
 Next task:
 - Academy Admin: about 5 tabs, Home "Needs attention"; then Super Admin
 
+Date: 2026-10-20
+Task: T113 — Academy Admin workspace
+Status: PARTIAL — Student, Mentor, Academy Admin done; VERIFIED in the browser with seeded data
+
+What changed:
+- `lib/academy/navigation.ts` 13 → 5 tabs; `lib/academy/sections.ts` groups; every academy page labelled with its tab and given its SectionLinks row
+- Academy Home rebuilt from `NextSteps` + `PageSection`; removed the hero, greeting, KPI grid, quick actions, today-tasks and scores-by-area parts (the category chart is still on Reports); task and metric labels in sentence case; the unused navy/gold sidebar tokens removed
+- Tests: app 647
+
+Next task:
+- Super Admin: 5 tabs
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

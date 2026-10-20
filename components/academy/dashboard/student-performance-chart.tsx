@@ -15,7 +15,7 @@ interface Point {
 // so no legend — the title names it.
 export function StudentPerformanceChart({ data }: { data: Point[] }) {
   return (
-    <ChartCard title="Average Score by Month" description="Mentor-reviewed assessments, academy-wide." className="md:col-span-2 xl:col-span-1">
+    <ChartCard title="Average score by month" description="Mentor-reviewed assessments, academy-wide.">
       {data.length === 0 ? (
         <EmptyState icon={<LineChartIcon aria-hidden="true" size={22} />} title="No reviewed scores yet" description="The trend appears once mentors review assessments." />
       ) : (

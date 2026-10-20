@@ -4,22 +4,15 @@ import type { WorkspaceNavItem } from "@/lib/navigation/workspace";
 export type AcademyNavItem = WorkspaceNavItem;
 
 const t = translator("en");
-const item = (key: MessageKey, href: string, icon: WorkspaceNavItem["icon"], availability: WorkspaceNavItem["availability"] = "available"): AcademyNavItem => ({ label: t(key), href, icon, availability });
+const item = (key: MessageKey, href: string, icon: WorkspaceNavItem["icon"], match: string[] = []): AcademyNavItem => ({ label: t(key), href, icon, availability: "available", match });
 
-// Single source of truth for the Academy sidebar and mobile drawer. Reorder,
-// add or remove entries here only. Labels come from lib/i18n/messages.ts.
+// Five tabs (AGENTS.md §7.0); the pages merged into a tab list their paths in
+// `match` and are reached from that tab's SectionLinks (lib/academy/sections.ts).
+// Settings and notifications live in the header's account menu and bell.
 export const ACADEMY_NAVIGATION: AcademyNavItem[] = [
-  item("nav.dashboard", "/academy", "dashboard"),
-  item("nav.students", "/academy/students", "students"),
-  item("nav.batches", "/academy/batches", "batches"),
-  item("nav.mentors", "/academy/mentors", "mentors"),
-  item("nav.assessments", "/academy/assessments", "evaluations"),
-  item("nav.performance", "/academy/performance", "performance"),
+  item("nav.home", "/academy", "dashboard"),
+  item("nav.people", "/academy/students", "students", ["/academy/batches", "/academy/mentors"]),
+  item("nav.progress", "/academy/performance", "performance", ["/academy/assessments", "/academy/reports"]),
   item("nav.sessions", "/academy/sessions", "sessions"),
-  item("nav.activities", "/academy/activities", "activities", "soon"),
-  item("nav.reports", "/academy/reports", "reports"),
-  item("nav.library", "/academy/library", "content"),
-  item("nav.documents", "/academy/documents", "resources"),
-  item("nav.notifications", "/academy/notifications", "notifications"),
-  item("nav.settings", "/academy/settings", "settings"),
+  item("nav.content", "/academy/library", "content", ["/academy/documents"]),
 ];

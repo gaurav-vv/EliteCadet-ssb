@@ -11,6 +11,7 @@ export const en = {
   "nav.dashboard": "Dashboard",
   "nav.home": "Home",
   "nav.content": "Content",
+  "nav.people": "People",
   "nav.me": "Me",
   "nav.roadmap": "Roadmap",
   "nav.learn": "Learn",

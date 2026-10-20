@@ -1165,7 +1165,11 @@ tasks show "Step N of M"; no horizontal overflow at 375px; no feature lost in th
   Content + Library); Home "Needs you today" (`lib/mentor/today.ts`: today's session, reviews,
   students' questions, flagged students); `SectionLinks` row for the pages inside a tab; profile and
   notifications in the header
-- `[ ]` Academy Admin (Home "Needs attention"), Super Admin
+- `[x]` Academy Admin: 13 → 5 tabs (Home, People = Students/Batches/Mentors, Progress =
+  Performance/Assessments/Reports, Sessions, Content = Library/Documents); Home lists what needs
+  attention (existing `buildTasks`), five numbers, this week, trend; settings in the account menu;
+  the never-built "Activities" item dropped
+- `[ ]` Super Admin
 - `[ ]` Public site and auth pages
 **Tests:** `student-today.test.ts`, `mentor-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
 

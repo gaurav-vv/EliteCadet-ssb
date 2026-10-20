@@ -11,6 +11,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getBatchList, getBatchMentorOptions, getBatchSummary } from "@/lib/api/batches";
 import { buildBatchListHref, parseBatchListParams } from "@/lib/academy/batch-list";
+import { SectionLinks } from "@/components/ui/section-links";
+import { PEOPLE_LINKS } from "@/lib/academy/sections";
 
 export const metadata: Metadata = { title: "Batches" };
 
@@ -33,7 +35,8 @@ export default async function BatchesPage({
   if (failure || !listResult.data || !summaryResult.data || !mentorsResult.data) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Batches" subtitle="Manage academy batches, students and mentors." />
+        <PageHeader eyebrow="People" title="Batches" subtitle="Manage academy batches, students and mentors." />
+        <SectionLinks label="People" links={PEOPLE_LINKS} current="/academy/batches" />
         <RetryErrorState message={failure?.message ?? "We couldn't load your batches. Please try again."} />
       </div>
     );
@@ -46,10 +49,12 @@ export default async function BatchesPage({
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
+        eyebrow="People"
         title="Batches"
         subtitle="Manage academy batches, students and mentors."
         primaryAction={<CreateBatchDialog />}
       />
+      <SectionLinks label="People" links={PEOPLE_LINKS} current="/academy/batches" />
 
       <BatchStats summary={summary} />
 

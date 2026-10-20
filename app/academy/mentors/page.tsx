@@ -8,6 +8,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListPanel, ListRow } from "@/components/ui/list-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { getAcademyMentors } from "@/lib/server/academy-people/service";
+import { SectionLinks } from "@/components/ui/section-links";
+import { PEOPLE_LINKS } from "@/lib/academy/sections";
 
 export const metadata: Metadata = { title: "Mentors" };
 
@@ -18,7 +20,8 @@ export default async function MentorsPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Mentors" subtitle="Your academy's mentors and the batches they teach." />
+      <PageHeader eyebrow="People" title="Mentors" subtitle="Your academy's mentors and the batches they teach." />
+      <SectionLinks label="People" links={PEOPLE_LINKS} current="/academy/mentors" />
       <InviteMentorForm />
 
       {!result.ok ? (

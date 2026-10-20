@@ -449,12 +449,6 @@
   --radius-panel: 12px;
   font-family: var(--font-inter), system-ui, sans-serif;
   color: var(--ink);
-  --academy-navy: #0e1836;
-  --academy-navy-raised: #17244d;
-  --academy-navy-line: rgba(255, 255, 255, 0.1);
-  --academy-nav-fg: rgba(255, 255, 255, 0.72);
-  --academy-nav-fg-strong: #ffffff;
-  --academy-gold: #d4b15f;
   /* Text-grade status colours: the base status colours fail 4.5:1 as text on white */
   --academy-success-text: #167a35;
   --academy-warning-text: #8f5600;

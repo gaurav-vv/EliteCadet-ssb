@@ -9,6 +9,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { getAcademyDashboard } from "@/lib/server/dashboards/service";
+import { SectionLinks } from "@/components/ui/section-links";
+import { PROGRESS_LINKS } from "@/lib/academy/sections";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -19,7 +21,8 @@ export default async function ReportsPage() {
   if (!result.ok || !result.data) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Reports" />
+        <PageHeader eyebrow="Progress" title="Reports" />
+        <SectionLinks label="Progress" links={PROGRESS_LINKS} current="/academy/reports" />
         <RetryErrorState message={result.error?.message ?? "We couldn't load reports. Please try again."} />
       </div>
     );
@@ -30,7 +33,8 @@ export default async function ReportsPage() {
 
   return (
     <div className="flex flex-col gap-8 pb-10">
-      <PageHeader title="Reports" subtitle="Academy-wide numbers from reviewed assessments, marked attendance and submissions." />
+      <PageHeader eyebrow="Progress" title="Reports" subtitle="Academy-wide numbers from reviewed assessments, marked attendance and submissions." />
+      <SectionLinks label="Progress" links={PROGRESS_LINKS} current="/academy/reports" />
 
       <section aria-label="Summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon="students" label="Students" value={d.totalStudents} />

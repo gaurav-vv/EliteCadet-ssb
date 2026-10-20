@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { listAcademyDocuments } from "@/lib/server/content/academy-service";
 import { formatBytes } from "@/lib/server/content/files";
 import { formatDay } from "@/lib/utils/format-date";
+import { SectionLinks } from "@/components/ui/section-links";
+import { CONTENT_LINKS } from "@/lib/academy/sections";
 
 export const metadata: Metadata = { title: "Documents" };
 
@@ -18,7 +20,8 @@ export default async function AcademyDocumentsPage() {
   const result = await listAcademyDocuments();
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Documents" subtitle="Files for your academy's students and mentors. Only your academy can open them." />
+      <PageHeader eyebrow="Content" title="Documents" subtitle="Files for your academy's students and mentors. Only your academy can open them." />
+      <SectionLinks label="Content" links={CONTENT_LINKS} current="/academy/documents" />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load your documents. Please try again."} />
       ) : result.data.length === 0 ? (

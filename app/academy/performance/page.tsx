@@ -7,6 +7,8 @@ import { ProgressStats } from "@/components/progress/progress-views";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getAcademyPerformance } from "@/lib/server/progress/service";
+import { SectionLinks } from "@/components/ui/section-links";
+import { PROGRESS_LINKS } from "@/lib/academy/sections";
 
 export const metadata: Metadata = { title: "Performance" };
 
@@ -19,7 +21,8 @@ export default async function AcademyPerformancePage() {
   const result = await getAcademyPerformance(new Date().toISOString());
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Performance" subtitle="Mentor-reviewed scores and marked attendance across your batches." />
+      <PageHeader eyebrow="Progress" title="Performance" subtitle="Mentor-reviewed scores and marked attendance across your batches." />
+      <SectionLinks label="Progress" links={PROGRESS_LINKS} current="/academy/performance" />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load performance. Please try again."} />
       ) : (

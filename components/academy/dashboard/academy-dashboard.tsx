@@ -1,13 +1,9 @@
 import { BatchPerformance } from "@/components/academy/dashboard/batch-performance";
-import { DashboardGreeting } from "@/components/academy/dashboard/dashboard-greeting";
-import { DashboardHero } from "@/components/academy/dashboard/dashboard-hero";
-import { DashboardKpiGrid } from "@/components/academy/dashboard/dashboard-kpi-grid";
-import { QuickActions } from "@/components/academy/dashboard/quick-actions";
 import { RecentActivity } from "@/components/academy/dashboard/recent-activity";
-import { ScoresByArea } from "@/components/academy/dashboard/scores-by-area";
 import { StudentPerformanceChart } from "@/components/academy/dashboard/student-performance-chart";
-import { TodayTasks } from "@/components/academy/dashboard/today-tasks";
 import { UpcomingSessions } from "@/components/academy/dashboard/upcoming-sessions";
+import { NextSteps } from "@/components/ui/next-steps";
+import { BigStat, PageSection } from "@/components/ui/page-section";
 import type { DashboardMetric, DashboardTask } from "@/types/academy";
 import type { AcademyDashboard as AcademyDashboardData } from "@/types/dashboards";
 
@@ -17,30 +13,46 @@ interface AcademyDashboardProps {
   adminFirstName: string;
 }
 
-// Layout only: every section receives plain, real data (lib/server/dashboards).
+// The academy admin's Home (2026-10-20, AGENTS.md §7.0): what needs attention,
+// in order, then the academy in five numbers, this week, and the trend.
+// Every value comes from lib/server/dashboards (real rows).
 export function AcademyDashboard({ data, view, adminFirstName }: AcademyDashboardProps) {
+  const steps = view.tasks.slice(0, 3).map((t) => ({ title: t.title, why: t.description, href: t.href }));
   return (
-    <div className="flex flex-col gap-6 lg:gap-8">
-      <div className="grid items-center gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,600px)]">
-        <DashboardGreeting adminFirstName={adminFirstName} academyName={data.academyName} />
-        <DashboardHero />
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageSection
+        headingLevel={1}
+        eyebrow={data.academyName}
+        title={`Welcome back, ${adminFirstName}`}
+        intro={steps.length > 0 ? `${steps.length === 1 ? "One thing needs" : `${steps.length} things need`} attention, most urgent first.` : undefined}
+      >
+        <NextSteps steps={steps} doneText="Nothing needs attention right now. Flagged students, waiting reviews and unassigned batches show up here." />
+      </PageSection>
 
-      <DashboardKpiGrid metrics={view.metrics} />
+      <PageSection tone="grey" eyebrow="At a glance" title="Your academy">
+        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+          {view.metrics.map((m) => (
+            <div key={m.id} className="flex flex-col gap-1">
+              <BigStat value={m.value} label={m.label} />
+              <span className="text-[12px] text-ink-secondary">{m.detail}</span>
+            </div>
+          ))}
+        </div>
+      </PageSection>
 
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-[1.35fr_1fr_1fr]">
-        <StudentPerformanceChart data={data.monthlyScores} />
-        <ScoresByArea categories={data.categories} />
-        <TodayTasks tasks={view.tasks} />
-      </div>
+      <PageSection eyebrow="This week" title="Sessions and activity">
+        <div className="grid gap-6 md:grid-cols-2">
+          <UpcomingSessions sessions={data.upcomingSessions} />
+          <RecentActivity activity={data.recentActivity} />
+        </div>
+      </PageSection>
 
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        <RecentActivity activity={data.recentActivity} />
-        <BatchPerformance batches={data.batches} />
-        <UpcomingSessions sessions={data.upcomingSessions} />
-      </div>
-
-      <QuickActions />
+      <PageSection tone="grey" eyebrow="Trend" title="How students are scoring">
+        <div className="grid gap-6 md:grid-cols-2">
+          <StudentPerformanceChart data={data.monthlyScores} />
+          <BatchPerformance batches={data.batches} />
+        </div>
+      </PageSection>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export default async function AcademySessionsPage({ searchParams }: { searchPara
   const result = await getAcademySessions(filter, new Date().toISOString());
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Sessions" subtitle="Every session your mentors have scheduled, across batches. Times are in IST." />
+      <PageHeader eyebrow="Sessions" title="Sessions" subtitle="Every session your mentors have scheduled, across batches. Times are in IST." />
       <SessionFilterTabs active={filter} hrefFor={(f) => (f === "upcoming" ? "/academy/sessions" : `/academy/sessions?view=${f}`)} />
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load sessions. Please try again."} />

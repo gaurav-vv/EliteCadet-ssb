@@ -9,7 +9,7 @@ const TIME = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: 
 
 export function UpcomingSessions({ sessions }: { sessions: SessionRecord[] }) {
   return (
-    <ChartCard title="Upcoming Sessions" action={{ label: "View All", href: "/academy/sessions" }} className="md:col-span-2 xl:col-span-1">
+    <ChartCard title="Upcoming sessions" action={{ label: "View all", href: "/academy/sessions" }}>
       {sessions.length === 0 ? (
         <EmptyState icon={<CalendarClock aria-hidden="true" size={22} />} title="No upcoming sessions" description="Sessions your mentors schedule appear here." />
       ) : (

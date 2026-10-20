@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getAcademyBatchOptions } from "@/lib/api/batches";
 import { getAcademyStudents } from "@/lib/server/academy-people/service";
 import { buildStudentHref, parseStudentParams } from "@/lib/server/academy-people/validation";
+import { SectionLinks } from "@/components/ui/section-links";
+import { PEOPLE_LINKS } from "@/lib/academy/sections";
 
 export const metadata: Metadata = { title: "Students" };
 
@@ -22,7 +24,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   if (!result.ok || !result.data || !batchesResult.ok) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Students" subtitle="Your academy's students and their batches." />
+        <PageHeader eyebrow="People" title="Students" subtitle="Your academy's students and their batches." />
+        <SectionLinks label="People" links={PEOPLE_LINKS} current="/academy/students" />
         <RetryErrorState message={result.error?.message ?? batchesResult.error?.message ?? "We couldn't load your students. Please try again."} />
       </div>
     );
@@ -33,7 +36,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
-      <PageHeader title="Students" subtitle="Your academy's students and their batches." primaryAction={<AddStudentDialog />} />
+      <PageHeader eyebrow="People" title="Students" subtitle="Your academy's students and their batches." primaryAction={<AddStudentDialog />} />
+      <SectionLinks label="People" links={PEOPLE_LINKS} current="/academy/students" />
 
       <StudentStats summary={summary} />
 
