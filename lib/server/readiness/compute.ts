@@ -15,7 +15,7 @@ const AI_MAP: { rubric: RegExp; dimension?: RegExp; to: ReadinessDimensionId }[]
   { rubric: /^interview$/, dimension: /^reflection$/, to: "self_awareness" },
   { rubric: /^general-response$/, to: "communication" },
   { rubric: /^lecturette$/, to: "communication" },
-  { rubric: /^gto-gpe$/, to: "gto" },
+  { rubric: /^gto-(gpe|gd)$/, to: "gto" },
   { rubric: /^diagnostic$/, dimension: /^communication$/, to: "communication" },
   { rubric: /^diagnostic$/, dimension: /^situational_reasoning$/, to: "psychology" },
   { rubric: /^diagnostic$/, dimension: /^self_awareness$/, to: "self_awareness" },

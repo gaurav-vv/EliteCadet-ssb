@@ -14,7 +14,7 @@ const TIMED = [
   { href: "/student/practice/psychology", title: "Psychology tests", note: "TAT, WAT, SRT and Self Description" },
   { href: "/student/practice/interview/ai", title: "AI interview", note: "Follow-up questions based on your answers" },
   { href: "/student/practice/lecturette", title: "Lecturette", note: "Prepare, then speak for three minutes" },
-  { href: "/student/practice/gto", title: "GTO preparation", note: "Group Planning Exercise, and what needs outdoor practice" },
+  { href: "/student/practice/gto", title: "GTO preparation", note: "Group Planning, a group discussion with simulated participants, and what needs outdoor practice" },
 ];
 
 // Practice, in the order to use it (2026-10-20): pick up where you left off,

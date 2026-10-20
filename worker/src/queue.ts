@@ -7,13 +7,13 @@ import type { CallUsage } from "./engine/evaluate.js";
 
 export interface AiJob {
   id: string;
-  kind: "evaluation" | "interview_question" | "session_briefing" | "mentor_reply";
+  kind: "evaluation" | "interview_question" | "session_briefing" | "mentor_reply" | "gd_turn";
   subject_type: string;
   subject_id: string;
   student_id: string;
   rubric_id: string;
   rubric_version: number;
-  input: { items?: unknown; context?: unknown; facts?: unknown; session?: unknown; question?: unknown; history?: unknown; sources?: unknown; plan?: unknown };
+  input: { items?: unknown; context?: unknown; facts?: unknown; session?: unknown; question?: unknown; history?: unknown; sources?: unknown; plan?: unknown; messages?: unknown };
   attempts: number;
   max_attempts: number;
 }
@@ -59,6 +59,10 @@ export async function logUsage(pool: Pool, jobId: string, usage: CallUsage[], ou
 
 export async function completeInterviewQuestion(pool: Pool, job: AiJob, workerId: string, question: string, kind: "follow_up" | "new_topic", followUpType: string | null): Promise<void> {
   await pool.query("select public.ai_complete_interview_question($1, $2, $3, $4::public.interview_turn_kind, $5::public.interview_follow_up)", [job.id, workerId, question, kind, followUpType]);
+}
+
+export async function completeGdTurn(pool: Pool, job: AiJob, workerId: string, replies: unknown): Promise<void> {
+  await pool.query("select public.ai_complete_gd_turn($1, $2, $3::jsonb)", [job.id, workerId, JSON.stringify(replies)]);
 }
 
 export async function completeBriefing(pool: Pool, job: AiJob, workerId: string, model: string, summary: unknown): Promise<void> {

@@ -1968,6 +1968,18 @@ What changed:
 Next task:
 - T100 when keys arrive; otherwise the next Phase 2 item by owner priority
 
+Date: 2026-10-20
+Task: T114 — GTO Group Discussion with simulated participants
+Status: Complete in code; VERIFIED offline (database checks, worker end-to-end against Postgres with a fake model) and in the browser on local Supabase (start, a point, replies written by hand in place of the worker, mentor view). Not yet run against the real model: needs the Anthropic key
+
+What changed:
+- `0033_group_discussion.sql`; `worker/src/engine/discussion.ts`; `gto-gd` rubric; `lib/server/ai/discussion.ts`; `lib/actions/discussion.ts`; `components/discussion/`; student GD pages; mentor mentee discussion page; GTO hub links to it
+- Fixed: a mentor's review of Lecturette or planning feedback notified the student with a link to the psychology results page
+- Tests: app 661 (13 new), worker 74 (12 new), database 387 (26 new)
+
+Next task:
+- T100 when keys arrive; otherwise the next Phase 2 item by owner priority
+
 Date: 2026-10-19
 Task: T111 — Lecturette practice
 Status: Complete in code; VERIFIED offline

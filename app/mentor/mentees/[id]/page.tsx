@@ -15,6 +15,7 @@ import { ProgressBody, ProgressStats } from "@/components/progress/progress-view
 import { getMenteeProgress } from "@/lib/server/progress/service";
 import { MenteePractice } from "@/components/progress/mentee-practice";
 import { getMenteePractice } from "@/lib/server/practice/service";
+import { getMenteeDiscussions } from "@/lib/server/ai/discussion";
 import { getMenteeInterviews } from "@/lib/server/ai/interview";
 import { ReadinessProfileView } from "@/components/progress/readiness-profile";
 import { getStudentReadiness } from "@/lib/server/readiness/service";
@@ -34,7 +35,7 @@ function InfoCard({ label, children }: { label: string; children: React.ReactNod
 // batch, another academy, or nonexistent — is the same "not found" (specs §7.4).
 export default async function MenteeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, history, progress, practice, interviews, readiness] = await Promise.all([getMyMentee(id), getMenteeHistory(id), getMenteeProgress(id), getMenteePractice(id), getMenteeInterviews(id, 5), getStudentReadiness(id, new Date().toISOString())]);
+  const [result, history, progress, practice, interviews, discussions, readiness] = await Promise.all([getMyMentee(id), getMenteeHistory(id), getMenteeProgress(id), getMenteePractice(id), getMenteeInterviews(id, 5), getMenteeDiscussions(id, 5), getStudentReadiness(id, new Date().toISOString())]);
   if (!result.ok && result.error?.code === "not_found") notFound();
 
   if (!result.ok || !result.data) {
@@ -86,6 +87,24 @@ export default async function MenteeDetailPage({ params }: { params: Promise<{ i
           <RetryErrorState message={practice.error?.message ?? "We couldn't load this student's practice. Please try again."} />
         )}
       </section>
+
+      {discussions.ok && discussions.data && discussions.data.length > 0 && (
+        <section aria-labelledby="discussions-heading" className="flex flex-col gap-3">
+          <h2 id="discussions-heading" className="text-[18px] font-semibold text-ink">Group discussions (simulated participants)</h2>
+          <ListPanel>
+            {discussions.data.map((d) => (
+              <ListRow key={d.id} href={`/mentor/mentees/${id}/discussions/${d.id}`}>
+                <div className="min-w-0">
+                  <p className="truncate text-sm text-ink">{d.topic}</p>
+                  <p className="text-[13px] text-ink-secondary">
+                    {formatDay(d.createdAt)} · {d.studentTurns} of {d.maxTurns} points{d.status === "active" ? " · in progress" : ""}
+                  </p>
+                </div>
+              </ListRow>
+            ))}
+          </ListPanel>
+        </section>
+      )}
 
       {interviews.ok && interviews.data && interviews.data.length > 0 && (
         <section aria-labelledby="interviews-heading" className="flex flex-col gap-3">

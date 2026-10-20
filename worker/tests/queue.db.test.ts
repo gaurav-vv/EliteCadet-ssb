@@ -243,3 +243,66 @@ describe.skipIf(!URL)("AI Mentor, end to end", () => {
     }
   });
 });
+
+describe.skipIf(!URL)("Group Discussion with simulated participants, end to end", () => {
+  const asStudent = async (client: pg.PoolClient, student: string, sql: string, params: unknown[] = []) => {
+    await client.query("select set_config('request.jwt.claim.sub', $1, false)", [student]);
+    await client.query("set role authenticated");
+    try {
+      return await client.query(sql, params);
+    } finally {
+      await client.query("reset role");
+    }
+  };
+  const messages = async (pool: pg.Pool, session: string) => (await pool.query("select * from public.gd_messages where session_id = $1 order by seq", [session])).rows;
+
+  it("participants reply through the worker, a failed reply hands over to the moderator, and the last contribution gets feedback", async () => {
+    const pool = new pg.Pool({ connectionString: URL });
+    const db = await pool.connect();
+    try {
+      // A consenting student with room under the daily limit.
+      const student = (await pool.query(
+        "select p.id from public.profiles p join public.student_consents c on c.student_id = p.id where p.role = 'student' order by (select count(*) from public.gd_sessions g where g.student_id = p.id) limit 1",
+      )).rows[0].id;
+      await pool.query("update public.ai_jobs set run_after = now() + interval '1 hour' where status = 'queued'");
+      const session = (await asStudent(db, student, "select public.start_gd_session('gd-4') as id")).rows[0].id;
+      const say = (text: string) => asStudent(db, student, "select public.post_gd_message($1, $2)", [session, text]);
+
+      // 1 → two simulated replies
+      await say("Electric vehicles help, but most city pollution comes from dust and industry.");
+      const ai = fakeClient(() => message({ json: { replies: [{ speaker: "meera", text: "Delhi studies point to road dust as a large share in winter." }, { speaker: "arjun", text: "Still, buses going electric would make a visible difference." }] } }));
+      await runOnce(pool, ai.client, "w-gd", 5, ROUTES, quiet);
+      let m = await messages(pool, session);
+      expect(m.map((x) => x.speaker)).toEqual(["moderator", "student", "meera", "arjun"]);
+      expect(JSON.stringify(ai.calls[0].body.messages)).toContain("dust and industry");
+
+      // 2 → the AI refuses → job dead → the moderator moves on
+      await say("Then start with public buses and fix road dust at the same time.");
+      await runOnce(pool, fakeClient(() => message({ stop_reason: "refusal" })).client, "w-gd", 5, ROUTES, quiet);
+      m = await messages(pool, session);
+      expect(m[m.length - 1].speaker).toBe("moderator");
+
+      // 3, 4 → replies; 5 → the discussion ends and feedback is queued
+      for (const text of ["Cities could fund this with a green cess.", "Rural areas matter too, for crop burning."]) {
+        await say(text);
+        await runOnce(pool, fakeClient(() => message({ json: { replies: [{ speaker: "kabir", text: "What would the first year look like?" }] } })).client, "w-gd", 5, ROUTES, quiet);
+      }
+      await say("To sum up: EVs are one part; dust, industry and burning need action too.");
+      expect((await pool.query("select status from public.gd_sessions where id = $1", [session])).rows[0].status).toBe("completed");
+      const feedback = {
+        dimensions: ["relevance", "substance", "building_on_others", "moving_forward", "clarity"].map((d) => ({ dimension: d, rating: "developing", confidence: "medium", evidence: d === "substance" ? ["dust and industry"] : [], note: "Seen in the contributions." })),
+        feedback: goodEvaluation().feedback,
+        overall_confidence: "medium",
+      };
+      await runOnce(pool, fakeClient(() => message({ json: feedback })).client, "w-gd", 5, ROUTES, quiet);
+      const ev = (await pool.query("select * from public.ai_evaluations where subject_type = 'gd_session' and subject_id = $1", [session])).rows[0];
+      expect(ev.rubric_id).toBe("gto-gd");
+      expect(ev.dimensions.map((d: { name: string }) => d.name)).toContain("Building on others");
+      const note = (await pool.query("select href from public.notifications where ref_id = $1", [ev.id])).rows[0];
+      expect(note.href).toBe(`/student/practice/gto/gd/${session}`);
+    } finally {
+      db.release();
+      await pool.end();
+    }
+  });
+});

@@ -1147,6 +1147,27 @@ FR-AI-01/02.
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 
+## T114 — GTO Group Discussion with simulated participants — P1 — `[-]`
+PRD §11.3, §18.7; FR-GTO-03 (AI-simulated participants for solo GD practice, clearly labelled as
+simulated) and FR-GTO-02 (say what needs real practice).
+**Status:** built and tested offline:
+- `0033_group_discussion.sql`: a `gd` bank of 8 topics (editable in Practice Banks); discussions
+  of moderator, student and three simulated participants; the student makes 5 points; after each
+  one a `gd_turn` worker job writes one or two replies; if it gives up (or the student chooses
+  "Move on") the moderator moves the discussion on; the 5th point ends it and queues `gto-gd`
+  feedback on the student's points only, each with what was said just before; 6 discussions a day;
+  notification link; also fixes the mentor-review notification link for Lecturette and planning
+  feedback (`ai_feedback_link()`)
+- worker: `engine/discussion.ts` (fixed personas, JSON output, rejects coaching/assessing the
+  student, long replies, repeated speakers, banned claims); `gto-gd` rubric (relevance, substance,
+  building on others, moving the discussion forward, clarity)
+- app: `/student/practice/gto/gd` (topics, honest note on simulated participants and what needs a
+  real group, past discussions) and `/student/practice/gto/gd/[id]` ("Your point N of 5", the
+  others replying, Move on, feedback); mentors see a mentee's discussions and can review the
+  feedback; readiness maps `gto-gd` to GTO
+**Not yet:** voice; real multi-student discussions (P2, PRD §11.3).
+**Tests:** 387 database checks (26 new); 74 worker tests (12 new); 661 app tests (13 new).
+
 ## T113 — Simple step-by-step interface — P0 — `[x]`
 Owner request (2026-10-20): "keep it step by step … understandable and simple", using
 trinetra.jambagrad.com as the reference for structure and look. AGENTS.md §7.0.

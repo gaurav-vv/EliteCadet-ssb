@@ -1,11 +1,12 @@
 import type { Pool } from "pg";
 import { evaluate, type MessagesClient, type ModelSettings } from "./engine/evaluate.js";
 import { generateBriefing, type BriefingInput } from "./engine/briefing.js";
+import { generateDiscussionReplies, type DiscussionInput, type Persona } from "./engine/discussion.js";
 import { generateMentorReply, type MentorInput } from "./engine/mentor.js";
 import { generateQuestion, type InterviewInput } from "./engine/question.js";
 import type { EvaluationItem } from "./engine/prompt.js";
 import { getRubric } from "./rubrics/registry.js";
-import { claimJobs, completeBriefing, completeMentorReply, completeInterviewQuestion, completeJob, failJob, logUsage, type AiJob } from "./queue.js";
+import { claimJobs, completeBriefing, completeGdTurn, completeMentorReply, completeInterviewQuestion, completeJob, failJob, logUsage, type AiJob } from "./queue.js";
 
 export interface RouteSettings {
   evaluation: ModelSettings;
@@ -127,10 +128,46 @@ async function processMentorReply(pool: Pool, client: MessagesClient, job: AiJob
   return status;
 }
 
+const SPEAKERS = ["moderator", "student", "arjun", "meera", "kabir"];
+
+function discussionInputOf(job: AiJob): DiscussionInput | null {
+  const session = obj(job.input.session);
+  const raw = job.input.messages;
+  if (!session || typeof session.topic !== "string" || !Array.isArray(raw) || raw.length === 0 || raw.length > 20) return null;
+  const messages = raw.flatMap((m) => {
+    const o = obj(m);
+    return o && SPEAKERS.includes(o.speaker as string) && typeof o.text === "string" && o.text.trim() ? [{ speaker: o.speaker as DiscussionInput["messages"][number]["speaker"], text: o.text.slice(0, 1500) }] : [];
+  });
+  // Replies follow the student's contribution; anything else is a stale or broken job.
+  if (messages.length !== raw.length || messages[messages.length - 1].speaker !== "student") return null;
+  return { session: { topic: session.topic.slice(0, 300), max_turns: Number(session.max_turns) || 5, student_turns: Number(session.student_turns) || 1 }, messages };
+}
+
+async function processDiscussion(pool: Pool, client: MessagesClient, job: AiJob, workerId: string, settings: ModelSettings, log: Logger): Promise<string> {
+  const input = discussionInputOf(job);
+  if (!input) {
+    const status = await failJob(pool, job, workerId, "invalid_input", false);
+    log.error("job rejected", { job: job.id, code: "invalid_input", status });
+    return status;
+  }
+  const outcome = await generateDiscussionReplies(client, input, settings);
+  await logUsage(pool, job.id, outcome.usage, outcome.ok ? "succeeded" : outcome.code);
+  if (outcome.ok) {
+    await completeGdTurn(pool, job, workerId, outcome.replies);
+    log.info("discussion replies written", { job: job.id, speakers: outcome.replies.map((r) => r.speaker as Persona), model: outcome.model });
+    return "succeeded";
+  }
+  // Giving up ('dead') makes the database hand the floor to the moderator.
+  const status = await failJob(pool, job, workerId, outcome.code, outcome.retryable);
+  log.error("discussion replies failed", { job: job.id, code: outcome.code, status, attempt: job.attempts });
+  return status;
+}
+
 export async function processJob(pool: Pool, client: MessagesClient, job: AiJob, workerId: string, routes: RouteSettings, log: Logger): Promise<string> {
   if (job.kind === "interview_question") return processQuestion(pool, client, job, workerId, routes.question, log);
   if (job.kind === "session_briefing") return processBriefing(pool, client, job, workerId, routes.evaluation, log);
   if (job.kind === "mentor_reply") return processMentorReply(pool, client, job, workerId, routes.chat, log);
+  if (job.kind === "gd_turn") return processDiscussion(pool, client, job, workerId, routes.question, log);
   const settings = routes.evaluation;
   const rubric = getRubric(job.rubric_id, job.rubric_version);
   const items = itemsOf(job);

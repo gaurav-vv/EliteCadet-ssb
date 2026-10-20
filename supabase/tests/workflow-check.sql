@@ -1,4 +1,4 @@
--- End-to-end workflow check of migrations 0001–0021 under real RLS.
+-- End-to-end workflow check of every migration under real RLS.
 -- Run with supabase/tests/run-workflow-check.sh (local throwaway database only).
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -240,7 +240,7 @@ select id as "TAT1" from public.practice_items where bank_slug = 'tat' and key =
 select id as "OIRT1" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-1' \gset
 select correct_option_id as "OIRT1_OK" from public.practice_items where id = :'OIRT1' \gset
 select id as "OIRT2" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-2' \gset
-select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%' and bank_slug not in ('lecturette', 'gpe')), 209, 'seed: 209 practice questions in 11 banks');
+select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%' and bank_slug not in ('lecturette', 'gpe', 'gd')), 209, 'seed: 209 practice questions in 11 banks');
 select t.eq((select count(*) from public.practice_items where bank_slug = 'lecturette' and key ~ '^lec-[emh]-'), 24, 'seed: 24 Lecturette topics across three levels');
 select t.eq((select count(*) from public.practice_items where bank_slug = 'gpe' and prompt ~ 'Write your plan'), 6, 'seed: 6 Group Planning Exercise scenarios');
 select t.eq((select count(*) from public.practice_items where bank_slug like 'diagnostic-%'), 12, 'seed: 12 diagnostic questions (8 multiple choice, 4 written)');
@@ -977,5 +977,80 @@ select t.eq((select count(*) from public.notifications where recipient_id = :'S2
 select t.eq((select count(*) from (values ('/student/practice/psychology/results/'), ('/student/practice/lecturette/results/'), ('/student/practice/gto/gpe/results/'), ('/student/practice/interview/ai/'), ('/student/diagnostic/')) v(link)
   where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 5, 'AI feedback notifications still cover every kind after 0032');
 select t.eq(case when position('gto-gpe' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 and position('lecturette' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 then 1 else 0 end, 1, 'planning feedback shares the daily practice cap');
+-- ---------- 25. GTO Group Discussion with simulated participants (0033) ----------
+select t.eq((select count(*) from public.practice_items where bank_slug = 'gd' and active), 8, 'seed: 8 Group Discussion topics');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.start_gd_session('gd-3') as "GD" \gset
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and seq = 1 and speaker = 'moderator' and body like '%Online classes can replace classroom teaching.%'), 1, 'a discussion opens with the moderator stating the topic');
+select t.fails('select public.start_gd_session(''no-such-topic'')', 'a discussion needs a real topic');
+select public.post_gd_message(:'GD', 'Online classes reach students in remote areas, but labs and sports need a classroom.');
+select t.fails(format('select public.post_gd_message(%L, %L)', :'GD', 'And another point.'), 'the student waits for the others before speaking again');
+select t.fails(format('select public.gd_append_replies(%L, (select id from public.gd_messages where session_id = %L and seq = 2), %L)', :'GD', :'GD', '[{"speaker":"arjun","text":"I disagree."}]'), 'students cannot write the simulated replies');
+reset role;
+select id as "GD_M2" from public.gd_messages where session_id = :'GD' and seq = 2 \gset
+select t.eq((select count(*) from public.ai_jobs where kind = 'gd_turn' and subject_id = :'GD_M2' and jsonb_array_length(input->'messages') = 2), 1, 'a contribution queues simulated replies with the discussion so far');
+update public.ai_jobs set status = 'running', locked_by = 'w-gd', locked_at = now(), attempts = attempts + 1 where subject_id = :'GD_M2';
+select public.ai_complete_gd_turn((select id from public.ai_jobs where subject_id = :'GD_M2'), 'w-gd', '[{"speaker":"arjun","text":"But many villages still lack a steady internet connection."},{"speaker":"meera","text":"Hybrid classes could combine both."}]');
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and speaker in ('arjun', 'meera')), 2, 'the worker''s simulated replies join the discussion');
+select t.fails(format('select public.ai_complete_gd_turn((select id from public.ai_jobs where subject_id = %L), %L, %L)', :'GD_M2', 'w-gd', '[]'), 'a finished reply job cannot be completed again');
+
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD'), 0, 'another student cannot read the discussion');
+select t.fails(format('select public.post_gd_message(%L, %L)', :'GD', 'Hello there'), 'another student cannot join it');
+select t.fails(format('select public.skip_gd_wait(%L)', :'GD'), 'another student cannot move it on');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD'), 4, 'their mentor reads the discussion');
+select t.fails('select public.start_gd_session(''gd-1'')', 'a mentor cannot start a discussion');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.gd_sessions where id = :'GD'), 0, 'another academy''s mentor cannot');
+reset role;
+
+-- A reply job that gives up: the moderator moves the discussion on.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'Hybrid is fine, but teachers need training for it.');
+reset role;
+update public.ai_jobs set status = 'dead' where kind = 'gd_turn' and subject_id = (select id from public.gd_messages where session_id = :'GD' and seq = 5);
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and seq = 6 and speaker = 'moderator'), 1, 'a failed reply job hands the floor to the moderator');
+-- A stale reply (the student has moved on) is dropped.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'The first step is a pilot in a few districts.');
+select public.skip_gd_wait(:'GD');
+reset role;
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and seq = 8 and speaker = 'moderator'), 1, '"Move on" lets the moderator take the floor');
+update public.ai_jobs set status = 'running', locked_by = 'w-gd', locked_at = now(), attempts = attempts + 1 where subject_id = (select id from public.gd_messages where session_id = :'GD' and seq = 7);
+select public.ai_complete_gd_turn((select id from public.ai_jobs where subject_id = (select id from public.gd_messages where session_id = :'GD' and seq = 7)), 'w-gd', '[{"speaker":"kabir","text":"Late reply."}]');
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and speaker = 'kabir'), 0, 'a late reply after the student moved on is dropped');
+
+-- The last contribution ends the discussion and queues feedback on the student's contributions only.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'To sum up: online helps reach, classrooms keep labs and teamwork.');
+select t.eq((select count(*) from public.gd_sessions where id = :'GD' and status = 'active'), 1, 'the discussion continues until the last contribution');
+reset role;
+select public.gd_append_moderator(:'GD');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'I agree with Meera: a hybrid model, starting with teacher training.');
+select t.eq((select count(*) from public.gd_sessions where id = :'GD' and status = 'completed'), 1, 'the fifth contribution ends the discussion');
+select t.fails(format('select public.post_gd_message(%L, %L)', :'GD', 'One more thing'), 'nothing can be added after it ends');
+reset role;
+select t.eq((select count(*) from public.ai_jobs where subject_type = 'gd_session' and subject_id = :'GD' and rubric_id = 'gto-gd' and jsonb_array_length(input->'items') = 5
+  and input->'items'->1->>'prompt' like 'Topic: Online classes%Arjun (simulated): But many villages%'), 1, 'feedback is queued on the 5 contributions, each with what was said just before');
+update public.ai_jobs set status = 'running', locked_by = 'w-gd', locked_at = now(), attempts = attempts + 1 where subject_type = 'gd_session' and subject_id = :'GD';
+select public.ai_complete_job((select id from public.ai_jobs where subject_type = 'gd_session' and subject_id = :'GD'), 'w-gd', 'm',
+  '[{"dimension":"building_on_others","name":"Building on others","rating":"developing","confidence":"medium","evidence":[],"note":"n"}]',
+  '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S1' and kind = 'ai_feedback_ready' and href = '/student/practice/gto/gd/' || :'GD'), 1, 'notify: the student gets a link to their discussion feedback');
+select t.eq((select count(*) from (values ('/student/practice/psychology/results/'), ('/student/practice/lecturette/results/'), ('/student/practice/gto/gpe/results/'), ('/student/practice/gto/gd/'), ('/student/practice/interview/ai/'), ('/student/diagnostic/')) v(link)
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 6, 'AI feedback notifications still cover every kind after 0033');
+select t.eq((select count(*) from (values ('practice_attempt', 'lecturette', '/student/practice/lecturette/results/'), ('practice_attempt', 'gto-gpe', '/student/practice/gto/gpe/results/'), ('practice_attempt', 'psychology-wat', '/student/practice/psychology/results/'), ('gd_session', 'gto-gd', '/student/practice/gto/gd/'), ('interview_session', 'interview', '/student/practice/interview/ai/')) v(st, rub, link)
+  where public.ai_feedback_link(st, rub, :'GD') = link || :'GD'), 5, 'a mentor''s review links to the right feedback page for every kind');
+select t.eq(case when position('ai_feedback_link' in pg_get_functiondef('public.review_ai_evaluation(uuid, public.ai_review_verdict, text, jsonb)'::regprocedure)) > 0 then 1 else 0 end, 1, 'review notifications use the shared link function');
+
+-- Six discussions a day.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.start_gd_session('gd-1') from generate_series(1, 5);
+select t.fails('select public.start_gd_session(''gd-2'')', 'a seventh discussion in a day is refused');
+reset role;
 \echo
 \echo ALL CHECKS PASSED
