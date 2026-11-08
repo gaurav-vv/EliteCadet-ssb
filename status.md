@@ -347,6 +347,7 @@ Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
 
 | Introduced | Debt | Removed by |
 |---|---|---|
+| 2026-11-08 | Code comments in this side's files still cite the old migration numbers (0022–0033) for what are now 0034–0044 after the merge with gaurav-vv; file names, tests and status entries use the new numbers. `components/dashboards/dashboard-news.tsx` and `news-ticker.tsx` are kept but unused since the simple Home replaced the old dashboards | Comment sweep when those files are next touched |
 | 2026-09-18 | ~~`/student`, `/mentor`, `/academy` (T020–T022 onward) had **no server-side auth guard**~~ — **CLOSED 2026-09-19** by `middleware.ts` (T013/T014). | T013 + T014 — done |
 | 2026-09-18 | Screens built under this sequencing (T020–T052) read from isolated mock data modules, not a real backend, per `AGENTS.md` §8. **Still open** — auth (T013/T014) is real, but student/mentee/batch/evaluation/session/resource content is still mock, in-memory, and per-server-process rather than per-academy-isolated Postgres. | Full backend data migration — not scheduled as a task yet; needed before Phase 6's academy-isolation audit (T060) can pass |
 | 2026-09-19 | ~~`/mentor/*` had the same no-auth-guard gap~~ — **CLOSED 2026-09-19**. The mentor→mentee *assignment* check (i.e. "is this actually your mentee") is still not real, since mentees are still mock data (see the row above). Evaluation/session mutations use Next.js Server Actions specifically so they mutate the real server-side mock state (not a client-only copy) — a real bug caught and fixed during T043/T044. | Auth guard: done. Real assignment scoping: same backend migration as above |
@@ -2605,3 +2606,19 @@ Next task:
 
 > **Build the smallest reliable web product that proves students prepare better with structured
 > practice, AI-assisted feedback, mentor guidance and academy visibility.**
+
+Date: 2026-11-08
+Task: Merge gaurav-vv/EliteCadet-ssb (to 30 Oct) into this version, before moving to the owner's own private repo
+Status: VERIFIED offline (app 1,054 tests, worker 74 incl. database tests, database 466 checks across all 44 migrations, lint, production build) and in the browser for the public site. Signed-in workspaces not yet re-checked in the browser after the merge
+
+What changed:
+- Live meetings: kept gaurav-vv's (0022–0025: attendance, chat, admin controls); removed this side's T094 rooms (`0029_live_rooms`, `components/rooms`, `lib/server/rooms`) — owner's choice
+- Migrations renumbered: gaurav-vv's 0022–0033 unchanged; this side's now 0034–0044; catch-up SQL regenerated (0005–0044)
+- Workspaces keep the five-tab simple look; gaurav-vv's EliteCadet logo, workspace footer and independent-mentor notice added; header search not brought back (Resources has its own search and heading); Resources is under the academy Content tab
+- Invite links: gaurav-vv's `requestOrigin()` (SITE_URL, else Vercel's production domain) also reads the older NEXT_PUBLIC_SITE_URL
+- CSV import keeps T109's generic "can't be added to your academy" message
+- gaurav-vv's task IDs T106/T110/T111 renamed T115–T117 to avoid clashing with this side's
+
+Next task:
+- Create the owner's private GitHub repo and push; then deploy (Supabase + Vercel)
+
