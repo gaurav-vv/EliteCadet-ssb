@@ -9,7 +9,7 @@ Nothing here needs code changes; the code side is done and verified offline.
 |---|---|---|
 | Supabase (Mumbai, `ap-south-1`) | One **staging** and one **production** project | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` in the web host; `DATABASE_URL` (session pooler, port 5432) in the worker host |
 | Anthropic | API key with a monthly spend limit set in the console | `ANTHROPIC_API_KEY` in the **worker host only**, never the web app |
-| Web host (e.g. Vercel) | The Next.js app | Supabase vars above + `NEXT_PUBLIC_SITE_URL` (e.g. `https://app.example.com`) |
+| Web host (e.g. Vercel) | The Next.js app | Supabase vars above + `SITE_URL` (e.g. `https://app.example.com`) |
 | Worker host (e.g. Railway/Render, Mumbai) | `worker/` as a long-running service | `DATABASE_URL`, `ANTHROPIC_API_KEY`, optional `AI_*` settings (see `worker/README.md`) |
 | SMTP (e.g. Resend, SES, Postmark) | Account emails: invites, password reset | Supabase → Authentication → SMTP settings |
 | LiveKit Cloud (India region) | Video rooms for online sessions | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in the web host; in LiveKit → Settings → Webhooks add `<site>/api/livekit/webhook` (attendance) |
@@ -31,7 +31,7 @@ Keys go into the hosts' settings or `.env.local` — never into chat, commits or
 
 ## 3. Authentication settings (Supabase → Authentication)
 
-- **URL configuration:** Site URL = `NEXT_PUBLIC_SITE_URL`; add `<site>/auth/callback` and
+- **URL configuration:** Site URL = `SITE_URL`; add `<site>/auth/callback` and
   `<site>/reset-password` to the redirect allow-list. Nothing else.
 - **Rate limits:** keep the defaults or lower; turn on **CAPTCHA** (hCaptcha or Turnstile) for sign-up
   and password reset before the site is public.

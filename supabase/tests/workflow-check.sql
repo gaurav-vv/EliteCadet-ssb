@@ -55,7 +55,7 @@ insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   (:'S3', 's3@x.test', json_build_object('role','student','academy_id',:'AC_B')::jsonb, '{"full_name":"Student Three"}');
 select t.eq((select count(*) from public.profiles), 8, 'signup trigger created 8 profiles');
 select t.eq((select count(*) from public.academies), 2, 'two academies created');
--- Adult students (guardian consent, 0025, is checked in section 18).
+-- Adult students (guardian consent, 0037, is checked in section 20).
 insert into public.student_consents (student_id, date_of_birth) values (:'S1', '2000-01-01'), (:'S2', '2000-01-01'), (:'S3', '2000-01-01');
 
 -- Browser-supplied role is NOT trusted: user_metadata says super_admin.
@@ -443,7 +443,323 @@ reset role;
 select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
 select t.eq((select count(*) from public.diagnostic_attempts where student_id = :'S2'), 0, 'another academy''s mentor cannot');
 reset role;
--- ---------- 15. Courses and lesson review (0022) ----------
+-- ---------- 15. Live meetings (0022, 0023): roles, academy isolation, daily cap ----------
+-- t.ist(days ahead, 'HH:MM') = that IST wall-clock time; t.fails_with checks the SQLSTATE.
+create function t.ist(d int, hm text) returns timestamptz language sql stable as $$
+  select ((current_date + d)::timestamp + hm::time) at time zone 'Asia/Kolkata' $$;
+create function t.fails_with(stmt text, state text, label text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    if sqlstate <> state then raise exception 'FAIL %: expected %, got % (%)', label, state, sqlstate, sqlerrm; end if;
+    raise notice 'pass  % (refused: %)', label, sqlerrm;
+    return;
+  end;
+  raise exception 'FAIL %: statement was allowed', label;
+end $$;
+grant execute on all functions in schema t to authenticated, service_role;
+grant usage on schema t to service_role;
+-- as postgres: count rows regardless of RLS
+create function t.cnt(q text) returns bigint language plpgsql security definer as $$
+declare n bigint; begin execute q into n; return n; end $$;
+grant execute on function t.cnt(text) to authenticated, service_role;
+
+-- Admin A schedules on behalf of mentor A (host); the cap is mentor A's.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select public.admin_schedule_live_meeting('batch', :'BA', null, :'MENT_A', 'Admin batch call', null, t.ist(20, '10:00'), t.ist(20, '11:00')) as "M1" \gset
+select public.admin_schedule_live_meeting('one_to_one', null, :'S1', :'MENT_A', 'Admin 1:1', null, t.ist(20, '12:00'), t.ist(20, '13:00')) as "M2" \gset
+select t.eq((select count(*) from public.sessions where id in (:'M1', :'M2') and mentor_id = :'MENT_A' and created_by = :'ADMIN_A'), 2, 'admin A schedules batch + one-to-one, hosted by mentor A');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(21, %L), t.ist(21, %L))', 'batch', :'BB', :'MENT_B', 'Cross academy', '10:00', '11:00'), 'MT003', 'admin A cannot schedule for academy B''s batch');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, null, %L, %L, %L, null, t.ist(21, %L), t.ist(21, %L))', 'one_to_one', :'S3', :'MENT_A', 'Cross student', '10:00', '11:00'), 'MT003', 'admin A cannot pick academy B''s student');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(21, %L), t.ist(21, %L))', 'batch', :'BA', :'MENT_B', 'Wrong host', '10:00', '11:00'), 'MT009', 'host must be a mentor of the batch');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(20, %L), t.ist(20, %L))', 'batch', :'BA', :'MENT_A', 'Over cap', '15:00', '15:15'), 'MT001', 'admin booking hits mentor A''s 120-minute day');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(22, %L), t.ist(22, %L))', 'batch', :'BA', :'MENT_A', 'Too long', '10:00', '12:30'), 'MT001', '150-minute meeting refused');
+select t.eq(t.affected(format('update public.sessions set title = %L where id = %L', 'Hijack', :'M1')), 0, 'admin A cannot PATCH a session row directly');
+select t.fails(format('insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, meeting_kind, for_whole_batch) values (%L, %L, %L, %L, t.ist(23, %L), t.ist(23, %L), %L, %L, true)', :'BA', :'MENT_A', :'ADMIN_A', 'Direct insert', '10:00', '11:00', 'online', 'batch'), 'admin A cannot insert a session row directly');
+select t.fails_with(format('select public.start_live_meeting(%L)', :'M1'), 'MT007', 'admin A cannot start before the room opens');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id in (:'M1', :'M2')), 2, 'mentor A sees meetings booked on their behalf');
+select t.fails_with(format('select public.save_live_meeting(null, %L, %L, null, %L, null, t.ist(20, %L), t.ist(20, %L))', 'batch', :'BA', 'Mentor over cap', '16:00', '16:15'), 'MT001', 'mentor A''s own booking shares the same daily cap');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'ADMIN_B', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id = :'M1'), 0, 'admin B cannot see academy A''s meeting');
+select t.fails_with(format('select public.cancel_live_meeting(%L, %L)', :'M1', 'Not mine'), 'P0002', 'admin B cannot cancel it');
+select t.fails_with(format('select public.start_live_meeting(%L)', :'M1'), 'P0002', 'admin B cannot start it');
+select t.fails_with(format('select public.end_live_meeting(%L)', :'M1'), 'P0002', 'admin B cannot end it');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(21, %L), t.ist(21, %L))', 'batch', :'BA', :'MENT_A', 'B into A', '10:00', '11:00'), 'MT003', 'admin B cannot schedule for academy A''s batch');
+select t.eq((select count(*) from public.live_meeting_attendance where session_id = :'M1'), 0, 'admin B reads no attendance of academy A');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id = :'M1'), 0, 'mentor B cannot see academy A''s meeting');
+select t.fails_with(format('select public.cancel_live_meeting(%L, %L)', :'M1', 'Not mine'), 'P0002', 'mentor B cannot cancel it');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id in (:'M1', :'M2')), 2, 'S1 sees the batch meeting and their one-to-one');
+select t.fails_with(format('select public.cancel_live_meeting(%L, %L)', :'M1', 'Student try'), 'P0002', 'a student cannot cancel');
+select t.fails_with(format('select public.start_live_meeting(%L)', :'M1'), 'P0002', 'a student cannot start');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(21, %L), t.ist(21, %L))', 'batch', :'BA', :'MENT_A', 'Student books', '10:00', '11:00'), '42501', 'a student cannot schedule');
+reset role;
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id in (:'M1', :'M2')), 1, 'S2 sees the batch meeting, not S1''s one-to-one');
+reset role;
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id in (:'M1', :'M2')), 0, 'academy B''s student sees neither');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(21, %L), t.ist(21, %L))', 'batch', :'BA', :'MENT_A', 'Mentor uses admin path', '10:00', '11:00'), '42501', 'a mentor cannot use the admin scheduling path');
+reset role;
+
+-- Admin A cancels the one-to-one: the mentor's day frees up again.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select public.cancel_live_meeting(:'M2', 'Student travelling');
+select t.eq(t.cnt(format('select count(*) from public.sessions where id = %L and status = %L and cancelled_by = %L and cancelled_at is not null', :'M2', 'cancelled', :'ADMIN_A')), 1, 'admin A cancels; server records who and when');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from (select public.save_live_meeting(null, 'batch', :'BA', null, 'Freed slot', null, t.ist(20, '16:00'), t.ist(20, '16:30'))) x), 1, 'cancelled time no longer counts against mentor A');
+reset role;
+
+-- A meeting about to start: admin A starts and ends it; admin B can't.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select public.admin_schedule_live_meeting('batch', :'BA', null, :'MENT_A', 'Starting soon', null, now() + interval '10 minutes', now() + interval '40 minutes') as "M3" \gset
+select t.eq((select count(*) from (select public.start_live_meeting(:'M3')) x), 1, 'admin A starts within the 15-minute window');
+select t.fails(format('select public.cancel_live_meeting(%L, %L)', :'M3', 'Too late'), 'a started meeting cannot be cancelled');
+insert into public.live_meeting_removals (session_id, user_id, removed_by) values (:'M3', :'S2', :'ADMIN_A');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_B', false); set role authenticated;
+select t.fails(format('insert into public.live_meeting_removals (session_id, user_id, removed_by) values (%L, %L, %L)', :'M3', :'S1', :'ADMIN_B'), 'admin B cannot remove anyone from academy A''s meeting');
+reset role;
+
+-- Webhook writes: service role only; staff and the audience recorded, outsiders ignored.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('select public.record_live_meeting_event(%L, %L, %L, %L, now(), now())', :'M3', :'ADMIN_A', 'PA_x', 'participant_joined'), 'a signed-in user cannot write attendance');
+reset role;
+set role service_role;
+select public.record_live_meeting_event(:'M3', :'ADMIN_A', 'PA_admin', 'participant_joined', now(), now());
+select public.record_live_meeting_event(:'M3', :'S1', 'PA_s1', 'participant_joined', now(), now());
+select public.record_live_meeting_event(:'M3', :'MENT_B', 'PA_mb', 'participant_joined', now(), now());
+select public.record_live_meeting_event(:'M3', :'S3', 'PA_s3', 'participant_joined', now(), now());
+reset role;
+select t.eq(t.cnt(format('select count(*) from public.live_meeting_attendance where session_id = %L', :'M3')), 2, 'webhook: academy A admin + S1 recorded, academy B mentor/student ignored');
+
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.eq((select count(*) from public.live_meeting_attendance where session_id = :'M3'), 2, 'admin A reads its attendance');
+select t.eq((select count(*) from (select public.end_live_meeting(:'M3')) x), 1, 'admin A ends it');
+select t.eq((select count(*) from public.sessions where id = :'M3' and status = 'completed' and actual_ended_at is not null), 1, 'ended: completed with a server end time');
+reset role;
+
+-- Batch limit: 101 enrolled students → batch meetings refused (MT002).
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+  select gen_random_uuid(), format('big%s@x.test', g), json_build_object('role','student','academy_id',:'AC_A')::jsonb, '{"full_name":"Big"}'
+  from generate_series(1, 101) g;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+insert into public.batches (academy_id, name) values (:'AC_A', 'Alpha big');
+select id as "BIG" from public.batches where name = 'Alpha big' \gset
+insert into public.batch_students (batch_id, student_id) select :'BIG', p.id from public.profiles p where p.email like 'big%@x.test';
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BIG', :'MENT_A');
+select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(25, %L), t.ist(25, %L))', 'batch', :'BIG', :'MENT_A', 'Too big', '10:00', '11:00'), 'MT002', 'batch meeting refused for 101 enrolled students');
+reset role;
+
+-- ---------- 16. Connected-time attendance (75% rule), chat, enrollment (0025) ----------
+\set MENT_C '00000000-0000-4000-8000-0000000000d0'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+  (:'MENT_C', 'mentc@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb, '{"full_name":"Mentor C"}');
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+  select ('00000000-0000-4000-8000-0000000000e' || g)::uuid, format('att%s@x.test', g), json_build_object('role','student','academy_id',:'AC_A')::jsonb, json_build_object('full_name', 'Att ' || g)
+  from generate_series(1, 9) g;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+insert into public.batches (academy_id, name) values (:'AC_A', 'Alpha 75');
+select id as "BC" from public.batches where name = 'Alpha 75' \gset
+insert into public.batch_students (batch_id, student_id) select :'BC', ('00000000-0000-4000-8000-0000000000e' || g)::uuid from generate_series(1, 9) g;
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BC', :'MENT_C');
+reset role;
+
+-- A 60-minute meeting that started 70 minutes ago (test-only: the schedule
+-- guard forbids past times, so it is switched off for this insert).
+create table t.base as select date_trunc('second', now()) - interval '70 minutes' as t0;
+create function t.m(n numeric) returns timestamptz language sql stable as $$ select t0 + make_interval(secs => n * 60) from t.base $$;
+grant select on t.base to authenticated, service_role;
+grant execute on function t.m(numeric) to authenticated, service_role;
+\set M75 '00000000-0000-4000-8000-00000000f075'
+alter table public.sessions disable trigger sessions_live_guard;
+insert into public.sessions (id, batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, meeting_kind, for_whole_batch, actual_started_at)
+  values (:'M75', :'BC', :'MENT_C', :'MENT_C', '75 rule', t.m(0), t.m(60), 'online', 'batch', true, t.m(-3));
+alter table public.sessions enable trigger sessions_live_guard;
+
+set role service_role;
+-- e1: exactly 45:00 → present
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e1', 'e1a', 'participant_joined', t.m(0), t.m(0));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e1', 'e1a', 'participant_left', t.m(0), t.m(45));
+-- e2: 44:59 → absent
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e2', 'e2a', 'participant_joined', t.m(0), t.m(0));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e2', 'e2a', 'participant_left', t.m(0), t.m(44 + 59/60.0));
+-- e3: two visits 20 + 26 = 46 → present; every event delivered twice
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e3', 'e3a', 'participant_joined', t.m(0), t.m(0));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e3', 'e3a', 'participant_joined', t.m(0), t.m(0));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e3', 'e3a', 'participant_left', t.m(0), t.m(20));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e3', 'e3a', 'participant_left', t.m(0), t.m(20));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e3', 'e3b', 'participant_joined', t.m(30), t.m(30));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e3', 'e3b', 'participant_left', t.m(30), t.m(56));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e3', 'e3b', 'participant_left', t.m(30), t.m(56));
+-- e4: two tabs overlapping 0–30 and 10–40 → union 40 (not 60) → absent
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e4', 'e4a', 'participant_joined', t.m(0), t.m(0));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e4', 'e4b', 'participant_joined', t.m(10), t.m(10));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e4', 'e4a', 'participant_left', t.m(0), t.m(30));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e4', 'e4b', 'participant_left', t.m(10), t.m(40));
+-- e5: leave arrives BEFORE its join (out of order): 5–55 = 50 → present
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e5', 'e5a', 'participant_left', t.m(5), t.m(55));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e5', 'e5a', 'participant_joined', t.m(5), t.m(5));
+-- e6: joined 20 min early, left at 40 → only 0–40 counts → absent
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e6', 'e6a', 'participant_joined', t.m(-20), t.m(-20));
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e6', 'e6a', 'participant_left', t.m(-20), t.m(40));
+-- e7: late join at 20, browser closed, no leave event → clipped at the end: 40 → absent
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e7', 'e7a', 'participant_joined', t.m(20), t.m(20));
+-- e8: joined at 10, no leave event, stayed to the end → 50 → present
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e8', 'e8a', 'participant_joined', t.m(10), t.m(10));
+-- e9: never joined → absent (0). An outsider's event is ignored.
+select public.record_live_meeting_event(:'M75', :'S3', 'sx', 'participant_joined', t.m(0), t.m(0));
+reset role;
+
+select t.eq(t.cnt(format('select count(*) from public.session_attendance where session_id = %L', :'M75')), 0, 'nobody is marked while the meeting is still in progress');
+select t.eq(t.cnt(format('select count(*) from public.live_meeting_attendance where session_id = %L and user_id = %L', :'M75', :'S3')), 0, 'an outsider''s webhook event is ignored');
+
+-- The mentor marks e2 present by hand before the end: kept, seconds still recorded.
+select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+insert into public.session_attendance (session_id, student_id, status, marked_by) values (:'M75', '00000000-0000-4000-8000-0000000000e2', 'present', :'MENT_C');
+select t.fails(format('update public.sessions set attendance_finalized_at = now() where id = %L', :'M75'), 'a client cannot mark attendance as finalized');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000e2', false); set role authenticated;
+select t.fails(format('select public.record_live_meeting_event(%L, %L, %L, %L, now(), now())', :'M75', '00000000-0000-4000-8000-0000000000e2', 'fake', 'participant_joined'), 'a student cannot submit their own attendance events');
+select t.eq(t.affected(format('update public.session_attendance set connected_seconds = 9999, status = %L where session_id = %L', 'present', :'M75')), 0, 'a student cannot change attendance or durations');
+select t.fails('select public.finish_overdue_live_meetings()', 'a signed-in user cannot run the end-of-meeting sweep');
+reset role;
+
+-- The scheduled end passed with nobody ending it: the server sweep finishes it.
+set role service_role;
+select t.eq((select count(*) from public.finish_overdue_live_meetings() x where x = :'M75'::uuid), 1, 'the sweep completes the overdue meeting');
+reset role;
+select t.eq(t.cnt(format('select count(*) from public.sessions where id = %L and status = %L and actual_ended_at = ends_at and attendance_finalized_at is not null', :'M75', 'completed')), 1, '...ending it at the scheduled end, attendance finalized');
+create function t.att(n int) returns text language sql security definer as $$
+  select status::text || ':' || connected_seconds || '/' || required_seconds from public.session_attendance
+  where session_id = '00000000-0000-4000-8000-00000000f075' and student_id = ('00000000-0000-4000-8000-0000000000e' || n)::uuid $$;
+grant execute on function t.att(int) to authenticated, service_role;
+create function t.is(actual text, expected text, label text) returns void language plpgsql as $$
+begin
+  if actual is distinct from expected then raise exception 'FAIL %: expected %, got %', label, expected, actual; end if;
+  raise notice 'pass  %', label;
+end $$;
+select t.is(t.att(1), 'present:2700/2700', 'exactly 75% (45:00 of 60) → present');
+select t.is(t.att(2), 'present:2699/2700', '44:59 recorded; the mentor''s own "present" mark is kept');
+select t.is(t.att(3), 'present:2760/2700', 'two visits add up (46 min); duplicate events not double-counted');
+select t.is(t.att(4), 'absent:2400/2700', 'overlapping tabs count once (40 min, not 60) → absent');
+select t.is(t.att(5), 'present:3000/2700', 'leave-before-join events give the same 50 min → present');
+select t.is(t.att(6), 'absent:2400/2700', 'time before the scheduled start does not count → absent');
+select t.is(t.att(7), 'absent:2400/2700', 'late join + missing leave event, clipped at the end (40 min) → absent');
+select t.is(t.att(8), 'present:3000/2700', 'missing leave event, stayed to the end (50 min) → present');
+select t.is(t.att(9), 'absent:0/2700', 'never joined → absent with 0 seconds');
+
+-- Idempotent: sweeping again, or ending again, changes nothing and adds no rows.
+set role service_role;
+select count(*) from public.finish_overdue_live_meetings();
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select t.eq((select count(*) from (select public.end_live_meeting(:'M75')) x), 1, 'ending a finished meeting again is safe');
+select t.eq((select count(*) from public.session_attendance where session_id = :'M75'), 9, 'still exactly one attendance row per student');
+select t.eq((select count(*) from public.live_meeting_attendance_summary(:'M75')), 8, 'the host sees connected time for the 8 who joined');
+reset role;
+select t.is(t.att(1) || ' ' || t.att(4), 'present:2700/2700 absent:2400/2700', 'results unchanged after retries');
+
+-- A late webhook after finalization recomputes: e9's late-delivered 0–50 visit → present.
+set role service_role;
+select public.record_live_meeting_event(:'M75', '00000000-0000-4000-8000-0000000000e9', 'e9a', 'participant_left', t.m(0), t.m(50));
+reset role;
+select t.is(t.att(9), 'present:3000/2700', 'a late event after finalization is recomputed idempotently');
+
+-- A meeting ended early by the host: judged against the SCHEDULED 60 minutes.
+\set MEARLY '00000000-0000-4000-8000-00000000f076'
+alter table public.sessions disable trigger sessions_live_guard;
+insert into public.sessions (id, batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, meeting_kind, for_whole_batch, actual_started_at)
+  values (:'MEARLY', :'BC', :'MENT_C', :'MENT_C', 'Ended early', now() - interval '30 minutes', now() + interval '30 minutes', 'online', 'batch', true, now() - interval '31 minutes');
+alter table public.sessions enable trigger sessions_live_guard;
+set role service_role;
+select public.record_live_meeting_event(:'MEARLY', '00000000-0000-4000-8000-0000000000e1', 'early1', 'participant_joined', now() - interval '30 minutes', now() - interval '30 minutes');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select public.end_live_meeting(:'MEARLY');
+reset role;
+select t.eq(t.cnt(format('select count(*) from public.session_attendance where session_id = %L and student_id = %L and status = %L and connected_seconds between 1795 and 1805', :'MEARLY', '00000000-0000-4000-8000-0000000000e1', 'absent')), 1, 'ended after 30 of 60 scheduled minutes → absent (30 min < 45)');
+
+-- Chat: only people in the meeting, only while it is live.
+\set MLIVE '00000000-0000-4000-8000-00000000f077'
+alter table public.sessions disable trigger sessions_live_guard;
+insert into public.sessions (id, batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, meeting_kind, for_whole_batch, actual_started_at)
+  values (:'MLIVE', :'BC', :'MENT_C', :'MENT_C', 'Live chat', now() + interval '31 minutes', now() + interval '60 minutes', 'online', 'batch', true, now());
+alter table public.sessions enable trigger sessions_live_guard;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000e1', false); set role authenticated;
+select t.eq((select count(*) from public.post_live_meeting_message(:'MLIVE', '  Hello everyone  ')), 1, 'a batch student posts in the live meeting');
+select t.eq((select count(*) from public.live_meeting_messages where session_id = :'MLIVE' and body = 'Hello everyone'), 1, '...stored trimmed, readable by them');
+select t.fails('insert into public.live_meeting_messages (session_id, sender_id, body) select ''00000000-0000-4000-8000-00000000f077'', auth.uid(), ''direct''', 'messages cannot be inserted directly');
+select t.fails_with(format('select * from public.post_live_meeting_message(%L, %L)', :'M75', 'late'), 'MT008', 'no chat in a meeting that has ended');
+select t.eq((select public.live_meeting_audience_count(:'MLIVE')), 9, 'a participant sees the audience size (9)');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select t.eq((select count(*) from public.post_live_meeting_message(:'MLIVE', 'Welcome!')), 1, 'the host posts');
+select t.eq((select count(*) from public.live_meeting_messages where session_id = :'MLIVE'), 2, 'the host reads the chat');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.eq((select count(*) from public.live_meeting_messages where session_id = :'MLIVE'), 2, 'the academy admin reads it');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails_with(format('select * from public.post_live_meeting_message(%L, %L)', :'MLIVE', 'hi'), 'P0002', 'a student of another batch cannot post');
+select t.eq((select count(*) from public.live_meeting_messages where session_id = :'MLIVE'), 0, '...or read');
+select t.eq((select count(*) from (select public.live_meeting_audience_count(:'MLIVE') c) x where c is not null), 0, '...or see the audience size');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_B', false); set role authenticated;
+select t.eq((select count(*) from public.live_meeting_messages where session_id = :'MLIVE'), 0, 'another academy''s admin cannot read it');
+select t.fails_with(format('select * from public.post_live_meeting_message(%L, %L)', :'MLIVE', 'hi'), 'P0002', '...or post');
+reset role;
+insert into public.live_meeting_removals (session_id, user_id, removed_by) values (:'MLIVE', '00000000-0000-4000-8000-0000000000e2', :'MENT_C');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000e2', false); set role authenticated;
+select t.fails_with(format('select * from public.post_live_meeting_message(%L, %L)', :'MLIVE', 'still here?'), 'P0002', 'a removed student cannot post');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000e3', false); set role authenticated;
+select count(*) from (select public.post_live_meeting_message(:'MLIVE', 'spam ' || g) from generate_series(1, 20) g) x;
+select t.fails_with(format('select * from public.post_live_meeting_message(%L, %L)', :'MLIVE', 'one more'), 'MT010', 'chat is rate-limited (20 per 30 s)');
+reset role;
+
+-- Enrollment decides access, live: a newly enrolled student can join; one who
+-- left the batch cannot.
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+  ('00000000-0000-4000-8000-0000000000ea', 'newbie@x.test', json_build_object('role','student','academy_id',:'AC_A')::jsonb, '{"full_name":"Newbie"}');
+select t.eq((select count(*) from (select public.can_join_live_meeting(:'MLIVE', '00000000-0000-4000-8000-0000000000ea') ok) x where ok), 0, 'not in the batch yet → cannot join');
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+insert into public.batch_students (batch_id, student_id) values (:'BC', '00000000-0000-4000-8000-0000000000ea');
+delete from public.batch_students where student_id = '00000000-0000-4000-8000-0000000000e4';
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000ea', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id = :'MLIVE'), 1, 'newly enrolled student sees the batch meeting at once');
+select t.eq((select count(*) from (select public.can_join_live_meeting(:'MLIVE', auth.uid()) ok) x where ok), 1, '...and may join it');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000e4', false); set role authenticated;
+select t.eq((select count(*) from public.sessions where id = :'MLIVE'), 0, 'a student who left the batch no longer sees it');
+select t.eq((select count(*) from (select public.can_join_live_meeting(:'MLIVE', auth.uid()) ok) x where ok), 0, '...or may join');
+reset role;
+
+-- Host names for students (session_host_names, 0025): only for visible sessions.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000ea', false); set role authenticated;
+select t.eq((select count(*) from public.session_host_names(array[:'MLIVE'::uuid]) where host_name = 'Mentor C'), 1, 'a batch student sees the host''s name');
+select t.eq((select count(*) from public.profiles where id = :'MENT_C'), 0, '...without being able to read the mentor''s profile');
+reset role;
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.eq((select count(*) from public.session_host_names(array[:'MLIVE'::uuid])), 0, 'another academy''s student gets no host name');
+reset role;
+
+-- ---------- 17. Courses and lesson review (0034) ----------
 \set SUPER2 '00000000-0000-4000-8000-000000000002'
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'SUPER2', 'super2@x.test', '{"role":"super_admin"}', '{"full_name":"Reviewer"}');
 select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
@@ -515,7 +831,7 @@ select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated
 select public.complete_lesson(:'LES');
 reset role;
 select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and version_id = :'V2'), 1, 're-reading records the new version');
--- ---------- 16. Structured mentor feedback and session briefings (0023) ----------
+-- ---------- 18. Structured mentor feedback and session briefings (0035) ----------
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
 select public.readiness_signals(:'S1') as "RS2" \gset
 reset role;
@@ -562,7 +878,7 @@ select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authentic
 select t.eq(case when public.request_briefing(:'SES_PAST', :'S2') <> :'BR2' then 1 else 0 end, 1, 'asking again after a failure prepares a fresh briefing');
 reset role;
 select t.eq((select count(*) from public.session_briefings where session_id = :'SES_PAST' and student_id = :'S2'), 1, '...replacing the failed one');
--- ---------- 17. AI Mentor (0024) ----------
+-- ---------- 19. AI Mentor (0036) ----------
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
 select conversation_id as "CONV", reply_id as "R1" from public.send_mentor_message(null, 'What are the OLQs and how many are there?', '{"focus":["gto"]}') \gset
 select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV'), 2, 'asking stores the question and a pending reply');
@@ -636,7 +952,7 @@ select t.eq((select count(*) from public.ai_mentor_escalations where id = :'ESC'
 insert into public.ai_mentor_conversations (student_id, title, last_message_at) values (:'S2', 'old', now() - interval '181 days'), (:'S2', 'recent', now() - interval '10 days');
 select t.eq(public.purge_ai_mentor_memory(), 1, 'conversations idle for 180 days are purged');
 select t.eq((select count(*) from public.ai_mentor_conversations where student_id = :'S2' and title = 'recent'), 1, '...recent ones are kept');
--- ---------- 18. Guardian consent for under-18 students (0025) ----------
+-- ---------- 20. Guardian consent for under-18 students (0037) ----------
 \set S4 '00000000-0000-4000-8000-0000000000a5'
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'S4', 's4@x.test', json_build_object('role','student','academy_id',:'AC_A')::jsonb, '{"full_name":"Student Four"}');
 select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
@@ -689,30 +1005,30 @@ reset role;
 -- Staff and the worker are never blocked by a student's consent state.
 update public.student_consents set withdrawn_at = null, recorded_at = null, guardian_name = null, consent_method = null, guardian_relationship = null, date_of_birth = (current_date - interval '15 years')::date where student_id = :'S4';
 select t.eq(t.affected(format('update public.student_profiles set goals = ''x'' where user_id = %L', :'S4')), 1, 'the database owner (worker) can still write');
--- ---------- 19. Security hardening (0026) ----------
+-- ---------- 21. Security hardening (0038) ----------
 -- A mentor who moves academy loses their old batches at once.
-\set MENT_C '00000000-0000-4000-8000-0000000000a6'
-insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'MENT_C', 'mentc@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb, '{"full_name":"Mentor C"}');
-insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_C');
-select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+\set MENT_D '00000000-0000-4000-8000-0000000000a6'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'MENT_D', 'mentd@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb, '{"full_name":"Mentor D"}');
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_D');
+select set_config('request.jwt.claim.sub', :'MENT_D', false); set role authenticated;
 select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 1, 'a batch mentor reads their mentee');
 reset role;
 select set_config('app.trusted_change', 'on', false);
-update public.profiles set academy_id = :'AC_B' where id = :'MENT_C';
+update public.profiles set academy_id = :'AC_B' where id = :'MENT_D';
 select set_config('app.trusted_change', 'off', false);
-select t.eq((select count(*) from public.batch_mentors where mentor_id = :'MENT_C'), 0, 'moving academy removes the old batch memberships');
-select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select t.eq((select count(*) from public.batch_mentors where mentor_id = :'MENT_D'), 0, 'moving academy removes the old batch memberships');
+select set_config('request.jwt.claim.sub', :'MENT_D', false); set role authenticated;
 select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 0, '...so the old academy''s students are out of reach');
 select t.eq((select count(*) from public.ai_evaluations where student_id = :'S1'), 0, '...including their AI feedback');
 reset role;
 -- Even a stale membership row never grants access across academies.
 alter table public.batch_mentors disable trigger user;
-insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_C');
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_D');
 alter table public.batch_mentors enable trigger user;
-select set_config('request.jwt.claim.sub', :'MENT_C', false); set role authenticated;
+select set_config('request.jwt.claim.sub', :'MENT_D', false); set role authenticated;
 select t.eq(case when public.is_my_mentee(:'S1') or public.is_batch_mentor(:'BA') then 1 else 0 end, 0, 'a membership row in another academy''s batch is ignored');
 reset role;
-delete from public.batch_mentors where mentor_id = :'MENT_C';
+delete from public.batch_mentors where mentor_id = :'MENT_D';
 -- Suspension.
 select set_config('app.trusted_change', 'on', false);
 update public.profiles set status = 'suspended' where id = :'MENT_A';
@@ -770,7 +1086,7 @@ set role anon;
 select t.fails(format('select public.batch_academy(%L)', :'BA'), 'anonymous callers cannot use lookup helpers');
 reset role;
 
--- ---------- 20. File materials (0027–0028) ----------
+-- ---------- 22. File materials (0039–0040) ----------
 -- A mentor's file, assigned to their batch (BA: S1, S2).
 select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
 insert into public.contents (title, category, type, status, owner_type, owner_id, created_by) values ('GTO notes (PDF)', 'gto', 'document', 'draft', 'mentor', :'MENT_A', :'MENT_A') returning id as "MC" \gset
@@ -846,66 +1162,7 @@ select set_config('request.jwt.claim.sub', :'SUPER', false); set role authentica
 select t.eq(case when public.remove_content_file(:'AD') = :'APATH' then 1 else 0 end, 1, 'a super admin can delete a file');
 select t.eq((select count(*) from public.contents where id = :'AD' and status = 'archived' and file_path is null), 1, '...and a published item left empty is archived');
 reset role;
--- ---------- 21. Live rooms (0029) ----------
-select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
-insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode)
-  values (:'BA', :'MENT_A', :'MENT_A', 'Live GD', now() + interval '5 minutes', now() + interval '65 minutes', 'online');
-select id as "LIVE" from public.sessions where title = 'Live GD' \gset
-select t.eq(t.affected(format('insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode) values (%L, %L, %L, ''Returning check'', now() + interval ''5 days'', now() + interval ''5 days 1 hour'', ''online'') returning id', :'BA', :'MENT_A', :'MENT_A')), 1, 'a mentor can create a session and get it back in one call (the API does this)');
-select t.eq((select count(*) from public.sessions where id = :'LIVE' and use_room and meeting_url is null), 1, 'an online session gets a built-in room by default');
-select t.fails(format('insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, use_room) values (%L, %L, %L, ''No room'', now() + interval ''3 days'', now() + interval ''3 days 1 hour'', ''online'', false)', :'BA', :'MENT_A', :'MENT_A'), 'without a room, an online session still needs a link');
-select t.eq(case when public.room_access(:'LIVE')->>'role' = 'host' then 1 else 0 end, 1, 'the session''s mentor joins as host, 15 minutes early');
-select t.eq(case when public.room_access(:'LIVE')->>'room' = 'session-' || :'LIVE' then 1 else 0 end, 1, '...in the session''s own room');
-select t.fails(format('select public.room_access(%L)', :'SES_WHOLE'), 'a room is closed until 15 minutes before the start');
-select t.fails(format('select public.room_access(%L)', :'SES_PAST'), '...and 30 minutes after the end');
-reset role;
-select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
-select t.eq(case when public.room_access(:'LIVE')->>'role' = 'participant' then 1 else 0 end, 1, 'a student on the session joins as a participant');
-reset role;
-select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
-select t.fails(format('select public.room_access(%L)', :'LIVE'), 'a student from another academy cannot join, even with the link');
-reset role;
-select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
-select t.fails(format('select public.room_access(%L)', :'LIVE'), 'another mentor cannot join');
-reset role;
-select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
-select t.fails(format('select public.room_access(%L)', :'LIVE'), 'the academy admin is not in the room');
-reset role;
-select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
-select t.fails(format('select public.room_access(%L)', :'LIVE'), 'an under-18 student without consent cannot join');
-reset role;
--- Cancelled sessions issue nothing.
-select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
-update public.sessions set status = 'cancelled', cancel_reason = 'Unwell' where id = :'LIVE';
-select t.fails(format('select public.room_access(%L)', :'LIVE'), 'a cancelled session has no room');
-reset role;
--- A picked-students session admits only the picked student.
-select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
-insert into public.sessions (batch_id, mentor_id, created_by, title, starts_at, ends_at, mode, for_whole_batch)
-  values (:'BA', :'MENT_A', :'MENT_A', 'One-to-one live', now() + interval '2 hours', now() + interval '3 hours', 'online', false);
-select id as "LIVE1" from public.sessions where title = 'One-to-one live' \gset
-insert into public.session_participants (session_id, student_id) values (:'LIVE1', :'S1');
-reset role;
-update public.sessions set starts_at = now() - interval '1 minute', ends_at = now() + interval '50 minutes' where id = :'LIVE1';
-select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
-select t.fails(format('select public.room_access(%L)', :'LIVE1'), 'a student not picked for the session cannot join');
-reset role;
--- Attendance from the room (webhook, service role).
-select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
-select t.fails(format('select public.record_room_presence(''session-%s'', %L, ''joined'')', :'LIVE1', :'S1'), 'users cannot report presence themselves');
-reset role;
-select set_config('request.jwt.claim.sub', '', false);
-select public.record_room_presence('session-' || :'LIVE1', :'S1', 'joined');
-select t.eq((select count(*) from public.session_attendance where session_id = :'LIVE1' and student_id = :'S1' and status = 'present'), 1, 'joining the room after the start marks the student present');
-select public.record_room_presence('session-' || :'LIVE1', :'S2', 'joined');
-select t.eq((select count(*) from public.session_attendance where session_id = :'LIVE1' and student_id = :'S2'), 0, 'someone not on the session is never marked');
-update public.session_attendance set status = 'excused' where session_id = :'LIVE1' and student_id = :'S1';
-select public.record_room_presence('session-' || :'LIVE1', :'S1', 'left');
-select t.eq((select count(*) from public.session_attendance where session_id = :'LIVE1' and student_id = :'S1' and status = 'excused'), 1, 'the mentor''s own mark is never overwritten');
-select t.eq((select count(*) from public.session_room_presence where session_id = :'LIVE1' and user_id = :'S1' and last_left_at is not null), 1, 'join and leave times are kept');
-select public.record_room_presence('not-a-room', :'S1', 'joined');
-select t.eq((select count(*) from public.session_room_presence where user_id = :'S1'), 1, 'unknown rooms are ignored');
--- ---------- 22. Mentor review of AI evaluations (0030) ----------
+-- ---------- 23. Mentor review of AI evaluations (0041) ----------
 select id as "EV", dimensions->0->>'dimension' as "EVDIM", dimensions->0->>'rating' as "EVRATE" from public.ai_evaluations where student_id = :'S1' and rubric_id = 'psychology-tat' order by created_at desc limit 1 \gset
 select (case :'EVRATE' when 'strong' then 'needs_attention' else 'strong' end) as "NEWRATE" \gset
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
@@ -939,7 +1196,7 @@ select public.review_ai_evaluation(:'EV', 'agree', 'On a second read, I agree.',
 reset role;
 select t.eq((select count(*) from public.audit_log where action = 'ai_evaluation.reviewed' and target_id = :'EV' and details->'previous'->>'verdict' = 'partly'), 1, 'changing a review keeps the earlier one in the audit log');
 select t.eq(t.n(:'S1', 'ai_feedback_reviewed'), 2, '...and the student is told again');
--- ---------- 23. Lecturette practice (0031) ----------
+-- ---------- 24. Lecturette practice (0042) ----------
 select id as "LEC" from public.practice_items where bank_slug = 'lecturette' and key = 'lec-m-3' \gset
 select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
 insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
@@ -961,7 +1218,7 @@ select t.eq((select count(*) from public.notifications where recipient_id = :'S2
 -- Every kind of AI feedback still notifies the student with its own link (guards later redefinitions).
 select t.eq((select count(*) from (values ('practice_attempt', 'psychology-tat', '/student/practice/psychology/results/'), ('practice_attempt', 'lecturette', '/student/practice/lecturette/results/'), ('interview_session', 'interview', '/student/practice/interview/ai/'), ('diagnostic_attempt', 'diagnostic', '/student/diagnostic/')) v(st, rub, link)
   where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0 and position(st in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 4, 'AI feedback notifications cover psychology, Lecturette, interviews and the diagnostic');
--- ---------- 24. GTO Group Planning Exercise (0032) ----------
+-- ---------- 25. GTO Group Planning Exercise (0043) ----------
 select id as "GPE" from public.practice_items where bank_slug = 'gpe' and key = 'gpe-3' \gset
 select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
 insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
@@ -975,9 +1232,9 @@ select public.ai_complete_job((select j.id from public.ai_jobs j join public.pra
   '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
 select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and href = '/student/practice/gto/gpe/results/' || (select id from public.practice_attempts where client_key = 'gpe-run-0001')), 1, 'notify: the student gets a link to their planning feedback');
 select t.eq((select count(*) from (values ('/student/practice/psychology/results/'), ('/student/practice/lecturette/results/'), ('/student/practice/gto/gpe/results/'), ('/student/practice/interview/ai/'), ('/student/diagnostic/')) v(link)
-  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 5, 'AI feedback notifications still cover every kind after 0032');
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 5, 'AI feedback notifications still cover every kind after 0043');
 select t.eq(case when position('gto-gpe' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 and position('lecturette' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 then 1 else 0 end, 1, 'planning feedback shares the daily practice cap');
--- ---------- 25. GTO Group Discussion with simulated participants (0033) ----------
+-- ---------- 26. GTO Group Discussion with simulated participants (0044) ----------
 select t.eq((select count(*) from public.practice_items where bank_slug = 'gd' and active), 8, 'seed: 8 Group Discussion topics');
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
 select public.start_gd_session('gd-3') as "GD" \gset
@@ -1042,7 +1299,7 @@ select public.ai_complete_job((select id from public.ai_jobs where subject_type 
   '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
 select t.eq((select count(*) from public.notifications where recipient_id = :'S1' and kind = 'ai_feedback_ready' and href = '/student/practice/gto/gd/' || :'GD'), 1, 'notify: the student gets a link to their discussion feedback');
 select t.eq((select count(*) from (values ('/student/practice/psychology/results/'), ('/student/practice/lecturette/results/'), ('/student/practice/gto/gpe/results/'), ('/student/practice/gto/gd/'), ('/student/practice/interview/ai/'), ('/student/diagnostic/')) v(link)
-  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 6, 'AI feedback notifications still cover every kind after 0033');
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 6, 'AI feedback notifications still cover every kind after 0044');
 select t.eq((select count(*) from (values ('practice_attempt', 'lecturette', '/student/practice/lecturette/results/'), ('practice_attempt', 'gto-gpe', '/student/practice/gto/gpe/results/'), ('practice_attempt', 'psychology-wat', '/student/practice/psychology/results/'), ('gd_session', 'gto-gd', '/student/practice/gto/gd/'), ('interview_session', 'interview', '/student/practice/interview/ai/')) v(st, rub, link)
   where public.ai_feedback_link(st, rub, :'GD') = link || :'GD'), 5, 'a mentor''s review links to the right feedback page for every kind');
 select t.eq(case when position('ai_feedback_link' in pg_get_functiondef('public.review_ai_evaluation(uuid, public.ai_review_verdict, text, jsonb)'::regprocedure)) > 0 then 1 else 0 end, 1, 'review notifications use the shared link function');
@@ -1052,5 +1309,42 @@ select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated
 select public.start_gd_session('gd-1') from generate_series(1, 5);
 select t.fails('select public.start_gd_session(''gd-2'')', 'a seventh discussion in a day is refused');
 reset role;
+-- ---------- 27. Independent mentors and academy moves (0024) ----------
+\set INDIE '00000000-0000-4000-8000-0000000000c1'
+-- A super admin's invite (service role): role mentor, no academy.
+insert into auth.users (id, email, invited_at, raw_user_meta_data) values (:'INDIE', 'indie@x.test', now(), '{"role":"mentor","full_name":"Indie Mentor"}');
+select t.eq((select count(*) from public.profiles where id = :'INDIE' and role = 'mentor' and academy_id is null), 1, 'an invite without an academy creates an independent mentor');
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000000c2', 'fakementor@x.test', '{"role":"mentor"}');
+select t.eq((select count(*) from public.profiles where id = '00000000-0000-4000-8000-0000000000c2' and role = 'student'), 1, 'a browser signup claiming mentor (no invite) is still a student');
+
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('insert into public.batch_mentors (batch_id, mentor_id) values (%L, %L)', :'BA', :'INDIE'), 'an academy admin cannot put an independent mentor on their batch');
+select t.eq((select count(*) from public.profiles where id = :'INDIE'), 0, 'an academy admin cannot see independent mentors');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'INDIE', false); set role authenticated;
+select t.eq((select count(*) from public.batches), 0, 'independent mentor sees no batches');
+select t.eq((select count(*) from public.batch_students), 0, '...no rosters');
+select t.eq((select count(*) from public.profiles where role = 'student'), 0, '...no students');
+select t.eq((select count(*) from public.sessions), 0, '...no sessions');
+select t.eq((select count(*) from public.academies), 0, '...no academies');
+select t.fails_with(format('select public.save_live_meeting(null, %L, %L, null, %L, null, t.ist(30, %L), t.ist(30, %L))', 'batch', :'BA', 'Indie call', '10:00', '11:00'), 'MT003', '...and cannot schedule for an academy batch');
+insert into public.contents (title, category, type, status, body, created_by, owner_type, owner_id, visibility, target_role) values ('Indie notes', 'gto', 'article', 'draft', 'Mine.', :'INDIE', 'mentor', :'INDIE', 'assigned', 'student');
+select t.eq((select count(*) from public.contents where created_by = :'INDIE'), 1, 'independent mentor creates their own content');
+reset role;
+
+-- A super admin moves mentor A out of academy A: their batch access goes with it.
+select t.eq(t.cnt(format('select count(*) from public.batch_mentors where mentor_id = %L', :'MENT_A')), 2, 'mentor A teaches two batches before the move');
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+update public.profiles set academy_id = null where id = :'MENT_A';
+update public.profiles set academy_id = :'AC_B' where id = :'S2';
+reset role;
+select t.eq(t.cnt(format('select count(*) from public.batch_mentors where mentor_id = %L', :'MENT_A')), 0, 'moving a mentor out drops their batch assignments');
+select t.eq(t.cnt(format('select count(*) from public.batch_students where student_id = %L', :'S2')), 0, 'moving a student to another academy drops their old batch');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.batch_students where batch_id = :'BA'), 0, 'the now-independent mentor no longer reads the old roster');
+select t.eq((select count(*) from public.profiles where id = :'S1'), 0, '...or its students');
+reset role;
+
 \echo
 \echo ALL CHECKS PASSED

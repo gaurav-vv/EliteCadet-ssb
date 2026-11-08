@@ -329,6 +329,17 @@ Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
 | 2026-10-19 | **Suspension blocks sign-in at Supabase Auth; the database helpers also require an active account and academy** (security audit, T109). `current_user_role()` was deliberately NOT changed to return null for suspended users: many functions compare it with `<>`, and a null there would skip the check rather than refuse | AGENTS.md §10 |
 | 2026-10-19 | **Touch targets: 44px on touch screens only** (`pointer-coarse:` in the button/input/select primitives), keeping desktop density; this applies §7.10 rather than changing the design system | AGENTS.md §7.10 |
 | 2026-10-20 | **Simple step-by-step interface replaces the glass/sidebar look in workspaces** (owner decision, T113). At most 5 top tabs per role (bottom bar on mobile), Home = today's numbered steps, label → serif heading → one sentence sections, navy-on-white with a green action colour, after the owner's reference site. AGENTS.md §7.0 records the binding rules; the public site follows | Owner: "keep it step by step … understandable and simple" |
+| 2026-10-20 | **Live meetings are sessions with a `meeting_kind`** (`one_to_one` / `batch`), not a second meetings table (T094, `0022_live_meetings.sql`). Media is LiveKit (SFU) over WebRTC. Rules are enforced in Postgres: the 120-minute daily cap per mentor (IST calendar day; scheduled, live and completed count their full scheduled length, cancelled don't; crossing midnight counts on both days; per-mentor advisory lock against concurrent bookings), 15–120 minute meetings, batch ≤ 100 students, and server-clock actual start/end. The room closes at the scheduled end (not +30 min as the spec said earlier). Batch students join listen-only and the mentor grants speaking or video. Attendance comes from signed LiveKit webhooks. No recording. Academy admins read only | User brief 2026-10-20 + `specs.md` §8a.4h (updated) + `AGENTS.md` §19 (no parallel implementation) |
+| 2026-10-20 | **Academy admins schedule live meetings on behalf of a host mentor** (0023). `mentor_id` stays the host and the 120-minute day is the host mentor's, under the same lock, whoever books. Admins act only through SECURITY DEFINER functions that check "active admin of this session's academy" (`current_active_admin_academy_id()`). There is no direct write policy on `sessions` for admins. Admins co-host with the mentor's controls. They can't edit (they cancel and reschedule) and can't change a mentor's link or in-person sessions | User brief 2026-10-20 + `AGENTS.md` §10 (academy isolation is a security boundary) |
+| 2026-10-20 | **Mentors may be independent** (no academy). Only a Super Admin invites them (`users.invite_mentor`). Academy admins stay inside their own academy. Moving anyone between academies drops their old batch memberships in the same transaction (0024). Independent mentors get Library, own content, content requests, profile and notifications; batch-based areas stay empty. Replaces "a mentor can't be left without an academy" | User requirement 2026-10-20 + `AGENTS.md` §10 |
+| 2026-10-20 | **Meeting attendance = 75% of the scheduled duration in connected time** (0025). The union of LiveKit-webhook intervals, clipped to the scheduled window, finalized only after the end, stored in `session_attendance` (with seconds). A mentor's mark is kept. Replaces "present on join". Ended-early meetings are judged against the scheduled length (literal rule) | User requirement 2026-10-20 |
+| 2026-10-20 | **Chat is stored and server-broadcast**; clients never publish LiveKit data. Reactions and raise hand go through server actions as well | Authorization + history after reconnects |
+| 2026-10-20 | **Email: local = Mailpit only, hosted = custom SMTP required** (`docs/email.md`). An "invite sent" or "check your email" message means Auth handed the email to SMTP, not that it reached an inbox | Diagnosis 2026-10-20 |
+| 2026-10-25 | Student news adds PIB's Ministry of Defence release listing, read through the same ASP.NET postback its ministry picker performs (two requests per hourly refresh) | PIB's RSS carries 0-1 Defence releases a day; the listing is public and official. If PIB changes the form, that source fails alone and is reported |
+| 2026-10-25 | News images come only from photos embedded in the PIB release, loaded via next/image with one host+path remotePattern; no general image proxy | Real, relevant images without letting the server fetch arbitrary URLs |
+| 2026-10-25 | Resources category tags use soft per-category tints (the text label is always present), as in resources_ref.png | User asked to reproduce the reference closely; status/category is never colour-only. Deviation from AGENTS.md §7.1 limited to these tags |
+| 2026-10-25 | ~~Resource covers are illustrations (SVG)~~ — superseded the same day: each article has its own real photograph from Wikimedia Commons (public domain, CC0, CC BY-SA or GODL-India) showing objects or environments only — no people, faces, hands or human figures (user request, 2026-10-25), stored in public/images/resources/ with attribution in lib/content/resources/photos.ts, shown on the article page and in "Photo credits" on /student/resources. "Popular Resources" stays an editor's-picks list | User asked for genuine photographs instead of illustrations. Commons gives machine-verifiable licence and author data; Unsplash was unreachable from this network and Pexels blocks automated access. No readership data, so no popularity claims |
+| 2026-10-25 | One appearance per resource per screen: Featured is excluded from the list below it, Popular picks never overlap Featured, Related skips previous/next, official-link blocks are not repeated across articles | User asked to remove duplicated entries and repeated information while keeping one canonical record and URL per resource |
 
 ---
 
@@ -449,6 +460,518 @@ Next task:
 ---
 
 ## 13a. Update Log
+
+```text
+Date: 2026-10-25 (resources: stale TAT / Self Description thumbnails)
+Task: T111 follow-up — user still saw the old photos of people on two cards
+Status: VERIFIED — targeted tests (44), eslint on changed files, tsc; served URLs checked on the
+        running dev server.
+
+Cause: the people-free replacements had kept the old file names, so next/image's optimizer cache
+and the browser cache (both keyed by URL) could keep serving the earlier photos.
+Fix: understanding-tat.jpg → understanding-tat-story-notebook.jpg and
+sdt-honest-self-description.jpg → sdt-self-description-journal.jpg (same people-free photos,
+attribution unchanged); mappings updated in lib/content/resources/photos.ts; old files removed
+(raw URLs now 404). New test asserts both cards render the new files and never the old ones.
+
+Date: 2026-10-25 (resources: title in header, in-page search, sidebar alignment, thumbnail re-check)
+Task: T111 follow-up — one search bar on Resources; every thumbnail people-free
+Status: VERIFIED in tests/lint/typecheck/build (see below). NOT verified in a browser: the only
+        running server (the user's `next dev` on port 3000) uses the hosted Supabase project and
+        needs a real login; no scratch copies or config workarounds were used, per user request.
+
+What changed:
+- Workspace header: new optional `searchPageTitle` (WorkspaceLayout → WorkspaceHeader). On the
+  search's own page (`pathname === searchAction`, i.e. exactly /student/resources) the header
+  shows "Resources" as the page h1, level with the profile, instead of a second search field.
+  Every other page (incl. other /student/resources/* routes) keeps the header search.
+- /student/resources: its own heading row removed; the page opens with a full-width search bar
+  (GET ?q=, keeps category + sort, back to page 1), then the tabs (All first), then Featured.
+  Sidebar drops by the section-heading row at xl (`xl:mt-14`) so its first panel lines up with
+  the cards; ResourcesSidebar gained an optional className (category pages unchanged).
+- Thumbnails: all 24 re-checked at full size. officer-like-qualities.jpg (two Tejas jets) showed
+  pilots in the canopies → replaced with vintage binoculars (Clem Onojeghuo, CC0, Commons
+  File:Binoculars_(Unsplash).jpg); attribution updated in lib/content/resources/photos.ts. Now
+  21 CC0, 1 public domain, 1 GODL-India, 1 CC BY-SA 4.0. No image shows a person.
+- Tests: tests/unit/components/workspace-header.test.tsx (new), resources-pages tests updated
+  for the new order and search form.
+
+Date: 2026-10-25 (resources: tabs row + people-free thumbnails)
+Task: T111 follow-up — full-width category tabs; replace all photos of people
+Status: VERIFIED locally — 738 tests (1 opt-in live test skipped), lint, typecheck; production
+        build of an identical copy of the working tree; browser check (production server,
+        LOCAL Supabase) at 1536/900/390 px. The repo's own `next build` was not re-run because
+        a separate `npm run dev` (hosted Supabase) was running on port 3000 and a concurrent
+        build had broken a dev server earlier today.
+
+What changed:
+- /student/resources: "Resources" heading, then the category tabs in a full-width bar spanning
+  both columns; the library and the right sidebar start below it, side by side (sidebar markup
+  unchanged). Tabs scroll horizontally inside the bar on narrow screens.
+- All 24 thumbnails replaced with object/environment photos (notebooks, pens, stopwatch,
+  empty meeting rooms, ropes, maps, books, globe, INS Vikramaditya, Tejas): 20 CC0, 1 public
+  domain, 2 GODL-India, 1 CC BY-SA 4.0; same file names; attribution regenerated in
+  lib/content/resources/photos.ts. Each checked visually for people.
+
+Not in scope, still contains a figure: the workspace sidebar's "Targeting Better Officers
+Together" card image (public/academy/sidebar-card.jpg) shows a silhouette.
+
+Date: 2026-10-25 (resources: header, photos, duplicates)
+Task: T111 follow-up — simplify Resources header, real photographs, remove duplicates
+Status: VERIFIED locally — 737 tests (1 opt-in live test skipped), lint, typecheck, next build;
+        browser check on LOCAL Supabase (no console errors, no broken images, no mobile overflow).
+
+What changed:
+- /student/resources: banner + intro text removed; page opens with "Resources", the category
+  tabs, then Featured. Featured items are not repeated in "All Resources" (count says
+  "plus 4 featured above"); compact collapsed "Photo credits" list at the bottom.
+- 24 real photos (one per article, no repeats) from Wikimedia Commons, licences verified via the
+  Commons API: public/images/resources/*.jpg, lib/content/resources/photos.ts. SVG covers and
+  components/student/resources/resource-cover.tsx removed; resource-photo.tsx added.
+- Duplicates: audit found no duplicated article text (no shared sections or sentences). Removed
+  repetition instead: Popular picks made disjoint from Featured; Related no longer repeats
+  previous/next; official-link blocks trimmed to each article's own links (the full set stays in
+  "Reading official notifications" and Recommended Reading); Recommended Reading no longer
+  re-lists library articles; Current Affairs category page no longer repeats the Daily Current
+  Affairs Quick Link; unused featured flag removed from interview-day-checklist.
+
+Not changed (out of scope): /student/news and /student/resources/current-affairs remain two
+views of the same shared feed (news integration untouched); article PDFs on the Downloads page.
+
+Date: 2026-10-25 (resources + news images)
+Task: T111 — Student Resources redesign (resources_ref.png) + dashboard news images/dates/sources
+Status: VERIFIED locally — 729 unit/component tests (1 opt-in live test skipped by default),
+        lint, tsc, next build; pages exercised in a browser against LOCAL Supabase (dev preview
+        student). Hosted DB untouched; nothing committed.
+
+What changed:
+- Resources: lib/content/resources/* (24 articles in 6 categories, 6 printables, 17 videos,
+  reading list) replaces lib/mock/resources.ts; lib/api/resources.ts (query/sort/paging, related,
+  prev/next). New routes: /student/resources/{category/[category], downloads, downloads/[slug]
+  (PDF), videos, reading, current-affairs}. Article page rebuilt. Illustrated SVG covers.
+  lib/pdf/simple-pdf.ts: dependency-free PDF writer (Helvetica, A4, wrap, paging).
+- Header search (WorkspaceHeader searchAction prop) submits to /student/resources?q= for students.
+- News: PIB Ministry of Defence listing (allRel.aspx postback, ministry 33) gives ~88 Defence
+  releases/month vs 0-1 in PIB RSS. Live check 2026-10-25: 90 items (87 PIB MoD, 3 UPSC), 24 with
+  excerpts, 17 with their own photos, 0 failed sources. Photos only from
+  static.pib.gov.in/WriteReadData/userfiles/image (next.config remotePatterns); topic fallback
+  art (Navy/Army/Air Force/Exams/Defence) otherwise. Catalog cached 1 h in memory, last good copy
+  kept on total outage. Fixed: release body is now #pibReleaseBody (excerpts were empty), unclosed
+  date <span> in listing, &rsquo; etc. not decoded. /student/news and Daily Current Affairs share
+  components/student/news-browser.tsx.
+
+What remains / not verified:
+- Indian Army, IAF and NDA sites fail TLS verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE: their
+  servers send an incomplete chain); Indian Navy, DRDO, Coast Guard, DD News, NewsOnAir timed
+  out or reset. Not bypassed. Newspapers still excluded (licence terms, unchanged decision).
+- The in-memory cache is per server instance (fine for one Node server; on serverless each
+  instance refreshes hourly on its own).
+- scripts/dev-local.mjs fails on Windows (execFileSync("npx") without a shell); worked around by
+  setting the same env manually. tests/e2e/role-pages-local.spec.ts builds routes with
+  path.relative, giving backslashes on Windows, so every page is reported as "redirected" there.
+- One hydration warning seen once on a category page during first dev compile; not reproducible.
+
+Date: 2026-10-25 (news feed)
+Task: Latest Articles & News showed one article — root cause + All News page
+Status: VERIFIED (687 tests; live fetch returns 4 real items today)
+
+Root cause (supply, not display): PIB's RSS carries only its latest 20 releases across ~16
+ministries (1 was Defence today); the Ministry of Defence site was rebuilt and its parser returns
+0; and the 3 UPSC notices were all excluded from the card because the ticker used them.
+
+What changed:
+- lib/api/news.ts: one feed (buildFeed: canonical-URL + normalized-title dedupe, newest first,
+  90-day stale cutoff); the card no longer excludes ticker items; English version of Hindi PIB
+  Defence releases; PIB title parsing fixed (pages close <h2 id=Titleh2> with </h1>);
+  queryFeed (category, search, Load more). New /student/news page; card "View all news (N)".
+- Sources re-checked 2026-10-25 and NOT added (terms or robots): ThePrint, IDRW, Indian Defence
+  Review, Hindustan Times, NDTV, NewsOnAIR, Times of India; unreachable: DD News, DRDO, Coast
+  Guard, IAF careers, KSB. PIB's ministry-filtered listing needs a stateful ASP.NET form: not used.
+
+What remains (needs a decision):
+- 10+ items on most days needs either a small table + hourly job to keep PIB Defence releases
+  as they pass through the 20-item feed (schema change → approval), or a licensed news feed (cost).
+
+Date: 2026-10-25 (news)
+Task: Student dashboard news — SSBcrack replaced by official sources, in-app reader
+Status: VERIFIED (unit/component tests + live fetch of the real sources); not yet clicked
+        through in a browser by a student account
+
+What changed:
+- lib/api/news.ts: SSBcrack feeds removed. PIB press releases added via PIB's own RSS, kept only
+  when the release page names the Ministry of Defence; excerpt capped at 900 chars, no images.
+  Stable ids + getNewsArticle (lookup only within our own cached catalog), failedSources.
+- New /student/news/[id] reader (+ loading); panel and ticker now open it (no new tab).
+- Not integrated (verified 2026-10-25): The Hindu / Indian Express (RSS terms: personal or
+  non-commercial use only / syndication licence), Indian Army + IAF (broken TLS chain), Indian
+  Navy (timeout), NTA (no feed), MoD (site rebuilt as a JS app with no public feed — the existing
+  MoD parser now returns nothing; it degrades silently).
+- PIB's feed ignores its Lang parameter and returned only Hindi items on 2026-10-25.
+
+What remains:
+- Decide whether to license a newspaper feed (syndication) if more volume is wanted.
+
+Date: 2026-10-25 (final)
+Task: Stabilize auth / reset / Add Mentor / migrations for end-to-end testing
+Status: VERIFIED locally (unit + real local Supabase e2e). Hosted DB and SMTP NOT verified.
+
+What changed:
+- Found: Supabase stamps amr "otp" for reset and invite links (and "recovery" for PKCE), not
+  "recovery"/"invite" as assumed earlier, so the callback's lost-next routing never fired.
+  isPasswordSetupSession now matches real values; the callback honours an explicit next.
+- /reset-password now requires an email-link session (reset/invite); a normal signed-in session
+  is refused (e2e added).
+- Invite path: a concurrent duplicate (Auth email_exists) is reported as an existing account,
+  not "couldn't send".
+- Verified locally: the cross-device token_hash Reset template works with PKCE (pkce_ token).
+- docs/database-migrations.md (sequence, other-developer recovery, read-only hosted audit SQL);
+  docs/email.md (no-domain limits, DNS steps, Secure password change).
+
+What remains:
+- Owner: hosted audit SQL, apply missing migrations by hand, SMTP with a verified domain.
+
+Date: 2026-10-25 (night)
+Task: Migration versions — duplicate 0022 resolved
+Status: VERIFIED locally (history reconciled with the CLI; fresh-database apply + RLS check pass).
+        Hosted database NOT changed.
+
+What changed:
+- 0022_fix_sessions_read_returning.sql → 0026_fix_sessions_read_returning.sql (re-runnable:
+  create or replace function, drop policy if exists + identical policy). Matches the local
+  history, which already recorded version 0026 = fix_sessions_read_returning (same SQL).
+- 0026_mentor_onboarding.sql → 0027_mentor_onboarding.sql (re-runnable: add column if not exists,
+  constraint and policy recreated identically). References updated (comments, log hint, docs).
+- Local history: `supabase migration up --local` recorded 0027 (schema already present). No reset,
+  no manual edits to supabase_migrations.
+
+Decision:
+- Version numbers are unique and follow the order history recorded on this machine:
+  0022 = live_meetings, 0026 = the sessions_read fix, 0027 = mentor onboarding.
+
+What remains:
+- Hosted: read supabase_migrations.schema_migrations and check objects before applying anything.
+  Never `db push` to a project with incomplete history.
+- Other developers' local DBs that recorded 0022 = fix_sessions_read_returning (see below) need checking.
+
+Next task:
+- Owner: hosted migration audit (read-only queries in docs/status), then apply 0022–0027 as needed
+
+Date: 2026-10-25 (evening)
+Task: T110 — Add Mentor: manual profile + invite by email
+Status: PARTIAL — VERIFIED locally (unit + real local Supabase e2e); hosted DB needs 0027; invites
+        to real inboxes need custom SMTP (T106)
+
+What changed:
+- supabase/migrations/0027_mentor_onboarding.sql (renumbered from 0026): mentor_profiles.qualifications; academy admins
+  may read their own mentors' mentor_profiles. Applied to the LOCAL database only.
+- lib/server/academy-people/{service,repository,validation}.ts: addMentorManually (password-less
+  account via service role, details, all-or-nothing), resendMentorInvite, revokeMentorInvite
+  (deletes never-activated account), mentorAccess statuses, genuine invite-failure messages,
+  audit via service role. findAccountByEmail: exact match instead of ilike ("_"/"%" wildcards).
+- UI: AddMentorPanel (Invite by email | Add manually), MentorInviteActions, list statuses;
+  Reports label "Not activated yet".
+- Tests: add-mentor.test.ts (25), add-mentor-local.spec.ts (2, real local Auth + Mailpit);
+  auth-flows-local.spec.ts selectors updated for the new panel (6 pass).
+
+What remains:
+- Owner: apply 0027 to hosted (after approval); custom SMTP; keep Email OTP Expiration = 3600 s.
+
+Blocker:
+- None for local use; hosted needs 0027.
+
+Next task:
+- Apply 0027 to hosted after approval
+
+Date: 2026-10-25 (later)
+Task: T106 — password reset email to real inboxes
+Status: PARTIAL — code + tests VERIFIED; real delivery UNVERIFIED (needs owner SMTP + URL config)
+
+What changed:
+- Found: .env.local now points at the hosted project (ibdlhzdrchcggmtnwbyj.supabase.co), not the
+  local stack, so Mailpit isn't involved. Its SMTP settings aren't visible without a dashboard
+  login. Supabase's built-in mailer only sends to organization members, so other Gmail addresses
+  won't receive resets until custom SMTP is enabled.
+- app/auth/callback: reset/invite sessions (amr recovery|invite) go to /reset-password even when
+  the link lost `next`. lib/supabase/middleware.ts: "/?code=…" or "/?token_hash=…&type=…"
+  (Site URL fallback) is forwarded to /auth/callback. lib/auth/redirect.ts: isPasswordSetupSession.
+- lib/api/auth.ts: console hint for email_address_not_authorized / SMTP failures / redirect
+  errors. UI stays generic (doesn't reveal which emails have accounts).
+- Reset page "link expired" copy now says only the newest link works.
+- docs/email.md: provider values, dashboard steps, cross-device Reset template, real-inbox test.
+- Tests: +8.
+
+What remains:
+- Owner: custom SMTP, Site URL + Redirect URLs, optional Reset template, then the real-inbox test
+  in docs/email.md.
+
+Blocker:
+- Hosted Supabase SMTP configuration (owner action).
+
+Next task:
+- Owner real-inbox reset test
+
+Date: 2026-10-25
+Task: T094 — meeting experience pass + "create room failed: invalid token"
+Status: PARTIAL — VERIFIED locally: unit/integration tests, build, and the real two-browser e2e
+        (E2E_LIVEKIT=1) against a local livekit-server 1.13.10 incl. the new UI. LiveKit Cloud
+        UNVERIFIED (blocked on a real API secret)
+
+What changed:
+- Root cause of "invalid token": LIVEKIT_API_SECRET in .env.local was the LiveKit Cloud dashboard's
+  masked value (32 × "•"). Every JWT the server signed (createRoom, tokens) was rejected. Config,
+  not code; no SDK or auth changes needed.
+- lib/server/meetings/livekit.ts: invalidLiveKitConfig() (masked/placeholder/whitespace values,
+  bad URL scheme) → treated as "not set up", logged by variable name only; describeProviderError()
+  logs 401s as a key/secret mismatch. setHandRaised also stamps hand_at.
+- lib/server/meetings/service.ts: viewer.name (profile) in MeetingView, startedAt in JoinGrant.
+- UI: join-screen preview + mic level + device pickers + "You'll join as"; in-room device settings
+  (incl. speaker where supported); speaker view with pinning; full screen; elapsed time and
+  scheduled end; host raise-hand queue; "host muted your microphone" notice.
+  New: components/meetings/{device-controls,prejoin-preview}.tsx.
+- Docs: docs/live-meetings.md (UI, Troubleshooting).
+- Tests: +16 Vitest (620 total, all pass): livekit-config 9, room-logic 3, service 1, prejoin
+  integration 3. e2e extended (join preview + name, hand queue, host mute notice, speaker view +
+  pin, device settings) and passing with two real Chromium browsers through the SFU.
+
+What remains:
+- Owner: real LiveKit key/secret in .env.local and the host env; then the two-browser e2e
+  (E2E_LIVEKIT=1) against LiveKit Cloud, plus real-device checks (mobile Safari, Android Chrome).
+- Post-session notes / private interview evaluation: needs a product decision + migration.
+
+Blocker:
+- LiveKit Cloud credentials (owner action).
+
+Next task:
+- T094 two-browser verification once credentials are fixed
+
+Date: 2026-10-20 (evening)
+Task: T094 meetings production pass + T106 invite fix
+Status: Meetings verified locally with two real browsers; email local-only (real delivery needs owner SMTP)
+
+What changed:
+- End Meeting bug:
+  - Root cause: the client chose "ended" vs "You left — rejoin" from LiveKit's disconnect reason
+    alone, so ending (or the scheduled end, where every student's own timer disconnects them)
+    could show "you left" for a meeting that was over.
+  - endMeeting also reported success when the room couldn't be closed, and server→LiveKit calls
+    had no timeout (the host could be stuck on "Working…").
+  - Fix: the shell records "meeting over" before disconnecting (disconnectOutcome); ending reports
+    failure with a retry; 6 s request timeout, 3 tries; overdue sweep in the webhook and worker.
+- 0025_meeting_chat_attendance.sql (local only):
+  - can_join_live_meeting; chat table + post_live_meeting_message (member/live/rate limited);
+    provider-timestamped, order-independent events; live_meeting_connected_seconds (union,
+    clipped).
+  - finalize_live_attendance (75%), end_live_meeting (idempotent), finish_overdue_live_meetings,
+    live_meeting_attendance_summary, live_meeting_audience_count, session_host_names.
+- UI rebuilt per session_ref.png: info panel, paged grid, screen-share layout, dark toolbar
+  (mic/cam/share/hand/chat/participants/reactions/more/leave/end), Participants+Chat panel, every
+  state (connecting, reconnecting, host away, 5-min warning, device denied, errors).
+  - Disabled controls state why.
+  - Whiteboard, polls and breakout rooms are listed as "not available yet".
+- Invite bug: re-inviting an existing address as a mentor returned "sent" while the account stayed
+  a student / in another academy (Auth only re-sends). Now: re-send identical pending invites,
+  refuse anything else with a clear message.
+- Students now see host names (session_host_names), in lists and meeting pages.
+- Tests:
+  - SQL harness: 246 checks pass.
+  - Vitest: 598/598.
+  - Playwright: full suite 22 passed / 5 skipped (dev-preview/dev:local-only specs), including the
+    two-browser meeting (media, chat both ways, reaction, hand, allow-to-speak, leave vs end,
+    refusal after end, 75% → absent, outsider 404).
+  - lint, typecheck and build pass.
+  - The worker's typecheck can't run here (its deps aren't installed); only main.ts changed.
+
+What remains:
+- Owner: SMTP on the hosted project (docs/email.md); approve and apply 0022–0025 to hosted DBs.
+- Whiteboard, polls, breakout rooms; admin editing of meetings; a test over a real network/TURN.
+
+Blocker:
+- Real email delivery needs provider credentials (owner).
+
+Next task:
+- Owner review of migrations 0024–0025, SMTP setup, then a real-network meeting test.
+```
+
+```text
+Date: 2026-10-20 (later)
+Task: T106 — "no emails are working anywhere"
+Status: Local flows verified; real external delivery NOT verified (needs SMTP from the owner)
+
+What changed:
+- Diagnosis:
+  - The app uses LOCAL Supabase.
+  - Mailpit (supabase_inbucket) is running; the stopped services are unrelated to email.
+  - Auth logs: 2 invites refused with email_exists, 2 accepted and sitting in Mailpit.
+  - No reset request has reached Auth since 15:47.
+  - A browser probe of forgot-password works (email in Mailpit).
+- Root cause shared by both flows: local Supabase captures all auth email; no SMTP is configured.
+  The UI's "Invite sent" / "Check your email" hid that.
+- Fix: localMailboxUrl() + LocalMailboxNote. Local-only "not sent to a real inbox, open Mailpit"
+  on the reset, mentor-invite and student-invite confirmations.
+- docs/email.md: a one-minute diagnosis.
+- Tests: e2e 15 passed / 1 skipped (incl. the LiveKit meeting), Vitest 568/568, SQL checks pass,
+  lint, typecheck and build pass.
+
+What remains:
+- Owner: configure custom SMTP on the hosted project (or [auth.email.smtp] locally) to get real
+  delivery, then verify a real invite and reset arrive.
+
+Blocker:
+- Real delivery needs provider credentials (owner).
+
+Next task:
+- Owner SMTP setup; then a real-inbox check.
+```
+
+```text
+Date: 2026-10-20
+Task: T106 — email delivery, independent mentors; T094 — real meeting test
+Status: Done locally (verified); hosted SMTP is owner action
+
+What changed:
+- Root causes:
+  - (1) The local stack has no SMTP: all invite and reset mail went to Mailpit
+    (127.0.0.1:54324); 4 invites to Gmail addresses were sitting there.
+  - (2) Mailpit loses mail on a container restart (today's 12:04 reset email was lost at 12:06).
+  - (3) Code bug: a valid invite showed "This reset link has expired" (React StrictMode double
+    effect raced establishRecoverySession). Fixed in lib/api/auth.ts.
+  - (4) Isolation bug: academy moves left old batch_mentors/batch_students rows. Fixed by
+    0024_independent_mentors.sql.
+- Independent mentors:
+  - Super admin invite form on /admin/users (inviteIndependentMentor, audited).
+  - roleRequiresAcademy is now academy admins only.
+  - Mentor dashboard notice.
+  - specs.md §8a.1 updated.
+- Shared requestOrigin() helper for invite links.
+- docs/email.md (local Mailpit; exact hosted SMTP + URL settings), docs/live-meetings.md
+  (attendance semantics), docs/DEVELOPMENT_LOG.md.
+- Tests:
+  - SQL harness §11 (200 checks pass).
+  - Vitest 566/566 (new independent-mentor-invite tests; the recovery-race test; six tests updated
+    for the new mentor rule).
+  - e2e: academy invite, independent mentor, reset/expired/reused/tampered links — 6 passed ×3.
+  - Real two-browser LiveKit meeting — passed.
+  - lint, typecheck, build pass.
+- Migration 0024 applied to the local Docker DB only.
+
+What remains:
+- Owner: configure custom SMTP + Site URL/Redirect URLs on the hosted project (docs/email.md),
+  then confirm a real invite and reset arrive.
+- Apply 0022–0024 to hosted databases (needs approval).
+- Live meetings over a real network/TURN (LiveKit Cloud) not tested.
+- Attendance has no minimum-time rule (only "joined").
+
+Blocker:
+- None locally. Real-inbox email needs provider credentials (owner).
+
+Next task:
+- Owner SMTP setup; then T094 tests over a real network.
+```
+
+```text
+Date: 2026-10-20
+Task: T094 — academy admins schedule and run live meetings
+Status: In Progress (code + database rules verified; no real meeting verified yet)
+
+What changed:
+- supabase/migrations/0023_live_meetings_academy_admin.sql (forward-only, applied to the local
+  Docker DB):
+  - current_active_admin_academy_id().
+  - admin_schedule_live_meeting(): batch or student must be in the admin's academy; the host must
+    be an active mentor of that batch.
+  - cancel_live_meeting(): host mentor or academy admin, not started, needs a reason.
+  - start_live_meeting / end_live_meeting / record_live_meeting_event now also accept the
+    academy's admins.
+  - Removal policies for admins.
+- Security fix found by the new SQL checks: the "may this caller act" test in
+  cancel/start/end_live_meeting evaluated to NULL for non-admins (`not (x or NULL)`), which IF
+  treats as "allowed". Mentor B could cancel academy A's meeting. Wrapped in coalesce(…, false);
+  the check now passes. 0022's end_live_meeting had the same shape and is superseded by 0023.
+- Server:
+  - lib/server/meetings/service.ts: admin = co-host. Academy-scoped lookup, start/end/moderate,
+    attendance with roles, room cap +1 host.
+  - lib/server/sessions/service.ts: getAcademyScheduleFormData, scheduleAcademyMeeting,
+    getAcademySession, cancelAcademyMeeting; actions in lib/actions/sessions.ts.
+- UI:
+  - /academy/sessions: "Schedule meeting", rows link to details.
+  - /academy/sessions/new: the shared SessionForm with variant="academy" (host mentor picker,
+    live room only).
+  - /academy/sessions/[id]: meeting panel, End, Cancel (the shared dialog with an admin action),
+    attendance.
+  - /academy/sessions/[id]/room.
+  - The room treats mentor and admin as hosts.
+- Tests:
+  - supabase/tests/workflow-check.sql §10 (+37 checks, all migrations 0001–0023, real RLS, run in
+    a throwaway DB inside the local Supabase container): ALL CHECKS PASSED.
+  - tests/unit/lib/live-meetings-access.test.ts: 13 new tests.
+  - sessions-service.test.ts updated for the earlier no-RETURNING fix.
+  - Unit 484/484 and integration 75/75 pass. npm run lint, npm run typecheck and npm run build
+    pass.
+
+What remains:
+- A real two-browser meeting (needs LIVEKIT_* and a running LiveKit server).
+- Admins can't edit a meeting (cancel and reschedule instead).
+- Chat is not built.
+- Apply 0022 and 0023 to hosted databases.
+
+Blocker:
+- None in code.
+
+Next task:
+- Manual two-browser test: mentor + student, then academy admin + student.
+```
+
+```text
+Date: 2026-10-20
+Task: T094 — Live meeting rooms (LiveKit / WebRTC): one-to-one and batch meetings
+Status: In Progress (code complete and type-checked; no real meeting verified yet)
+
+What changed:
+- supabase/migrations/0022_live_meetings.sql (forward-only):
+  - New sessions columns: meeting_kind, timezone, actual_started_at / actual_ended_at,
+    ended_early, cancelled_at / cancelled_by.
+  - guard_live_meeting trigger: server-owned columns, the 120-minute daily cap under an advisory
+    lock, batch ≤ 100, the start window.
+  - New tables: live_meeting_attendance and live_meeting_removals (RLS).
+  - Functions: save_live_meeting (security invoker), start_live_meeting / end_live_meeting /
+    record_live_meeting_event (security definer; the last is service role only).
+  - Applied to the local Docker database. The cap (including midnight crossover), cancel freeing
+    time, and rejection of client-set actual times and direct completion were verified with SQL in
+    a rolled-back transaction.
+- lib/server/meetings/{livekit,service,errors}.ts, lib/actions/meetings.ts:
+  - 10-minute single-room tokens, identity = auth user id.
+  - Moderation through RoomService.
+  - Auto-finish after the scheduled end.
+- app/api/livekit/webhook/route.ts: signature-verified attendance.
+- Pages:
+  - /mentor/sessions/[id]/room and /student/sessions/[id]/room.
+  - New /student/sessions/[id].
+  - Mentor session page: meeting panel, End meeting, who joined.
+- components/meetings/*: lobby/waiting/outcome screens, host-led stage, participant list,
+  reconnecting and device-denied states.
+- Session form: "Live video room" mode (the default) and a one-student picker. The agenda shows
+  "Live now". The dashboards link into meetings.
+- Deps: livekit-server-sdk 2.19.1, livekit-client 2.22.3, @livekit/components-react 2.9.24 (exact).
+- docs/live-meetings.md, scripts/livekit/livekit.dev.yaml, .env.example (LIVEKIT_*), README,
+  specs.md §8a.4h, task.md T094.
+- Fixed (pre-existing bug): scheduleSession used insert().select("id"). RLS's select policy
+  (can_see_session) can't see a row its own INSERT … RETURNING creates, so scheduling failed with
+  "new row violates row-level security policy". The id is now generated server-side with no
+  RETURNING. Reproduced with SQL as a mentor on the local DB.
+
+What remains:
+- A real two-browser meeting against a running LiveKit server (needs LIVEKIT_* in .env.local).
+- Webhook attendance needs SUPABASE_SERVICE_ROLE_KEY (local key) in .env.local.
+- Chat (spec) is not built.
+- Tests for token scope are not written (user asked for no tests this round).
+- Apply 0022 to any hosted database.
+
+Blocker:
+- None in code. LiveKit credentials are needed to see video.
+
+Next task:
+- Manual two-browser verification, then T094 tests.
+```
 
 ```text
 Date: 2026-09-18

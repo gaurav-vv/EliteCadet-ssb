@@ -36,7 +36,7 @@ export function todaySteps(d: Pick<StudentDashboard, "recommendations" | "nextSe
   for (const r of d.recommendations) add({ kind: kindOf(r.href), title: r.title, why: r.reason, href: r.href });
   const s = d.nextSession;
   if (s && s.status === "scheduled" && istDay(s.startsAt) === istDay(nowIso)) {
-    add({ kind: "join", title: s.title, why: "Your session is today.", href: s.mode === "online" && s.useRoom ? `/student/sessions/${s.id}/room` : "/student/sessions" });
+    add({ kind: "join", title: s.title, why: "Your session is today.", href: s.meetingKind ? `/student/sessions/${s.id}/room` : `/student/sessions/${s.id}` });
   }
   for (const a of d.today) add({ kind: kindOf(a.href), title: a.title, why: a.reason, href: a.href });
   return steps;

@@ -14,5 +14,5 @@ export const ACADEMY_NAVIGATION: AcademyNavItem[] = [
   item("nav.people", "/academy/students", "students", ["/academy/batches", "/academy/mentors"]),
   item("nav.progress", "/academy/performance", "performance", ["/academy/assessments", "/academy/reports"]),
   item("nav.sessions", "/academy/sessions", "sessions"),
-  item("nav.content", "/academy/library", "content", ["/academy/documents"]),
+  item("nav.content", "/academy/library", "content", ["/academy/documents", "/academy/resources"]),
 ];

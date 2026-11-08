@@ -14,4 +14,5 @@ export const PROGRESS_LINKS: SectionLink[] = [
 export const CONTENT_LINKS: SectionLink[] = [
   { href: "/academy/library", label: "Library" },
   { href: "/academy/documents", label: "Documents" },
+  { href: "/academy/resources", label: "Resources" },
 ];

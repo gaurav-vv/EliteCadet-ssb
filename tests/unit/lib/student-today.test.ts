@@ -17,7 +17,10 @@ function session(over: Partial<SessionRecord> = {}): SessionRecord {
     endsAt: "2026-10-20T11:00:00.000Z",
     mode: "online",
     meetingUrl: null,
-    useRoom: true,
+    meetingKind: "batch",
+    actualStartedAt: null,
+    actualEndedAt: null,
+    endedEarly: false,
     location: null,
     forWholeBatch: true,
     status: "scheduled",
@@ -61,8 +64,8 @@ describe("todaySteps", () => {
     expect(todaySteps({ ...empty, nextSession: session({ startsAt: "2026-10-20T17:30:00.000Z" }) }, NOW)).toHaveLength(1);
   });
 
-  it("sends offline and pasted-link sessions to the sessions list, not a room", () => {
-    expect(todaySteps({ ...empty, nextSession: session({ mode: "offline", location: "Hall" }) }, NOW)[0].href).toBe("/student/sessions");
-    expect(todaySteps({ ...empty, nextSession: session({ useRoom: false, meetingUrl: "https://meet.example" }) }, NOW)[0].href).toBe("/student/sessions");
+  it("sends offline and pasted-link sessions to the session page, not a room", () => {
+    expect(todaySteps({ ...empty, nextSession: session({ mode: "offline", location: "Hall", meetingKind: null }) }, NOW)[0].href).toBe("/student/sessions/s1");
+    expect(todaySteps({ ...empty, nextSession: session({ meetingKind: null, meetingUrl: "https://meet.example" }) }, NOW)[0].href).toBe("/student/sessions/s1");
   });
 });

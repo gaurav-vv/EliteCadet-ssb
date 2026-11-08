@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { RoomPage } from "@/components/rooms/room-page";
+import { MeetingRoomPage } from "@/components/meetings/meeting-room-page";
 
-export const metadata: Metadata = { title: "Session room" };
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Meeting room" };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentMeetingRoomPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <RoomPage sessionId={id} backHref="/student/sessions" />;
+  return <MeetingRoomPage id={id} backHref={`/student/sessions/${id}`} />;
 }

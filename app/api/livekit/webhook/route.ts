@@ -1,31 +1,79 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { WebhookReceiver } from "livekit-server-sdk";
-import { roomConfig } from "@/lib/server/rooms/config";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { closeRoom, liveKitConfig, sessionIdFromRoom, webhookReceiver } from "@/lib/server/meetings/livekit";
+import { isUuid } from "@/lib/server/users/validation";
+import { AdminClientConfigError, createAdminClient } from "@/lib/supabase/admin";
 
-// LiveKit → app: who joined or left a room (T094). The signature is checked
-// with the API secret before anything is recorded; the database then counts
-// only students on that session (record_room_presence, 0029).
+// LiveKit webhook (T094): participant joined / left and room finished →
+// connected-time attendance (0025). Public route (no user session); trust
+// comes ONLY from LiveKit's signature (a JWT signed with our API secret,
+// carrying the body's hash). Anything unsigned is rejected; anything
+// unrecognised is ignored. Writes go through record_live_meeting_event(),
+// executable by the service role only, with LIVEKIT's timestamps — so
+// duplicate and out-of-order deliveries give the same result.
+//
+// Every signed event also runs finish_overdue_live_meetings(): a meeting whose
+// scheduled end has passed is completed (and its attendance finalized) even if
+// no host is there to end it, and its room is closed.
+
+const TRACKED = new Set(["participant_joined", "participant_left", "room_finished"]);
+
+const toIso = (seconds: bigint | number | undefined | null, fallback: Date) => {
+  const n = typeof seconds === "bigint" ? Number(seconds) : typeof seconds === "number" ? seconds : 0;
+  return (n > 0 ? new Date(n * 1000) : fallback).toISOString();
+};
+
 export async function POST(request: NextRequest) {
-  const cfg = roomConfig();
-  if (!cfg) return new NextResponse("not configured", { status: 503 });
+  const cfg = liveKitConfig();
+  if (!cfg) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+
   const body = await request.text();
   let event;
   try {
-    event = await new WebhookReceiver(cfg.apiKey, cfg.apiSecret).receive(body, request.headers.get("authorization") ?? undefined);
+    event = await webhookReceiver(cfg).receive(body, request.headers.get("authorization") ?? undefined);
   } catch {
-    return new NextResponse("invalid signature", { status: 401 });
+    return NextResponse.json({ error: "invalid_signature" }, { status: 401 });
   }
-  const kind = event.event === "participant_joined" ? "joined" : event.event === "participant_left" ? "left" : null;
-  const room = event.room?.name;
-  const identity = event.participant?.identity;
-  if (kind && room && identity && /^[0-9a-f-]{36}$/.test(identity)) {
-    try {
-      const { error } = await createAdminClient().rpc("record_room_presence", { p_room: room, p_user: identity, p_event: kind });
-      if (error) console.error("[livekit] presence not recorded", { code: error.code });
-    } catch {
-      console.error("[livekit] admin client unavailable");
+
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch (error) {
+    if (error instanceof AdminClientConfigError) {
+      console.error(`[meetings] webhook cannot record attendance: ${error.message}`);
+      return NextResponse.json({ error: "not_configured" }, { status: 503 });
     }
+    throw error;
+  }
+
+  const sessionId = sessionIdFromRoom(event.room?.name);
+  if (TRACKED.has(event.event) && sessionId) {
+    const now = new Date();
+    const userId = event.participant?.identity;
+    const sid = event.participant?.sid;
+    const participantEvent = event.event !== "room_finished";
+    if (!participantEvent || (userId && isUuid(userId) && sid)) {
+      const joinedMs = Number(event.participant?.joinedAtMs ?? 0);
+      const { error } = await admin.rpc("record_live_meeting_event", {
+        p_session: sessionId,
+        p_user: participantEvent ? userId : null,
+        p_participant_sid: participantEvent ? sid : "",
+        p_event: event.event,
+        p_joined_at: joinedMs > 0 ? new Date(joinedMs).toISOString() : toIso(event.participant?.joinedAt, now),
+        p_event_at: toIso(event.createdAt, now),
+      });
+      if (error) {
+        console.error(`[meetings] webhook write failed: code=${error.code ?? "none"}`);
+        // 5xx so LiveKit retries; writes are idempotent per participant sid.
+        return NextResponse.json({ error: "write_failed" }, { status: 500 });
+      }
+    }
+  }
+
+  // Server-side end-time enforcement, piggybacking on any signed event.
+  const { data: ended, error: sweepError } = await admin.rpc("finish_overdue_live_meetings");
+  if (sweepError) console.error(`[meetings] sweep failed: code=${sweepError.code ?? "none"}`);
+  for (const id of (ended as string[] | null) ?? []) {
+    await closeRoom(cfg, id).catch((e: Error) => console.error(`[meetings] close overdue room failed: ${e?.message ?? "unknown"}`));
   }
   return NextResponse.json({ ok: true });
 }

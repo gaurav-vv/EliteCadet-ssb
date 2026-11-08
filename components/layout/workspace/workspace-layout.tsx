@@ -1,4 +1,6 @@
+import { FlashToast } from "@/components/shared/flash-toast";
 import { WorkspaceBrand } from "@/components/layout/workspace/workspace-brand";
+import { WorkspaceFooter } from "@/components/layout/workspace/workspace-footer";
 import { WorkspaceHeader } from "@/components/layout/workspace/workspace-header";
 import { BottomTabs } from "@/components/layout/workspace/bottom-tabs";
 import { TopNav } from "@/components/layout/workspace/top-nav";
@@ -19,6 +21,8 @@ interface WorkspaceLayoutProps {
   searchPlaceholder?: string;
   searchLabel?: string;
   searchHref?: string;
+  searchAction?: string;
+  searchPageTitle?: string;
   profileHref: string;
   profileLabel: string;
   // Unread badge on the bell (the role layout reads it server-side).
@@ -56,10 +60,15 @@ export function WorkspaceLayout({ workspaceLabel, roleLabel, items, userName, di
           </>
         }
       />
-      <main id="workspace-content" tabIndex={-1} className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-12 lg:px-8 lg:pt-8">
+      <main id="workspace-content" tabIndex={-1} className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-12 sm:px-6 lg:px-8 lg:pt-8">
         {children}
       </main>
+      {/* On phones the bottom tab bar is fixed; the padding keeps the footer above it. */}
+      <div className="pb-16 md:pb-0">
+        <WorkspaceFooter workspaceLabel={workspaceLabel} />
+      </div>
       <BottomTabs items={items} label={`${workspaceLabel} menu`} />
+      <FlashToast />
     </div>
   );
 }

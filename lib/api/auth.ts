@@ -3,7 +3,9 @@
 // work lives in lib/auth/actions.ts as Server Actions.
 
 import { createClient } from "@/lib/supabase/client";
-import { loadAccountAccess } from "@/lib/auth/account";
+import { describeLookupFailure, loadAccountAccess } from "@/lib/auth/account";
+import { isPasswordSetupSession } from "@/lib/auth/redirect";
+import { validateEmail, validateLoginInput, validatePassword, validateSignupInput } from "@/lib/auth/validation";
 import type { AuthResult, LoginInput, SignupInput } from "@/types/auth";
 
 export const SUSPENDED_MESSAGE = "This account has been suspended. Contact your academy or the platform team for help.";
@@ -15,40 +17,9 @@ export const ACCOUNT_UNAVAILABLE_MESSAGE = "We couldn't load your account right 
 export const PROFILE_MISSING_MESSAGE =
   "Your sign-in worked, but your account isn't fully set up. Contact your academy or the platform team for help.";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function validateEmail(email: string): string | null {
-  if (!email.trim()) return "Email is required.";
-  if (!EMAIL_RE.test(email)) return "Enter a valid email address.";
-  return null;
-}
-
-export function validatePassword(password: string): string | null {
-  if (!password) return "Password is required.";
-  if (password.length < 8) return "Password must be at least 8 characters.";
-  return null;
-}
-
-export function validateSignupInput(input: SignupInput): Record<string, string> {
-  const errors: Record<string, string> = {};
-  const emailError = validateEmail(input.email);
-  if (emailError) errors.email = emailError;
-  const passwordError = validatePassword(input.password);
-  if (passwordError) errors.password = passwordError;
-  if (!input.fullName.trim()) errors.fullName = "Name is required.";
-  if (input.role === "academy_admin" && !input.academyName?.trim()) {
-    errors.academyName = "Academy name is required.";
-  }
-  return errors;
-}
-
-export function validateLoginInput(input: LoginInput): Record<string, string> {
-  const errors: Record<string, string> = {};
-  const emailError = validateEmail(input.email);
-  if (emailError) errors.email = emailError;
-  if (!input.password) errors.password = "Password is required.";
-  return errors;
-}
+// The pure field checks live in lib/auth/validation.ts (shared with the forms); re-exported here so
+// existing imports keep working.
+export { validateEmail, validatePassword, validateSignupInput, validateLoginInput };
 
 // Every email link comes back through /auth/callback on the SAME origin the
 // request was made from: the PKCE code verifier is a cookie on that origin,
@@ -56,6 +27,21 @@ export function validateLoginInput(input: LoginInput): Record<string, string> {
 // Each origin used must be in Supabase → Auth → URL Configuration → Redirect URLs.
 function callbackUrl(next: string): string {
   return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+}
+
+// For the console only (never shown to the user, so the page can't reveal
+// which addresses have accounts): what the Supabase project needs.
+function resetFailureHint(error: { status?: number; code?: string; message?: string }): string {
+  if (error.code === "email_address_not_authorized") {
+    return "Supabase's built-in email only sends to members of the Supabase organization. Set up custom SMTP (docs/email.md).";
+  }
+  if (error.status === 500 || /sending .*email/i.test(error.message ?? "")) {
+    return "Supabase couldn't hand the email to its SMTP server. Check Authentication → Emails → SMTP Settings and the provider's logs (docs/email.md).";
+  }
+  if (/redirect/i.test(error.message ?? "")) {
+    return "Add this site's origin to Authentication → URL Configuration → Redirect URLs (docs/email.md).";
+  }
+  return "See docs/email.md → Troubleshooting.";
 }
 
 function isRateLimited(error: { status?: number; code?: string }): boolean {
@@ -157,7 +143,7 @@ export async function logIn(input: LoginInput): Promise<AuthResult<{ role: strin
           error: { code: "account_suspended", message: access.reason === "academy_suspended" ? ACADEMY_SUSPENDED_MESSAGE : SUSPENDED_MESSAGE },
         };
       case "lookup_failed":
-        console.error("[auth] profile lookup failed after sign-in", { code: access.code, message: access.message });
+        console.error(`[auth] profile lookup failed after sign-in: ${describeLookupFailure("login", access)}`);
         return { ok: false, error: { code: "account_unavailable", message: ACCOUNT_UNAVAILABLE_MESSAGE } };
       case "missing_profile":
       case "unknown_role":
@@ -190,7 +176,7 @@ export async function requestPasswordReset(email: string): Promise<AuthResult<nu
       if (isRateLimited(error)) {
         return { ok: false, error: { code: "rate_limited", message: "Too many reset requests. Please wait a few minutes and try again." } };
       }
-      console.error("[auth] password reset request failed", { code: error.code, status: error.status });
+      console.error("[auth] password reset request failed", { code: error.code, status: error.status, hint: resetFailureHint(error) });
       return { ok: false, error: { code: "unknown_error", message: "We couldn't send the reset email right now. Please try again shortly." } };
     }
   } catch {
@@ -235,7 +221,22 @@ export async function updatePassword(password: string): Promise<AuthResult<null>
 // recovery session. /auth/callback has already handled ?code= and
 // ?token_hash=; this covers links that put tokens (or an error) in the URL
 // hash — e.g. invites sent by the service role, which carry no PKCE verifier.
-export async function establishRecoverySession(): Promise<"ready" | "invalid"> {
+//
+// One attempt at a time: the hash is read and stripped once, so a second call
+// while the first is still running (React StrictMode runs effects twice in
+// development) must share the first call's result. Without this, the second
+// call saw an empty hash, checked for a user before setSession finished, and
+// showed a valid invite as "expired".
+let recoveryAttempt: Promise<"ready" | "invalid"> | null = null;
+
+export function establishRecoverySession(): Promise<"ready" | "invalid"> {
+  recoveryAttempt ??= readRecoverySession().finally(() => {
+    recoveryAttempt = null;
+  });
+  return recoveryAttempt;
+}
+
+async function readRecoverySession(): Promise<"ready" | "invalid"> {
   const supabase = createClient();
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
 
@@ -256,5 +257,13 @@ export async function establishRecoverySession(): Promise<"ready" | "invalid"> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return user ? "ready" : "invalid";
+  if (!user) return "invalid";
+  // Only a session that came from a reset or invite email may set a new
+  // password here — not an ordinary signed-in session that happens to open
+  // /reset-password. (Server-side, Supabase's "Secure password change"
+  // setting is the matching control; see docs/email.md.)
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return isPasswordSetupSession(session?.access_token) ? "ready" : "invalid";
 }
