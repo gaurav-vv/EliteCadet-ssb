@@ -62,6 +62,21 @@ Add a real SMTP provider to `supabase/config.toml` (`[auth.email.smtp]`, see the
 example in that file). Use an `env(...)` reference for the password, never the literal value.
 Then restart with `npx supabase stop && npx supabase start`.
 
+## No domain yet? Invite mentors without email
+
+On the academy's **Mentors** page, every mentor who hasn't activated their account has a
+**Get invite link** button. It makes a one-time link (no email is sent, so no SMTP or domain is
+needed) that the admin copies or shares on WhatsApp. The mentor opens it, taps **Set my password**,
+chooses a password and logs in.
+
+- The link opens `/accept-invite`, which uses nothing until the mentor taps the button, so a chat
+  app opening the link to build a preview can't use it up.
+- It works once and expires after 1 hour (Supabase's email-link expiry). Press the button again
+  for a new one; only the newest link works.
+- Only that academy's admin can make it, and only for mentors who never activated. Each link is
+  recorded in the audit log (`mentor.invite_link_created`).
+- For real emails without a domain, use the **Gmail with an app password** option below.
+
 ## Hosted Supabase (staging / production): custom SMTP is required
 
 Supabase's built-in email service is for trying things out only. It sends **only to members of

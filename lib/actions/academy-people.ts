@@ -56,6 +56,10 @@ export async function resendMentorInviteAction(mentorId: string) {
   return result;
 }
 
+export async function createMentorInviteLinkAction(mentorId: string) {
+  return service.createMentorInviteLink(mentorId, await origin());
+}
+
 export async function revokeMentorInviteAction(mentorId: string) {
   const result = await service.revokeMentorInvite(mentorId);
   if (result.ok) refresh();

@@ -2622,3 +2622,16 @@ What changed:
 Next task:
 - Create the owner's private GitHub repo and push; then deploy (Supabase + Vercel)
 
+Date: 2026-11-14
+Task: Mentor invites without a domain (owner request)
+Status: Built and unit-tested (app 1,059 tests, lint). NOT yet verified against a real Supabase project: local Docker (Colima) would not start on this Mac. To verify on the hosted project during deployment
+
+What changed:
+- Mentors page: "Get invite link" for never-activated mentors, with Copy link and Share on WhatsApp. Makes a one-time password-setup token (Supabase `generateLink`, type recovery) without sending email
+- `/accept-invite` landing page: the token is used only when the mentor taps "Set my password" (`/auth/callback` → `/reset-password`), so link previews in chat apps can't use it up
+- Audit: `mentor.invite_link_created`; same academy and never-activated checks as "Resend invite"
+- docs/email.md: "No domain yet?" section
+
+Next task:
+- Deploy (Supabase + Vercel), then verify the invite link end to end there
+

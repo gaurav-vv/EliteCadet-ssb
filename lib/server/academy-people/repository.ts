@@ -233,6 +233,22 @@ function adminClient(): { client: Admin; error: null } | { client: null; error: 
   }
 }
 
+// Service role, server-side only, after the caller was authorized: a one-time
+// password-setup token for an existing account, WITHOUT sending any email (no
+// SMTP needed). The caller turns it into a link the admin shares by hand. Only
+// the token's hash leaves this function; it expires like an emailed link.
+export async function createPasswordSetupToken(email: string): Promise<DbResult<{ tokenHash: string }>> {
+  const admin = adminClient();
+  if (!admin.client) return { data: null, error: admin.error };
+  const { data, error } = await admin.client.auth.admin.generateLink({ type: "recovery", email });
+  const tokenHash = data?.properties?.hashed_token;
+  if (error || !tokenHash) {
+    console.error(`[invite] setup link failed: code=${(error as { code?: string } | null)?.code ?? "none"} status=${(error as { status?: number } | null)?.status ?? "none"}`);
+    return { data: null, error: { code: (error as { code?: string } | null)?.code ?? "link_failed", message: error?.message } };
+  }
+  return { data: { tokenHash }, error: null };
+}
+
 // A mentor account with NO password and an unconfirmed email: the profile
 // exists (and can be put on batches), but nobody can sign in as it until the
 // owner of the email accepts an invite or a reset link and picks a password.
