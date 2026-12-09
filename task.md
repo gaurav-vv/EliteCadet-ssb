@@ -1299,6 +1299,31 @@ news shows real dated items with real images where the source provides one; noth
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
 
+## T117 — EliteCadet original SSB content (owner request 2026-12-10) — P1 — `[-]`
+Owner: "create all real modules for SSB … mark the label as Elite Cadet … add them in the proper
+database". Content is original, written for EliteCadet (no other platform's or publisher's questions).
+**Acceptance:** items live in `practice_banks` / `practice_items` (not in code); each item carries
+`source = 'EliteCadet'`; a timed test keeps its real size; the migration is idempotent and every OIR
+answer is correct.
+**Status:**
+- `[x]` `0045_elitecadet_content.sql`: `practice_items.source`; +30 interview, +6 conference, +12 GD,
+  +2 Group Planning scenarios, +16 lecturette topics (keys keep the `lec-e/m/h` difficulty prefix);
+  +19 verbal and +14 non-verbal OIR items in each of the practice and test banks (answers computed and
+  re-checked in code); new sets `wat-set-2` (60), `srt-set-2` (60), `tat-set-2` (12), `ppdt-set-2..6`
+  (1 picture each) — 269 items, 8 new banks
+- `[x]` Verified on a scratch PostgreSQL with the real 0014 tables and check trigger: runs twice with
+  no change, positions continue after existing items, a malformed MCQ is rejected
+- `[ ]` Applied to the hosted database (with the Mumbai migration)
+- `[ ]` Review by a mentor (Lt Col Ganesh Babu offered): accuracy and tone of interview/GD/GPE items
+**Why new sets, not bigger banks:** a timed test uses every active item in a bank, so adding words to
+`wat` would break the standard 60-word test.
+**Not yet:** a student cannot pick a set (T118); OIR non-verbal items are described in words, not drawn.
+
+## T118 — Choose a practice set (follow-up to T117) — P1 — `[ ]`
+Let a student pick Set 1 or Set 2 for WAT, SRT, TAT and PPDT, so the sets added by T117 are used.
+**Acceptance:** each test runs one set at its real size; the finished attempt records which set; the
+journey and progress counts treat a set like its original bank; tests cover the picker.
+
 ## T114 — GTO Group Discussion with simulated participants — P1 — `[-]`
 PRD §11.3, §18.7; FR-GTO-03 (AI-simulated participants for solo GD practice, clearly labelled as
 simulated) and FR-GTO-02 (say what needs real practice).

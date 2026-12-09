@@ -2635,3 +2635,17 @@ What changed:
 Next task:
 - Deploy (Supabase + Vercel), then verify the invite link end to end there
 
+Date: 2026-12-10
+Task: T117 — EliteCadet original SSB content
+Status: Migration written and verified on a scratch PostgreSQL (real 0014 tables and check trigger). NOT yet applied to the hosted database, and not reviewed by a mentor.
+
+What changed:
+- `supabase/migrations/0045_elitecadet_content.sql`: `practice_items.source` (default 'EliteCadet'); 269 new items; 8 new banks (`wat-set-2`, `srt-set-2`, `tat-set-2`, `ppdt-set-2..6`)
+- Enlarged in place: interview, conference, gd, gpe, lecturette, and the four OIR banks (their test time scales with the item count: 45 s each)
+- Not enlarged: wat, srt, tat, ppdt — a timed test uses every item in a bank, so more items would break the real test size
+
+Decisions:
+- Original content only; copying other platforms' question banks is a copyright risk
+
+Next task:
+- T118 (set picker) so the new sets are reachable; apply 0045 with the Mumbai migration; mentor review
