@@ -2618,6 +2618,19 @@ What changed:
 Next task:
 - Apply 0045 and 0046 to the hosted database and click through as a real student; mentor review of the questions; Super Admin fields for difficulty and tags
 
+Date: 2026-12-23
+Task: T120 — Practice centre page
+Status: Built. Unit tests, typecheck, lint and build pass; checked in the browser with sample data (desktop, 375px mobile, new student, problem-set failure). NOT yet seen by a real signed-in student against Supabase
+
+What changed:
+- `/student/practice` is now the practice centre: an "Up next" card (warm highlight, the one filled button) beside journey %, practice streak and problems solved; the five SSB days as cards with a state and per-day progress (the "Up next" day is outlined in the warm colour); timed practice tiles with icons; problem set block with today's problem, "Next to try" (tried-but-unsolved first) and solved by level
+- `components/practice/practice-centre.tsx`, `lib/practice/centre.ts`, `tests/unit/lib/practice-centre.test.ts` (new); `app/student/practice/page.tsx` loads four sources in parallel and each block shows its own error
+- `app/globals.css`: `.practice-tile` hover (border + small shadow, arrow nudge off under reduced motion) and `.eyebrow[data-tone]` (warm / muted), as modifier classes per §7.12
+- Tests: app 1,078 passed; typecheck, lint and build clean
+
+Next task:
+- Apply 0045 and 0046 to the hosted database, then check the practice centre as a real student
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

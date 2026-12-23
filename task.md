@@ -1344,6 +1344,22 @@ build pass.
 text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
 mentee's problem stats; weekly contests.
 
+## T120 — Practice centre page (owner request 2026-12-23) — P1 — `[-]`
+Redesign `/student/practice` as one practice centre that answers "what do I practise now?" first.
+**Acceptance:** "Up next" step (the first unfinished self-paced bank) highlighted, the only filled
+button; journey %, practice streak and problems solved from real data; the five SSB days with a
+state (Done / Up next / In progress / Not started / Guides and tasks) and per-day progress; timed
+tests; today's problem, next problems to try and solved-by-level; each block fails on its own with a
+plain message; no horizontal overflow at 375px; §7.0 look (PageSection, white/grey, warm = "do this
+first" only); lint, typecheck, build and unit tests pass.
+**Status:**
+- `[x]` `components/practice/practice-centre.tsx` (data-free view), `lib/practice/centre.ts`
+  (helpers, 4 unit tests), page loads journey, streak, problem list and stats in parallel
+- `[x]` Checked in the browser with sample data: desktop 1440px, mobile 375px (no overflow), new
+  student, problem-set load failure
+- `[ ]` Checked as a real signed-in student against Supabase (the problem blocks need 0046 applied;
+  until then they show "We couldn't load the problem set" and the rest of the page works)
+
 ## T114 — GTO Group Discussion with simulated participants — P1 — `[-]`
 PRD §11.3, §18.7; FR-GTO-03 (AI-simulated participants for solo GD practice, clearly labelled as
 simulated) and FR-GTO-02 (say what needs real practice).

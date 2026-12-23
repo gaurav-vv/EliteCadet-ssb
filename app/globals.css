@@ -523,6 +523,38 @@
   border-color: var(--status-danger);
   background: var(--status-danger-bg);
 }
+/* Practice centre (T120): label tones and the one tile hover used on the page. */
+.workspace-app .eyebrow[data-tone="warm"] {
+  color: var(--accent-warm-text);
+}
+.workspace-app .eyebrow[data-tone="muted"] {
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+.workspace-app .practice-tile {
+  transition:
+    border-color var(--motion-duration) var(--motion-easing),
+    box-shadow var(--motion-duration) var(--motion-easing);
+}
+.workspace-app .practice-tile:hover {
+  border-color: rgba(27, 77, 46, 0.35);
+  box-shadow: var(--shadow-sm);
+}
+.workspace-app .practice-tile[data-next="true"] {
+  border-color: var(--accent-warm);
+}
+.workspace-app .practice-tile .practice-tile-arrow {
+  transition: transform var(--motion-duration) var(--motion-easing);
+}
+.workspace-app .practice-tile:hover .practice-tile-arrow {
+  transform: translateX(2px);
+  color: var(--brand-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-app .practice-tile:hover .practice-tile-arrow {
+    transform: none;
+  }
+}
 
 .academy-tint {
   background: rgba(27, 77, 46, 0.08);

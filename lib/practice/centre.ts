@@ -1,0 +1,50 @@
+// Practice centre (T120): small pure helpers behind /student/practice, kept out
+// of the view so they can be unit-tested (tests/unit/lib/practice-centre.test.ts).
+import type { JourneyDayProgress, JourneyMission } from "@/types/practice";
+import type { ProblemStatus, ProblemSummary } from "@/types/problems";
+
+export type DayState = "done" | "next" | "in-progress" | "not-started" | "guides";
+
+/** Whole percentage, 0 when there is nothing to count. */
+export function percent(done: number, total: number): number {
+  return total > 0 ? Math.round((done / total) * 100) : 0;
+}
+
+/**
+ * Where a student stands on one SSB day. "next" is the day holding the
+ * "Up next" bank, so the student sees the same step in both places.
+ * A day with no self-paced questions is "guides" (reading and timed tasks only).
+ */
+export function dayState(day: Pick<JourneyDayProgress, "dayNumber" | "done" | "total">, mission: JourneyMission): DayState {
+  if (day.total === 0) return "guides";
+  if (day.done >= day.total) return "done";
+  if (mission && mission !== "all-done" && mission.dayNumber === day.dayNumber) return "next";
+  return day.done > 0 ? "in-progress" : "not-started";
+}
+
+export const DAY_STATE_LABEL: Record<DayState, string> = {
+  done: "Done",
+  next: "Up next",
+  "in-progress": "In progress",
+  "not-started": "Not started",
+  guides: "Guides and tasks",
+};
+
+/** "1 day" / "4 days". */
+export function days(n: number): string {
+  return n === 1 ? "1 day" : `${n} days`;
+}
+
+/** Solved, with or without opening the solution first. */
+export function isSolved(status: ProblemStatus | undefined): boolean {
+  return status === "solved" || status === "solved_after_solution";
+}
+
+/**
+ * The next few problems to try: ones already tried but not solved first (finish
+ * what you started), then untried ones in order. Skips today's problem.
+ */
+export function nextToTry(list: ProblemSummary[], skipKey?: string, limit = 3): ProblemSummary[] {
+  const open = list.filter((p) => p.key !== skipKey && !isSolved(p.status)).sort((a, b) => a.number - b.number);
+  return [...open.filter((p) => p.status === "tried"), ...open.filter((p) => p.status !== "tried")].slice(0, limit);
+}
