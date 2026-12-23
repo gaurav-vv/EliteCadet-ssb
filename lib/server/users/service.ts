@@ -20,16 +20,33 @@ export interface ServiceResult<T> {
 
 const fail = <T>(code: ServiceErrorCode, message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
 
+// Shown only on the super-admin User Management pages (they check
+// `error.code === "not_set_up"`). Everyone else gets the caller's plain message.
 export const USERS_NOT_SET_UP_MESSAGE =
   "User management isn't set up in your database yet. Run supabase/migrations/0004_super_admin_role.sql, then 0005_users_rbac.sql, in the Supabase SQL Editor, then reload.";
 
+// A student under 18 whose guardian's consent isn't recorded: the database refuses
+// the write (0037/0049). One plain sentence, pointing to the page that explains it.
+export const CONSENT_NEEDED_PATH = "/onboarding/consent";
+export const CONSENT_NEEDED_MESSAGE = `Your parent's or guardian's consent isn't recorded yet, so this can't be saved. See what happens next at ${CONSENT_NEEDED_PATH}.`;
+
+const NOT_FOUND_MESSAGE = "We couldn't find that. It may have been removed, or the link is wrong.";
+
 // Postgres/PostgREST error → plain language. Never leaks the raw message.
 export function mapDbError<T>(error: repo.DbError, fallback = "Something went wrong. Please try again."): ServiceResult<T> {
-  // 42703 = undefined column (0005 not applied yet), 42P01/PGRST205 = missing table.
-  if (error.code === "42703" || error.code === "42P01" || error.code === "PGRST205" || error.code === "22P02") {
-    return fail("not_set_up", USERS_NOT_SET_UP_MESSAGE);
+  // 42703 = undefined column, 42P01/PGRST205 = missing table: the database is
+  // behind the code. The person using the app can't fix that, so they get the
+  // caller's plain message; the code goes to the server log for whoever can.
+  if (error.code === "42703" || error.code === "42P01" || error.code === "PGRST205") {
+    console.error(`[db] not set up: code=${error.code}`);
+    return fail("not_set_up", fallback);
   }
-  if (error.code === "42501") return fail("unauthorized", "You don't have permission to do that.");
+  // 22P02 = a value of the wrong shape (e.g. a malformed id in a link).
+  if (error.code === "22P02") return fail("not_found", NOT_FOUND_MESSAGE);
+  if (error.code === "42501") {
+    if (/consent/i.test(error.message ?? "")) return fail("unauthorized", CONSENT_NEEDED_MESSAGE);
+    return fail("unauthorized", "You don't have permission to do that.");
+  }
   return fail("server_error", fallback);
 }
 

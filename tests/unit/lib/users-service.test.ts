@@ -22,7 +22,7 @@ vi.mock("@/lib/server/users/repository", () => ({
 
 import { authorize } from "@/lib/server/auth/guard";
 import * as repo from "@/lib/server/users/repository";
-import { changeUserRole, changeUserStatus, getUserDetail, getUserList, mapDbError, USERS_NOT_SET_UP_MESSAGE } from "@/lib/server/users/service";
+import { changeUserRole, changeUserStatus, CONSENT_NEEDED_MESSAGE, getUserDetail, getUserList, mapDbError, USERS_NOT_SET_UP_MESSAGE } from "@/lib/server/users/service";
 import type { UserRecord } from "@/types/users";
 
 const SUPER = "11111111-1111-4111-8111-111111111111";
@@ -79,11 +79,13 @@ describe("getUserList", () => {
     expect(repo.findUsers).toHaveBeenLastCalledWith(expect.anything(), 2);
   });
 
-  it("maps a missing migration to setup guidance", async () => {
+  it("flags a missing migration as not_set_up with the plain message (the page adds the setup text)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(authorize).mockResolvedValue(actor);
     vi.mocked(repo.findUsers).mockResolvedValue({ data: null, error: { code: "42703" } });
     const res = await getUserList(params);
-    expect(res.error).toEqual({ code: "not_set_up", message: USERS_NOT_SET_UP_MESSAGE });
+    expect(res.error).toEqual({ code: "not_set_up", message: "We couldn't load users. Please try again." });
+    expect(USERS_NOT_SET_UP_MESSAGE).toMatch(/0005_users_rbac/);
   });
 });
 
@@ -166,5 +168,30 @@ describe("mapDbError", () => {
     const res = mapDbError({ code: "XX000", message: "relation secret_table blew up" });
     expect(res.error?.code).toBe("server_error");
     expect(res.error?.message).not.toMatch(/secret_table/);
+  });
+
+  it("never shows SQL file names or setup steps; logs the code on the server instead", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const code of ["42703", "42P01", "PGRST205"]) {
+      const res = mapDbError({ code, message: "relation public.x does not exist" }, "We couldn't load your progress. Please try again.");
+      expect(res.error).toEqual({ code: "not_set_up", message: "We couldn't load your progress. Please try again." });
+      expect(res.error?.message).not.toMatch(/supabase|migration|\.sql/i);
+    }
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("code=42P01"));
+  });
+
+  it("treats a malformed value (22P02) as not found", () => {
+    expect(mapDbError({ code: "22P02", message: "invalid input syntax for type uuid" }, "x").error?.code).toBe("not_found");
+  });
+
+  it("explains a consent refusal in one plain sentence pointing to the consent page", () => {
+    const res = mapDbError({ code: "42501", message: "guardian consent is needed before you can continue" }, "x");
+    expect(res.error).toEqual({ code: "unauthorized", message: CONSENT_NEEDED_MESSAGE });
+    expect(CONSENT_NEEDED_MESSAGE).toContain("/onboarding/consent");
+    expect(mapDbError({ code: "42501", message: "not allowed" }, "x").error?.message).toBe("You don't have permission to do that.");
+  });
+
+  it("falls back to the caller's message for anything else", () => {
+    expect(mapDbError({ code: "XX000" }, "We couldn't save that. Please try again.").error).toEqual({ code: "server_error", message: "We couldn't save that. Please try again." });
   });
 });

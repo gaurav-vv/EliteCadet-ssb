@@ -10,7 +10,7 @@ import { InviteMentorForm } from "@/components/academy/invite-mentor-form";
 import { inviteIndependentMentorAction } from "@/lib/actions/users";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getUserList } from "@/lib/server/users/service";
+import { getUserList, USERS_NOT_SET_UP_MESSAGE } from "@/lib/server/users/service";
 import { buildUserListQuery, parseUserListParams } from "@/lib/server/users/validation";
 import { formatDay } from "@/lib/utils/format-date";
 import { SectionLinks } from "@/components/ui/section-links";
@@ -36,7 +36,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       />
 
       {!result.ok || !result.data ? (
-        <RetryErrorState message={result.error?.message ?? "We couldn't load users. Please try again."} />
+        <RetryErrorState message={result.error?.code === "not_set_up" ? USERS_NOT_SET_UP_MESSAGE : (result.error?.message ?? "We couldn't load users. Please try again.")} />
       ) : (
         <section aria-label="User list" className="flex flex-col gap-4">
           <UserToolbar params={params} />
