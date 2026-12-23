@@ -1344,6 +1344,52 @@ build pass.
 text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
 mentee's problem stats; weekly contests.
 
+## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
+**Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in
+2d772b2). Owner decisions: an under-18 with no academy stays in the product and a Super Admin records
+the guardian's consent ("it is for all"); a timed test resumes after a reload with the time still
+running; AI feedback retries are capped at 3 per attempt; students with no academy keep the Sessions
+tab with an honest empty state; contest names keep reusing the problem-set leaderboard opt-in, with
+clearer wording.
+**Acceptance:** each approved item's fix as written in the audit; §7.0 look; no made-up numbers or
+contacts; AI never a selection verdict; student input survives failures; DB workflow check, unit
+tests, typecheck, lint and production build pass; renderable pages checked at desktop and 375px.
+**Status:**
+- `[x]` Group A — database, consent and safety (items 1, 12, 23, 24, 26): migrations 0048, 0049;
+  0047 seed now 240 questions (12 weeks); Super Admin records consent on `/admin/users/[id]`;
+  `getMyStreak` returns `null` on failure; plain error messages; consent gate on live meetings,
+  chat, GD and interview turns; "Contest questions left" on `/admin/practice`
+- `[x]` Group B — Home, Practice centre, weekly contest (items 6, 7, 8, 9, 11, 13, 14, 15, 18, 19,
+  25): primary button size; Home step order; honest stats; live contest card; contest answer saving,
+  finish confirm, focus and announcements; start progress; stacked ranking on phones; opt-in wording
+- `[x]` Group C — practice tasks and test runners (items 3, 4, 5, 17, 21, 22): right/wrong answers;
+  drafts on the device with Resume (time keeps running) and a leave-page guard; per-question bank
+  saves; bank heading, resume point and end card; time announcer; SDT/SRT label
+- `[x]` Group D — Sessions, Assessments, Progress for students with no academy (item 16)
+- `[x]` Group F — AI feedback retry (item 10): migration 0050, Try again (3 per attempt), failure
+  notification, "Still preparing" with Check again
+- `[x]` Group G — selected chip shown by border, tint, weight and a check icon (item 20)
+- `[x]` DB workflow check 604 passed; app 1,195 passed; typecheck, lint, production build clean
+- `[ ]` Checked as a real signed-in student, mentor and Super Admin against Supabase (hosted project
+  paused; 0045–0050 not applied)
+- `[ ]` Applied to the hosted database (`supabase/catchup/production_catchup_0005_0050.sql`)
+**Not yet (follow-ups):**
+- `components/consent/dob-form.tsx` still says "your academy can correct it"; should say "your
+  academy or the EliteCadet team". `app/(public)/privacy/page.tsx` should say the EliteCadet team
+  records consent for students with no academy (it also still has the grievance-officer
+  placeholders). `components/consent/consent-panel.tsx` copy says "Academy Admin".
+- Lecturette, GPE, diagnostic and mock interview/conference drafts use `sessionStorage` (survive a
+  reload, not a closed tab): pass the user id from those pages so they can use `localStorage`.
+- `hooks/use-countdown.ts` counts with `setTimeout`, so a background tab can run slow until a reload
+  corrects the clock from `startedAt`. The leave guard uses `window.confirm()`, not an in-app dialog.
+- Interview, diagnostic and GD feedback reads select only `status`, so they show no Try again yet;
+  widen those selects and the 0050 failure trigger. A dedicated `ai_feedback_failed` notification
+  kind; `types/ai.ts` `retry` field on the `unavailable` state.
+- Progress stat cards still show to students with no academy (`components/progress/progress-views.tsx`).
+- `components/auth/signup-form.tsx` wraps the chips in `role="radiogroup"` while the chips are
+  toggle buttons; inline chips elsewhere still use `rounded-pill` and `sm:min-h-0`.
+- Contest ranking wording says "score and rank"; it also shows time taken.
+
 ## T121 — Weekly contest (owner request 2026-12-23) — P1 — `[-]`
 **Spec:** `specs.md` §8a.4j. A timed, ranked weekly OIR contest on top of the problem set.
 **Acceptance:** as in §8a.4j, plus: database checks for answer hiding, one attempt, the deadline,

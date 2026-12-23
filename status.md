@@ -2659,6 +2659,70 @@ What changed:
 Next task:
 - Owner decisions in the audit report (consent for minors with no academy first), then the approved fix groups
 
+Date: 2026-12-24
+Task: T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24)
+Status: Built and VERIFIED offline (Postgres 17 DB workflow check, unit tests, typecheck, lint,
+        production build; public pages and the sample practice/contest page checked in the browser at
+        1280px and 375px). UNVERIFIED as a real signed-in user: the hosted Supabase project is paused,
+        so every signed-in page redirects to login; 0045–0050 are not applied to the hosted database
+
+Decisions (owner, 2026-12-24):
+- Consent for an under-18 with no academy: the platform is for every aspirant, academy or not ("it is
+  for all"). Such students stay in the product; every active Super Admin is notified and a Super
+  Admin records the guardian's consent with the existing ConsentPanel on `/admin/users/[id]`. The
+  consent gate is unchanged. Recorded in `specs.md` §8a.3d
+- Timed tests after a reload: Resume with the time still running, never a fresh timer
+- AI feedback retries: at most 3 per attempt
+- Students with no academy keep the Sessions tab, with an honest empty state
+- Contest names keep reusing the problem-set leaderboard opt-in, with clearer wording (no new table)
+
+What changed:
+- Consent and safety: `0048_consent_no_academy.sql` (Super Admins notified for no-academy minors; a
+  new academy's admins notified when a waiting student joins; the student told who recorded it);
+  `0049_consent_gate_live_and_turns.sql` (consent checked for live-meeting join, meeting chat, GD and
+  AI interview turns; `contest_questions_left()`); the server checks consent before minting a
+  LiveKit token; consent page says who was told, with Check again, "Wrong date of birth?" and Sign out
+- `mapDbError` (`lib/server/users/service.ts`): never shows SQL file names; consent refusals become
+  one plain sentence linking to `/onboarding/consent`; `getMyStreak` returns `null` when it can't load
+- Weekly contest: 240 original questions (12 weeks) in 0047 (rows 1–60 unchanged; no repeated coded
+  word); "Contest questions left: N weeks" on `/admin/practice`; per-question answer saving with
+  retry, finish confirm that takes focus, question scroll and focus after a jump, spoken time warnings;
+  Start shows "Starting…"; only consent refusals show the consent message; ranking stacked below
+  `sm`; opt-in wording says contest score and rank are shown too
+- Home and Practice: Today steps start with set-up and the starting-point check, then a session today,
+  then the contest; no duplicate session step; failed numbers show "—" with a retry, never 0 or "all
+  done"; problems solved instead of mentor numbers for students with no academy; a live contest gets a
+  warm card under Up next (the only filled button); `primary` button size
+- Practice tasks: right/wrong options marked in words; drafts kept on the device with Resume (time
+  keeps running) and a leave-page guard; bank answers saved per question so newer text wins; bank
+  heading, resume at the first unanswered item and an end card with the next step; screen readers hear
+  time only at 5 min, 1 min, 10 s and time's up; SDT/SRT answer box labelled
+- AI feedback: `0050_ai_feedback_retry.sql` (`retry_my_ai_feedback`, 3 per attempt, failure
+  notification); Try again on failed psychology, Lecturette and GPE feedback; "Still preparing" with
+  Check again when polling stops
+- Students with no academy: honest Sessions and Assessments empty states; Progress shows a retry when
+  readiness fails to load
+- Selected chips: border, tint, weight and a check icon, 44px, control radius
+- `supabase/tests/workflow-check.sql`: sections 30–33; `supabase/catchup/production_catchup_0005_0050.sql`
+  replaces the 0047 file
+
+Tests:
+- DB workflow check (Postgres 17, all 50 migrations): ALL CHECKS PASSED, 604 passes
+- App: 1,195 tests passed, 1 skipped (131 files passed, 1 skipped); typecheck clean; lint clean; production build compiles
+
+What remains:
+- Click through as a real student, mentor and Super Admin once the hosted project is restored and
+  0045–0050 are applied
+- Follow-ups listed under T122 in `task.md` (dob-form and privacy wording, sessionStorage drafts,
+  background-tab clock, Try again for interview/diagnostic/GD feedback, Progress stat cards for
+  students with no academy, chip semantics and radius elsewhere)
+
+Blocker:
+- Hosted Supabase project paused (signed-in pages can't render)
+
+Next task:
+- Restore the hosted project, apply the catch-up SQL, then the T122 follow-ups
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured
