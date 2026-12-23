@@ -12,6 +12,8 @@
 --  * Leaderboard: opt-in, first name only. A solve after revealing the solution never counts.
 --  * Nothing existing changes for other banks. Every question below was written for EliteCadet
 --    (scripts/content/generate_oir_problems.py checks every computed answer).
+--  * Safe to run again: every object is created with if-not-exists or dropped and recreated
+--    identically, and the seed skips problems that already exist.
 
 -- ---------------------------------------------------------------------------
 -- Difficulty, tags and the problem-set flag
@@ -116,25 +118,35 @@ alter table public.problem_reveals enable row level security;
 alter table public.problem_leaderboard_optins enable row level security;
 
 -- Submissions and reveals are written only by problem_submit() / problem_reveal().
+drop policy if exists "problem_submissions_own_read" on public.problem_submissions;
 create policy "problem_submissions_own_read" on public.problem_submissions for select using (student_id = auth.uid());
+drop policy if exists "problem_submissions_mentor_read" on public.problem_submissions;
 create policy "problem_submissions_mentor_read" on public.problem_submissions for select using (public.is_my_mentee(student_id));
 revoke insert, update, delete on public.problem_submissions from authenticated, anon;
 
+drop policy if exists "problem_reveals_own_read" on public.problem_reveals;
 create policy "problem_reveals_own_read" on public.problem_reveals for select using (student_id = auth.uid());
+drop policy if exists "problem_reveals_mentor_read" on public.problem_reveals;
 create policy "problem_reveals_mentor_read" on public.problem_reveals for select using (public.is_my_mentee(student_id));
 revoke insert, update, delete on public.problem_reveals from authenticated, anon;
 
+drop policy if exists "problem_optins_own_read" on public.problem_leaderboard_optins;
 create policy "problem_optins_own_read" on public.problem_leaderboard_optins for select using (student_id = auth.uid());
+drop policy if exists "problem_optins_own_insert" on public.problem_leaderboard_optins;
 create policy "problem_optins_own_insert" on public.problem_leaderboard_optins
   for insert with check (student_id = auth.uid() and public.current_user_role() = 'student');
+drop policy if exists "problem_optins_own_delete" on public.problem_leaderboard_optins;
 create policy "problem_optins_own_delete" on public.problem_leaderboard_optins for delete using (student_id = auth.uid());
 revoke update on public.problem_leaderboard_optins from authenticated, anon;
 
 -- Under-18s without recorded guardian consent can't submit, reveal or join the leaderboard (0037).
+drop trigger if exists consent_gate on public.problem_submissions;
 create trigger consent_gate before insert or update on public.problem_submissions
   for each row execute function public.require_student_consent('student_id');
+drop trigger if exists consent_gate on public.problem_reveals;
 create trigger consent_gate before insert or update on public.problem_reveals
   for each row execute function public.require_student_consent('student_id');
+drop trigger if exists consent_gate on public.problem_leaderboard_optins;
 create trigger consent_gate before insert or update on public.problem_leaderboard_optins
   for each row execute function public.require_student_consent('student_id');
 
