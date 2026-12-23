@@ -5,17 +5,30 @@
 
 import { getActor } from "@/lib/server/auth/guard";
 import { isKey } from "@/lib/server/practice/validation";
-import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
+import { mapDbError, type ServiceErrorCode } from "@/lib/server/users/service";
 import { createClient } from "@/lib/supabase/server";
 import type { ContestEntry, ContestQuestion, ContestRankingRow, ContestSheet, ContestState, ContestSummary } from "@/types/contests";
 import type { ProblemOption } from "@/types/problems";
 
-type Code = "validation_error" | "not_found" | "unauthorized" | "server_error";
-const fail = <T>(code: Code, message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
+/**
+ * The shared codes plus one of the contest's own: "consent_required", when the database refuses an
+ * under-18 student whose guardian's consent isn't recorded, so the page can say exactly that
+ * instead of treating every refusal as a consent problem (audit item 9).
+ */
+export type ContestErrorCode = ServiceErrorCode | "consent_required";
+export interface ContestResult<T> {
+  ok: boolean;
+  data?: T;
+  error?: { code: ContestErrorCode; message: string };
+}
+type ServiceResult<T> = ContestResult<T>;
+const fail = <T>(code: ContestErrorCode, message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
 type Row = Record<string, unknown>;
 type DbError = { code?: string; message?: string };
 
 const NO_CONTEST = "That contest isn't available.";
+/** Said to an under-18 student until a parent's or guardian's consent is recorded (no academy is promised). */
+export const CONSENT_MESSAGE = "Your parent or guardian's consent needs to be recorded first.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const obj = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
@@ -105,7 +118,7 @@ export function mapContestError<T>(error: DbError, fallback: string): ServiceRes
     case "23514":
       return fail("validation_error", "Pick one of the options shown.");
     case "42501":
-      return fail("unauthorized", error.message?.includes("consent") ? "Your academy needs to record your parent or guardian's consent first." : "Only a student can take part in a contest.");
+      return error.message?.includes("consent") ? fail("consent_required", CONSENT_MESSAGE) : fail("unauthorized", "Only a student can take part in a contest.");
     default:
       return mapDbError(error, fallback);
   }
@@ -177,7 +190,7 @@ export async function answerContest(id: string, key: string, optionId: string): 
   if (typeof optionId !== "string" || optionId.length < 1 || optionId.length > 80) return fail("validation_error", "Pick one of the options shown.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("contest_answer", { p_contest: id, p_key: key, p_option: optionId });
-  if (error) return mapContestError(error, "We couldn't save that answer. Your choice is still selected — please try again.");
+  if (error) return mapContestError(error, "We couldn't save that answer. Please tap it again.");
   return { ok: true, data: { answered: int(obj(data)?.answered) ?? 0 } };
 }
 

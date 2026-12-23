@@ -27,6 +27,8 @@ describe("contest format helpers", () => {
     expect(clock(1800)).toBe("30:00");
     expect(clock(3725)).toBe("1:02:05");
     expect(clock(-5)).toBe("0:00");
+    // Ranking times use the compact clock form so they stay on one line at 375px.
+    expect(clock(1104)).toBe("18:24");
     expect(duration(1312)).toBe("21 min 52 s");
     expect(duration(42)).toBe("42 s");
   });
@@ -89,7 +91,11 @@ describe("contest service", () => {
     expect(mapContestError({ code: "EC408" }, "x").error?.message).toMatch(/Time's up/);
     expect(mapContestError({ code: "EC425" }, "x").error?.message).toMatch(/isn't open/);
     expect(mapContestError({ code: "P0002" }, "x").error?.code).toBe("not_found");
-    expect(mapContestError({ code: "42501", message: "guardian consent is needed" }, "x").error?.message).toMatch(/consent/);
+    const consent = mapContestError({ code: "42501", message: "guardian consent is needed" }, "x");
+    expect(consent.error).toEqual({ code: "consent_required", message: "Your parent or guardian's consent needs to be recorded first." });
+    expect(consent.error?.message).not.toMatch(/academy/i);
+    // Any other refusal is not a consent problem.
+    expect(mapContestError({ code: "42501", message: "permission denied" }, "x").error?.code).toBe("unauthorized");
   });
 
   it("refuses callers who aren't signed in or aren't students", async () => {
