@@ -183,3 +183,26 @@ describe("streak", () => {
     expect(await service.getMyStreak(NOW)).toBeNull();
   });
 });
+
+describe("contest question supply", () => {
+  it("is for super admins only", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    expect((await service.getContestSupply()).error?.code).toBe("unauthorized");
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("reports unused questions and the weekly contests they cover", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("super_admin") as never);
+    db.rpc.mockResolvedValue({ data: { unused: 220, perContest: 20, weeks: 11, thisWeekCreated: true }, error: null });
+    expect((await service.getContestSupply()).data).toEqual({ unused: 220, perContest: 20, weeks: 11, thisWeekCreated: true });
+    expect(db.rpc).toHaveBeenCalledWith("contest_questions_left");
+  });
+
+  it("never shows a made-up number when the answer is missing or malformed", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("super_admin") as never);
+    db.rpc.mockResolvedValue({ data: { unused: "lots" }, error: null });
+    expect((await service.getContestSupply()).ok).toBe(false);
+    db.rpc.mockResolvedValue({ data: null, error: { code: "42883", message: "function does not exist" } });
+    expect((await service.getContestSupply()).error?.code).toBe("server_error");
+  });
+});

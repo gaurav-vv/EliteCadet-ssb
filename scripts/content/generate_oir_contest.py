@@ -4,10 +4,14 @@
 Every question is written for EliteCadet; nothing is copied from another site, book or board.
 All of them are computed (series, codes, clocks, dates, directions, ranking, arithmetic), so the
 script works out each answer itself and builds the wrong options around it. It refuses to run if a
-question repeats, or repeats one from the problem set (generate_oir_problems.py).
+question repeats, or repeats one from the problem set (generate_oir_problems.py), or asks for the
+same coded word as another question with only the example word changed.
 
-Contests take 20 questions each, in order: 7 easy, then 9 medium, then 4 hard. The output is the
-INSERT block for supabase/migrations/0047_weekly_contest.sql.
+Contests take 20 questions each, in order: 7 easy, then 9 medium, then 4 hard. The seed covers
+CONTESTS weeks (12, about three months; audit 2026-12-24 item 26). It is built in rounds: the first
+round is the original 3 weeks, unchanged (ct-001 … ct-060), and each later round only adds
+questions after them, so adding weeks never rewrites a question that may already be in use. The
+output is the INSERT block for supabase/migrations/0047_weekly_contest.sql.
 
 Usage:
   python3 -I scripts/content/generate_oir_contest.py > /tmp/contest.sql
@@ -23,7 +27,9 @@ import string
 import sys
 
 BANK = "oir-contest"
-CONTESTS = 3
+CONTESTS = 12
+# Weeks generated in each round. Never change an earlier round: append a new one instead.
+ROUNDS = [3, 9]
 MIX = {"easy": 7, "medium": 9, "hard": 4}
 UP = string.ascii_uppercase
 rng = random.Random(20261223)
@@ -55,8 +61,13 @@ def seq(terms):
     return ", ".join(str(t) for t in terms)
 
 
-def q(prompt, answer, candidates, tags, topic, steps):
-    """A question: the answer plus the first three distinct wrong options from candidates."""
+def q(prompt, answer, candidates, tags, topic, steps, asks=None):
+    """A question: the answer plus the first three distinct wrong options from candidates.
+
+    asks: what the question really asks, when two different prompts can ask the same thing (a code
+    question gives a different example word but asks for the same word in the same code). Defaults
+    to the prompt. Two questions with the same asks never both go in.
+    """
     answer = str(answer)
     wrong = []
     for c in candidates:
@@ -66,7 +77,7 @@ def q(prompt, answer, candidates, tags, topic, steps):
         if len(wrong) == 3:
             break
     assert len(wrong) == 3, ("not enough distinct options", prompt, answer, candidates)
-    return {"prompt": prompt, "answer": answer, "wrong": wrong, "tags": tags, "topic": topic, "steps": steps}
+    return {"prompt": prompt, "answer": answer, "wrong": wrong, "tags": tags, "topic": topic, "steps": steps, "asks": asks or prompt}
 
 
 NS, NS_T = ["number-series"], "Number series: find the rule that links each term to the next"
@@ -130,7 +141,7 @@ def e_percent():
     n = rng.choice([40, 80, 120, 160, 200, 240, 360, 480])
     ans = p * n // 100
     assert p * n % 100 == 0
-    return q(f"What is {p}% of {n}?", ans, [ans + 10, ans - 10, ans * 2], AR, AR_T,
+    return q(f"What is {p}% of {n}?", ans, [ans + 10, ans - 10, ans * 2, ans + 5, ans + 20], AR, AR_T,
              [f"{p}% means {p} out of every 100.", f"{n} × {p} ÷ 100 = {ans}."])
 
 
@@ -189,7 +200,8 @@ def m_code():
     sign = f"{n} forward" if n > 0 else f"{-n} back"
     return q(f"In a code, {w1} is written as {shift(w1, n)}. How is {w2} written in that code?", ans,
              [shift(w2, n + 1), shift(w2, n - 1), shift(w2, n)[::-1], shift(w2, -n)], CD, CD_T,
-             [f"Each letter of {w1} moves {sign} in the alphabet.", f"Moving each letter of {w2} the same way gives {ans}."])
+             [f"Each letter of {w1} moves {sign} in the alphabet.", f"Moving each letter of {w2} the same way gives {ans}."],
+             asks=("code", w2, ans))
 
 
 TRIPLES = [(3, 4, 5), (6, 8, 10), (5, 12, 13), (9, 12, 15), (8, 15, 17), (12, 16, 20)]
@@ -238,7 +250,8 @@ def m_sumcode():
     v1, v2 = sum(pos(c) for c in w1), sum(pos(c) for c in w2)
     return q(f"If {w1} is coded as {v1} (adding the letter positions A=1 … Z=26), what is the code for {w2}?", v2,
              [v2 + 1, v2 - 1, v2 + len(w2), v1], CD, CD_T,
-             [f"{w1}: {' + '.join(str(pos(c)) for c in w1)} = {v1}.", f"{w2}: {' + '.join(str(pos(c)) for c in w2)} = {v2}."])
+             [f"{w1}: {' + '.join(str(pos(c)) for c in w1)} = {v1}.", f"{w2}: {' + '.join(str(pos(c)) for c in w2)} = {v2}."],
+             asks=("letter-sum", w2))
 
 
 # ---------------------------------------------------------------- hard
@@ -286,7 +299,8 @@ def h_revcode():
     ans = shift(w2, n)[::-1]
     return q(f"In a code, {w1} is written as {shift(w1, n)[::-1]}. How is {w2} written in that code?", ans,
              [shift(w2, n), shift(w2, -n)[::-1], shift(w2, n + 1)[::-1]], CD, CD_T,
-             [f"Each letter moves {n} forward, then the word is written backwards.", f"{w2} → {shift(w2, n)} → {ans}."])
+             [f"Each letter moves {n} forward, then the word is written backwards.", f"{w2} → {shift(w2, n)} → {ans}."],
+             asks=("code", w2, ans))
 
 
 FACES = ["north", "east", "south", "west"]
@@ -333,27 +347,43 @@ def problem_set_prompts():
 
 
 def build():
+    assert sum(ROUNDS) == CONTESTS
     seen = problem_set_prompts()
-    pools = {}
-    for level, fns in TEMPLATES.items():
-        need = MIX[level] * CONTESTS
-        out, i, tries = [], 0, 0
-        while len(out) < need:
-            tries += 1
-            assert tries < 5000, f"could not make {need} unique {level} questions"
-            item = fns[i % len(fns)]()
-            i += 1
-            if item["prompt"] in seen:
-                continue
-            seen.add(item["prompt"])
-            item["difficulty"] = level
-            out.append(item)
-        pools[level] = out
+    asked = set()
+    pools = {level: [] for level in TEMPLATES}
+    cursor = {level: 0 for level in TEMPLATES}
+    for weeks in ROUNDS:
+        for level, fns in TEMPLATES.items():
+            need = MIX[level] * weeks
+            out, tries = [], 0
+            while len(out) < need:
+                tries += 1
+                assert tries < 5000, f"could not make {need} unique {level} questions"
+                item = fns[cursor[level] % len(fns)]()
+                cursor[level] += 1
+                if item["prompt"] in seen or item["asks"] in asked:
+                    continue
+                seen.add(item["prompt"])
+                asked.add(item["asks"])
+                item["difficulty"] = level
+                out.append(item)
+            pools[level] += out
     ordered = []
     for c in range(CONTESTS):
         for level in ("easy", "medium", "hard"):
             ordered += pools[level][c * MIX[level]:(c + 1) * MIX[level]]
     return ordered
+
+
+def check(items):
+    """Every question has four distinct options, exactly one of them the computed answer."""
+    assert len(items) == CONTESTS * sum(MIX.values())
+    assert len({it["prompt"] for it in items}) == len(items), "a question repeats"
+    assert len({it["asks"] for it in items}) == len(items), "a question asks the same thing as another"
+    for it in items:
+        labels = [it["answer"]] + it["wrong"]
+        assert len(set(labels)) == 4, ("options repeat", it["prompt"])
+        assert it["answer"] not in it["wrong"], ("the answer is also a wrong option", it["prompt"])
 
 
 def sql_str(s):
@@ -363,6 +393,7 @@ def sql_str(s):
 def main():
     rows = []
     items = build()
+    check(items)
     for n, it in enumerate(items, start=1):
         key = f"ct-{n:03d}"
         labels = [it["answer"]] + it["wrong"]

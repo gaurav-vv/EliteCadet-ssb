@@ -323,6 +323,29 @@ export async function listBanksAdmin(): Promise<ServiceResult<AdminBankSummary[]
   };
 }
 
+/** Weekly contest question supply (0049 contest_questions_left): unused questions and the weekly contests they cover. */
+export interface ContestSupply {
+  unused: number;
+  perContest: number;
+  weeks: number;
+  // Whether this IST week's contest has already taken its questions.
+  thisWeekCreated: boolean;
+}
+
+export async function getContestSupply(): Promise<ServiceResult<ContestSupply>> {
+  if (!(await superAdmin())) return fail("unauthorized", "Only a super admin can edit practice banks.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("contest_questions_left");
+  if (error) return mapDbError(error, "We couldn't count the contest questions left. Please try again.");
+  const r = (data ?? {}) as Row;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+  const unused = num(r.unused);
+  const perContest = num(r.perContest);
+  const weeks = num(r.weeks);
+  if (unused === null || weeks === null || !perContest) return { ok: false, error: { code: "server_error", message: "We couldn't count the contest questions left. Please try again." } };
+  return { ok: true, data: { unused, perContest, weeks, thisWeekCreated: r.thisWeekCreated === true } };
+}
+
 export function toAdminItem(r: Row): AdminPracticeItem {
   return {
     id: r.id as string,

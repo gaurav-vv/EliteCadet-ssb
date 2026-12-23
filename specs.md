@@ -1253,7 +1253,9 @@ Practice → Weekly contest → Start → 20 questions, 30-minute timer → Fini
   bank flagged `contest`, never from the problem set. Each week's contest is created automatically
   from the next 20 questions that haven't been used in a contest; a question is used once. If fewer
   than 20 are left, there is no contest that week and the page says so. The Super Admin adds
-  questions in the existing bank editor.
+  questions in the existing bank editor, and the Practice Banks page shows "Contest questions left:
+  N weeks" (a warning under 4 weeks). The seed holds 240 questions: 12 weeks of 7 easy, 9 medium
+  and 4 hard (audit 2026-12-24 item 26). A contest is still created on the first visit of the week.
 - **During the attempt:** one question at a time ("Question N of 20"), a question map, answers
   saved as they are chosen and changeable until Finish or time-out. The timer runs on the server;
   answers after the deadline are refused.
