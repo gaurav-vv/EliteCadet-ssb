@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, CalendarClock, Medal, Timer, Trophy } from "lucide-react";
+import { StartContestButton } from "@/components/contests/start-contest-button";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListPanel, ListRow } from "@/components/ui/list-panel";
 import { PageSection } from "@/components/ui/page-section";
 import { StatusTag } from "@/components/ui/status-tag";
-import { contestStep, duration, istDateTime, ordinal, secondsLeft, until } from "@/lib/contests/format";
+import { clock, contestStep, duration, istDateTime, ordinal, secondsLeft, until } from "@/lib/contests/format";
 import { startContestAction } from "@/lib/actions/contests";
 import type { ContestRankingRow, ContestSummary } from "@/types/contests";
 
@@ -36,16 +38,33 @@ export function ContestHome({ current, currentError, ranking, past, nowMs, start
         intro="20 OIR questions, 30 minutes, once a week. It opens Saturday morning and closes at the end of Sunday (IST)."
       >
         {startError && (
-          <p role="alert" className="rounded-card border border-hairline bg-surface-base px-4 py-3 text-[14px] text-danger-text">
-            {startError === "consent" ? "Your academy needs to record your parent or guardian's consent before you can take part." : "We couldn't start the contest. It may have just closed — please try again."}
-          </p>
+          <div role="alert" className="flex flex-col gap-1 rounded-card border border-hairline bg-surface-base px-4 py-3 text-[14px]">
+            {startError === "consent" ? (
+              <>
+                <p className="text-danger-text">Your parent or guardian&apos;s consent needs to be recorded before you can take part.</p>
+                <Link href="/onboarding/consent" className="inline-flex min-h-11 w-fit items-center font-medium text-brand-accent hover:underline">
+                  See what&apos;s needed
+                </Link>
+              </>
+            ) : (
+              <p className="text-danger-text">We couldn&apos;t start the contest. It may have just closed — please try again.</p>
+            )}
+          </div>
         )}
         {currentError ? <p className="text-[14px] text-ink-secondary">{currentError}</p> : <NowCard c={current} nowMs={nowMs} />}
       </PageSection>
 
       {current && current.state !== "upcoming" && (
-        <PageSection tone="grey" eyebrow="Ranking" title={current.state === "open" ? "Ranking so far" : "Final ranking"} intro="Ranked by score, then by less time taken. Students on the problem-set leaderboard show their first name; everyone else shows as Cadet.">
+        <PageSection
+          tone="grey"
+          eyebrow="Ranking"
+          title={current.state === "open" ? "Ranking so far" : "Final ranking"}
+          intro="Ranked by score, then by less time taken. If you joined the problem-set leaderboard, everyone sees your first name with your contest score and rank. Everyone else shows as Cadet."
+        >
           <Ranking rows={ranking} />
+          <Link href="/student/practice/problems/leaderboard" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-brand-accent no-underline hover:underline">
+            Choose whether your name shows <ArrowRight aria-hidden="true" size={15} />
+          </Link>
         </PageSection>
       )}
 
@@ -155,16 +174,12 @@ function NowCard({ c, nowMs }: { c: ContestSummary | null; nowMs: number }) {
               : `You've answered ${c.entry?.answered ?? 0} of ${c.questionCount}. Your answers are saved.`}
           </p>
           {step === "start" ? (
-            <form action={startContestAction}>
+            <form action={startContestAction} className="flex flex-col">
               <input type="hidden" name="contestId" value={c.id} />
-              <button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-button bg-brand-accent px-5 text-[15px] font-semibold text-white hover:opacity-90">
-                Start the contest <ArrowRight aria-hidden="true" size={16} />
-              </button>
+              <StartContestButton />
             </form>
           ) : (
-            <Link href={`${BASE}/${c.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-button bg-brand-accent px-5 text-[15px] font-semibold text-white no-underline hover:opacity-90">
-              Resume <ArrowRight aria-hidden="true" size={16} />
-            </Link>
+            <PrimaryLink href={`${BASE}/${c.id}`}>Resume</PrimaryLink>
           )}
         </div>
         {step === "start" && <Rules c={c} />}
@@ -178,9 +193,7 @@ function NowCard({ c, nowMs }: { c: ContestSummary | null; nowMs: number }) {
       <div className="flex flex-col gap-3 rounded-card border border-hairline bg-surface-base p-5">
         <p className="text-[16px] font-semibold text-ink">This contest has closed</p>
         <p className="text-[14px] text-ink-secondary">You didn&apos;t take part this time. The questions and worked solutions are open to everyone now.</p>
-        <Link href={`${BASE}/${c.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-button bg-brand-accent px-5 text-[15px] font-semibold text-white no-underline hover:opacity-90">
-          Review the questions <ArrowRight aria-hidden="true" size={16} />
-        </Link>
+        <PrimaryLink href={`${BASE}/${c.id}`}>Review the questions</PrimaryLink>
       </div>
     );
   }
@@ -197,11 +210,20 @@ function NowCard({ c, nowMs }: { c: ContestSummary | null; nowMs: number }) {
           <StatusTag label="Finished" tone="success" /> Answers and solutions open when the contest closes, {istDateTime(c.endsAt)} IST.
         </p>
       ) : (
-        <Link href={`${BASE}/${c.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-button bg-brand-accent px-5 text-[15px] font-semibold text-white no-underline hover:opacity-90">
-          Review your answers <ArrowRight aria-hidden="true" size={16} />
-        </Link>
+        <PrimaryLink href={`${BASE}/${c.id}`}>Review your answers</PrimaryLink>
       )}
     </div>
+  );
+}
+
+/** The screen's one filled action, as a link (audit item 18). */
+function PrimaryLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Button asChild size="primary" className="w-fit no-underline">
+      <Link href={href}>
+        {children} <ArrowRight aria-hidden="true" size={16} />
+      </Link>
+    </Button>
   );
 }
 
@@ -227,39 +249,73 @@ function Ranking({ rows }: { rows?: ContestRankingRow[] }) {
     );
   }
   return (
-    <div className="overflow-hidden rounded-card border border-hairline bg-white">
-      <table className="w-full text-left text-[14px]">
-        <caption className="sr-only">Contest ranking</caption>
-        <thead className="bg-surface-base text-[11px] tracking-[0.04em] text-ink-secondary uppercase">
-          <tr>
-            <th scope="col" className="px-4 py-2.5 font-semibold">
-              Rank
-            </th>
-            <th scope="col" className="px-4 py-2.5 font-semibold">
-              Name
-            </th>
-            <th scope="col" className="px-4 py-2.5 text-right font-semibold">
-              Score
-            </th>
-            <th scope="col" className="px-4 py-2.5 text-right font-semibold">
-              Time
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-hairline">
-          {rows.map((r) => (
-            <tr key={`${r.rank}-${r.isMe}`} data-selected={r.isMe || undefined} className="row-hover-tint">
-              <td className="px-4 py-3 font-medium text-ink tabular-nums">{ordinal(r.rank)}</td>
-              <td className="px-4 py-3 text-ink">
-                {r.name}
-                {r.isMe && <span className="ml-2 text-[12px] font-semibold text-brand-accent">You</span>}
-              </td>
-              <td className="px-4 py-3 text-right font-medium text-ink tabular-nums">{r.score}</td>
-              <td className="px-4 py-3 text-right text-ink-secondary tabular-nums">{duration(r.seconds)}</td>
+    <>
+      {/* Phones: one stacked row per student (AGENTS.md §7.9: no table below 900px that can clip). */}
+      <ol aria-label="Contest ranking" className="divide-y divide-hairline overflow-hidden rounded-card border border-hairline bg-white sm:hidden">
+        {rows.map((r) => (
+          <li key={`${r.rank}-${r.isMe}`} data-selected={r.isMe || undefined} className="row-hover-tint flex flex-col gap-0.5 px-4 py-3">
+            <span className="flex min-w-0 items-baseline gap-2 text-[15px] text-ink">
+              <span className="font-medium tabular-nums">{ordinal(r.rank)}</span>
+              <span aria-hidden="true" className="text-ink-secondary">
+                ·
+              </span>
+              <span className="min-w-0 truncate">{r.name}</span>
+              {r.isMe && <span className="shrink-0 text-[12px] font-semibold text-brand-accent">You</span>}
+            </span>
+            <span className="text-[13px] text-ink-secondary">
+              Score <span className="font-medium text-ink tabular-nums">{r.score}</span> · Time <Time seconds={r.seconds} />
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="hidden overflow-x-auto rounded-card border border-hairline bg-white sm:block">
+        <table className="w-full text-left text-[14px]">
+          <caption className="sr-only">Contest ranking</caption>
+          <thead className="bg-surface-base text-[11px] tracking-[0.04em] text-ink-secondary uppercase">
+            <tr>
+              <th scope="col" className="px-4 py-2.5 font-semibold">
+                Rank
+              </th>
+              <th scope="col" className="px-4 py-2.5 font-semibold">
+                Name
+              </th>
+              <th scope="col" className="px-4 py-2.5 text-right font-semibold">
+                Score
+              </th>
+              <th scope="col" className="px-4 py-2.5 text-right font-semibold">
+                Time
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-hairline">
+            {rows.map((r) => (
+              <tr key={`${r.rank}-${r.isMe}`} data-selected={r.isMe || undefined} className="row-hover-tint">
+                <td className="px-4 py-3 font-medium text-ink tabular-nums">{ordinal(r.rank)}</td>
+                <td className="px-4 py-3 text-ink">
+                  {r.name}
+                  {r.isMe && <span className="ml-2 text-[12px] font-semibold text-brand-accent">You</span>}
+                </td>
+                <td className="px-4 py-3 text-right font-medium text-ink tabular-nums">{r.score}</td>
+                <td className="px-4 py-3 text-right whitespace-nowrap text-ink-secondary">
+                  <Time seconds={r.seconds} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** Time taken on one line ("18:24"), with the words for screen readers ("18 min 24 s"). */
+function Time({ seconds }: { seconds: number }) {
+  return (
+    <>
+      <span aria-hidden="true" className="whitespace-nowrap tabular-nums">
+        {clock(seconds)}
+      </span>
+      <span className="sr-only">{duration(seconds)}</span>
+    </>
   );
 }
