@@ -1,8 +1,11 @@
 import { Clock, Info, Sparkles, UserCheck } from "lucide-react";
+import { RetryFeedback } from "@/components/practice/ai-feedback-retry";
 import { AiReviewForm } from "@/components/practice/ai-review-form";
+import { StillPreparing } from "@/components/practice/pending-refresh";
 import { StatusBadge } from "@/components/academy/shared/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { AiConfidence, AiEvaluation, AiFeedbackState, AiRating, AiReviewVerdict } from "@/types/ai";
+import type { AiFeedbackViewState } from "@/lib/server/ai/feedback";
+import type { AiConfidence, AiEvaluation, AiRating, AiReviewVerdict } from "@/types/ai";
 import type { DashboardTone } from "@/types/academy";
 
 // One way to show an AI practice evaluation everywhere (student and mentor).
@@ -115,23 +118,53 @@ function Evaluation({ e, audience, reviewable }: { e: AiEvaluation; audience: "s
   );
 }
 
+// Feedback that failed for good. The student can ask again (up to 3 times per
+// attempt, 0050) when the read knew which job it was; the answers are always saved.
+function Unavailable({ state, audience }: { state: Extract<AiFeedbackViewState, { status: "unavailable" }>; audience: "student" | "mentor" }) {
+  const retry = audience === "student" && "retry" in state ? state.retry : null;
+  if (retry && retry.triesLeft > 0) {
+    return (
+      <div className="glass-regular rounded-card">
+        <EmptyState
+          icon={<Info aria-hidden="true" size={22} />}
+          title="We couldn't prepare feedback this time"
+          description="Your answers are saved. Tap Try again and we'll prepare it again."
+          action={<RetryFeedback jobId={retry.jobId} triesLeft={retry.triesLeft} />}
+        />
+      </div>
+    );
+  }
+  const description =
+    audience === "mentor"
+      ? "The answers are saved; review them yourself below."
+      : retry
+        ? "Your answers are saved. We tried several times and couldn't prepare it. Keep practising: each new attempt gets its own feedback."
+        : "Your answers are saved. Keep practising: each new attempt gets its own feedback.";
+  return (
+    <div className="glass-regular rounded-card">
+      <EmptyState icon={<Info aria-hidden="true" size={22} />} title="AI feedback isn't available for this attempt" description={description} />
+    </div>
+  );
+}
+
 /** `reviewable`: the viewer is the student's mentor and may review the AI's evaluation. */
-export function AiFeedbackView({ state, audience = "student", reviewable = false }: { state: AiFeedbackState; audience?: "student" | "mentor"; reviewable?: boolean }) {
+export function AiFeedbackView({ state, audience = "student", reviewable = false }: { state: AiFeedbackViewState; audience?: "student" | "mentor"; reviewable?: boolean }) {
   switch (state.status) {
     case "ready":
       return <Evaluation e={state.evaluation} audience={audience} reviewable={reviewable && audience === "mentor"} />;
     case "pending":
       return (
         <div className="glass-regular rounded-card" role="status">
-          <EmptyState icon={<Clock aria-hidden="true" size={22} />} title="Feedback is being prepared" description={audience === "student" ? "Your answers are saved. This usually takes a minute; you'll get a notification when it's ready." : "The student's answers are saved; AI feedback is on its way."} />
+          <EmptyState
+            icon={<Clock aria-hidden="true" size={22} />}
+            title="Feedback is being prepared"
+            description={audience === "student" ? "Your answers are saved. This usually takes a minute; you'll get a notification when it's ready." : "The student's answers are saved; AI feedback is on its way."}
+            action={<StillPreparing />}
+          />
         </div>
       );
     case "unavailable":
-      return (
-        <div className="glass-regular rounded-card">
-          <EmptyState icon={<Info aria-hidden="true" size={22} />} title="AI feedback isn't available for this attempt" description={audience === "student" ? "Your answers are saved and your mentor can still review them." : "The answers are saved; review them yourself below."} />
-        </div>
-      );
+      return <Unavailable state={state} audience={audience} />;
     default:
       return (
         <div className="glass-regular rounded-card">

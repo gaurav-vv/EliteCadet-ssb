@@ -1,6 +1,7 @@
-// AI feedback on psychology practice (T102). Reads only: evaluations are
-// written by the worker (0017/0018). The student sees their own; a mentor sees
-// a mentee's (getMyMentee scope + RLS). Academy admins never see feedback text.
+// AI feedback on psychology practice (T102). Evaluations are written by the
+// worker (0017/0018). The student sees their own; a mentor sees a mentee's
+// (getMyMentee scope + RLS). Academy admins never see feedback text. The only
+// write here is a student asking for failed feedback again (0050).
 
 import { getMyMentee } from "@/lib/server/academy-people/service";
 import { getActor } from "@/lib/server/auth/guard";
@@ -17,7 +18,7 @@ const EVALUATED: Test[] = [...TESTS, "lecturette", "gpe"];
 const RATINGS: AiRating[] = ["needs_attention", "developing", "strong"];
 const LEVELS: AiConfidence[] = ["low", "medium", "high"];
 const NOT_FOUND = "That practice attempt isn't available.";
-const fail = <T>(code: "unauthorized" | "not_found", message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
+const fail = <T>(code: "unauthorized" | "not_found" | "validation_error", message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
 
 const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const isTest = (v: unknown): v is Test => typeof v === "string" && (EVALUATED as string[]).includes(v);
@@ -63,11 +64,30 @@ export function toEvaluation(row: Row): AiEvaluation | null {
   };
 }
 
-export function feedbackState(job: Row | undefined, evaluation: Row | undefined): AiFeedbackState {
+/** A student may ask for failed feedback again this many times per attempt (0050 enforces it). */
+export const MAX_FEEDBACK_RETRIES = 3;
+
+/** Present when the job read included its id and retry count (practice attempts do). */
+export interface AiFeedbackRetry {
+  jobId: string;
+  triesLeft: number;
+}
+
+/**
+ * AiFeedbackState plus, when feedback failed for good, what the student can do
+ * about it. Assignable to AiFeedbackState, so every existing consumer keeps working.
+ */
+export type AiFeedbackViewState = AiFeedbackState | { status: "unavailable"; retry: AiFeedbackRetry | null };
+
+export function feedbackState(job: Row | undefined, evaluation: Row | undefined): AiFeedbackViewState {
   const parsed = evaluation ? toEvaluation(evaluation) : null;
   if (parsed) return { status: "ready", evaluation: parsed };
   if (!job) return { status: "none" };
-  return job.status === "dead" || (job.status === "succeeded" && !parsed) ? { status: "unavailable" } : { status: "pending" };
+  if (job.status === "succeeded") return { status: "unavailable" }; // stored but unreadable: can't be re-run
+  if (job.status !== "dead") return { status: "pending" };
+  // Only a dead job can be queued again, and only if this read knows which job it is.
+  if (typeof job.id !== "string" || typeof job.student_retries !== "number") return { status: "unavailable" };
+  return { status: "unavailable", retry: { jobId: job.id, triesLeft: Math.max(0, MAX_FEEDBACK_RETRIES - job.student_retries) } };
 }
 
 function itemsFrom(job: Row | undefined): { prompt: string; response: string }[] | null {
@@ -83,7 +103,7 @@ async function loadAttempt(attemptId: string, studentId: string): Promise<Servic
   if (!attempt || attempt.mode !== "test" || !isTest(attempt.bank_slug)) return fail("not_found", NOT_FOUND);
 
   const [jobs, evaluations] = await Promise.all([
-    supabase.from("ai_jobs").select("status, input").eq("subject_type", "practice_attempt").eq("subject_id", attemptId).order("created_at", { ascending: false }).limit(1),
+    supabase.from("ai_jobs").select("id, status, input, student_retries").eq("subject_type", "practice_attempt").eq("subject_id", attemptId).order("created_at", { ascending: false }).limit(1),
     supabase.from("ai_evaluations").select(EVAL_COLUMNS).eq("subject_type", "practice_attempt").eq("subject_id", attemptId).order("created_at", { ascending: false }).limit(1),
   ]);
   const failed = jobs.error ?? evaluations.error;
@@ -119,6 +139,29 @@ export async function getMenteePsychologyAttempt(studentId: string, attemptId: s
   const scope = await getMyMentee(studentId); // "not found" unless in this mentor's batches
   if (!scope.ok) return scope as ServiceResult<never>;
   return loadAttempt(attemptId, studentId);
+}
+
+const RETRY_NOT_FOUND = "That feedback isn't available.";
+
+/**
+ * The student asks for feedback that failed to be prepared again. The database
+ * checks they own it, that consent is in place and that they have tries left.
+ * Their answers were stored before the job existed, so nothing is lost either way.
+ */
+export async function retryMyFeedback(jobId: string): Promise<ServiceResult<{ status: "queued" | "pending" }>> {
+  const me = await getActor();
+  if (!me || me.profile.role !== "student") return fail("unauthorized", "Only a student can ask for their feedback again.");
+  if (!isUuid(jobId)) return fail("not_found", RETRY_NOT_FOUND);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("retry_my_ai_feedback", { p_job: jobId });
+  if (error) {
+    if (error.code === "54000") return fail("validation_error", `You've already tried ${MAX_FEEDBACK_RETRIES} times for this attempt. Your answers are saved.`);
+    if (error.code === "23514") return fail("validation_error", "This feedback can't be prepared again. Your answers are saved.");
+    // Not theirs / unknown job: one plain answer. A consent refusal gets the shared consent message.
+    if (error.code === "42501" && !/consent/i.test(error.message ?? "")) return fail("not_found", RETRY_NOT_FOUND);
+    return mapDbError(error, "We couldn't try again just now. Please check your connection and tap Try again.");
+  }
+  return { ok: true, data: { status: data === "pending" ? "pending" : "queued" } };
 }
 
 export async function getMyPsychologyHistory(limit = 20, banks: Test[] = TESTS): Promise<ServiceResult<PsychologyAttemptSummary[]>> {
