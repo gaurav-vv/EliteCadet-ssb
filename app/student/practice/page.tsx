@@ -73,6 +73,16 @@ export default async function PracticePage() {
           ))}
         </ListPanel>
       </PageSection>
+
+      <PageSection tone="grey" eyebrow="Compete" title="Problem set" intro="Original OIR reasoning questions, one at a time, with worked solutions and an optional leaderboard.">
+        <Link href="/student/practice/problems" className="flex items-center justify-between gap-3 rounded-card border border-hairline bg-white p-5 no-underline hover:bg-surface-base">
+          <span className="flex flex-col gap-0.5">
+            <span className="font-semibold text-ink">Open the problem set</span>
+            <span className="text-[13px] text-ink-secondary">Easy, medium and hard questions on series, coding, directions and more</span>
+          </span>
+          <ArrowRight aria-hidden="true" size={16} className="shrink-0 text-ink-secondary" />
+        </Link>
+      </PageSection>
     </div>
   );
 }

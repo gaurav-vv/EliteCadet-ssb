@@ -340,6 +340,7 @@ Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
 | 2026-10-25 | Resources category tags use soft per-category tints (the text label is always present), as in resources_ref.png | User asked to reproduce the reference closely; status/category is never colour-only. Deviation from AGENTS.md §7.1 limited to these tags |
 | 2026-10-25 | ~~Resource covers are illustrations (SVG)~~ — superseded the same day: each article has its own real photograph from Wikimedia Commons (public domain, CC0, CC BY-SA or GODL-India) showing objects or environments only — no people, faces, hands or human figures (user request, 2026-10-25), stored in public/images/resources/ with attribution in lib/content/resources/photos.ts, shown on the article page and in "Photo credits" on /student/resources. "Popular Resources" stays an editor's-picks list | User asked for genuine photographs instead of illustrations. Commons gives machine-verifiable licence and author data; Unsplash was unreachable from this network and Pexels blocks automated access. No readership data, so no popularity claims |
 | 2026-10-25 | One appearance per resource per screen: Featured is excluded from the list below it, Popular picks never overlap Featured, Related skips previous/next, official-link blocks are not repeated across articles | User asked to remove duplicated entries and repeated information while keeping one canonical record and URL per resource |
+| 2026-12-23 | **Problem set (T119): LeetCode-style OIR practice inside Practice, original questions only, opt-in platform leaderboard.** No new top tab (§7.0 keeps 5). Problem-set items are hidden from direct reads; students get them through `problem_*` functions that return the answer and solution only after a solve or a reveal. A solve after the solution never ranks. The leaderboard crosses academies but shows only first names of students who opted in, and the consent gate blocks under-18s without guardian consent | Owner request and choices 2026-12-23; owner declined copying other sites' sets ("Write original questions"); `docs/ssb-library-stage1-research-report.md` (no official question bank exists); AGENTS.md §10 (isolation: only opted-in first names cross academies) |
 
 ---
 
@@ -2601,6 +2602,21 @@ What changed:
 
 Next task:
 - T100 when keys arrive; otherwise the next Phase 2 item by owner priority
+
+Date: 2026-12-23
+Task: T119 — Problem set (competitive OIR practice)
+Status: Built. Database checks and unit tests pass; pages checked in the browser with sample data (desktop and mobile, no overflow, no console errors). NOT yet run against a real Supabase project (no local Docker; 0046 is not applied to the hosted database)
+
+What changed:
+- `supabase/migrations/0046_problem_set.sql`: `practice_items.difficulty` and `tags`; `practice_banks.problem_set`; bank `oir-problems` with 117 original OIR questions (45 easy, 52 medium, 20 hard; 12 topics) and worked solutions; `problem_submissions`, `problem_reveals`, `problem_leaderboard_optins`; functions `problem_list`, `problem_get`, `problem_submit`, `problem_reveal`, `problem_stats`, `problem_leaderboard`; consent gate on the new tables
+- `scripts/content/generate_oir_problems.py`: writes the seed and checks every computed answer (series, codes, clocks, dates, directions, arithmetic)
+- Pages: `/student/practice/problems` (list with filters, today's problem, stats, 12-week activity), `/student/practice/problems/[key]` (answer, retry, solution), `/student/practice/problems/leaderboard` (opt-in, this week / all time); a "Problem set" section at the end of Practice
+- `supabase/tests/workflow-check.sql`: 40 problem-set checks; also fixed four seed-count checks that 0045 had left stale (11 original banks 311, lecturette 40, GPE 8, GD 20)
+- `supabase/catchup/production_catchup_0005_0046.sql` regenerated (was stale at 0044)
+- Tests: DB workflow check 506 passed (Postgres 17); app 1,074 passed; typecheck, lint and build clean
+
+Next task:
+- Apply 0045 and 0046 to the hosted database and click through as a real student; mentor review of the questions; Super Admin fields for difficulty and tags
 
 ## 14. North Star
 

@@ -240,9 +240,9 @@ select id as "TAT1" from public.practice_items where bank_slug = 'tat' and key =
 select id as "OIRT1" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-1' \gset
 select correct_option_id as "OIRT1_OK" from public.practice_items where id = :'OIRT1' \gset
 select id as "OIRT2" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-2' \gset
-select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%' and bank_slug not in ('lecturette', 'gpe', 'gd')), 209, 'seed: 209 practice questions in 11 banks');
-select t.eq((select count(*) from public.practice_items where bank_slug = 'lecturette' and key ~ '^lec-[emh]-'), 24, 'seed: 24 Lecturette topics across three levels');
-select t.eq((select count(*) from public.practice_items where bank_slug = 'gpe' and prompt ~ 'Write your plan'), 6, 'seed: 6 Group Planning Exercise scenarios');
+select t.eq((select count(*) from public.practice_items where bank_slug in ('tat', 'wat', 'srt', 'sdt', 'oir-verbal-practice', 'oir-verbal-test', 'oir-nonverbal-practice', 'oir-nonverbal-test', 'ppdt', 'interview', 'conference')), 311, 'seed: the 11 original banks hold 209 questions plus 102 added by 0045');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'lecturette' and key ~ '^lec-[emh]-'), 40, 'seed: 40 Lecturette topics across three levels (24 + 16 from 0045)');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'gpe' and prompt ~ 'Write your plan'), 8, 'seed: 8 Group Planning Exercise scenarios (6 + 2 from 0045)');
 select t.eq((select count(*) from public.practice_items where bank_slug like 'diagnostic-%'), 12, 'seed: 12 diagnostic questions (8 multiple choice, 4 written)');
 
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
@@ -1235,7 +1235,7 @@ select t.eq((select count(*) from (values ('/student/practice/psychology/results
   where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 5, 'AI feedback notifications still cover every kind after 0043');
 select t.eq(case when position('gto-gpe' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 and position('lecturette' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 then 1 else 0 end, 1, 'planning feedback shares the daily practice cap');
 -- ---------- 26. GTO Group Discussion with simulated participants (0044) ----------
-select t.eq((select count(*) from public.practice_items where bank_slug = 'gd' and active), 8, 'seed: 8 Group Discussion topics');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'gd' and active), 20, 'seed: 20 Group Discussion topics (8 + 12 from 0045)');
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
 select public.start_gd_session('gd-3') as "GD" \gset
 select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and seq = 1 and speaker = 'moderator' and body like '%Online classes can replace classroom teaching.%'), 1, 'a discussion opens with the moderator stating the topic');
@@ -1344,6 +1344,78 @@ select t.eq(t.cnt(format('select count(*) from public.batch_students where stude
 select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
 select t.eq((select count(*) from public.batch_students where batch_id = :'BA'), 0, 'the now-independent mentor no longer reads the old roster');
 select t.eq((select count(*) from public.profiles where id = :'S1'), 0, '...or its students');
+reset role;
+
+-- ---------- 28. Problem set (0046) ----------
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-problems' and active), 117, 'the problem set holds 117 original problems');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-problems' and (difficulty is null or cardinality(tags) = 0 or guidance is null or source <> 'EliteCadet')), 0, 'every problem has a difficulty, tags, a solution and the EliteCadet label');
+select t.fails('insert into public.practice_items (bank_slug, key, prompt, options, correct_option_id, difficulty) values (''oir-problems'', ''pr-bad'', ''Q'', ''[{"id":"a","label":"1"},{"id":"b","label":"2"}]'', ''a'', ''extreme'')', 'an unknown difficulty is refused');
+select correct_option_id as "C1" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-001' \gset
+select o ->> 'id' as "W1" from public.practice_items i, jsonb_array_elements(i.options) o where i.bank_slug = 'oir-problems' and i.key = 'pr-001' and o ->> 'id' <> i.correct_option_id limit 1 \gset
+select correct_option_id as "C2" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-002' \gset
+select correct_option_id as "C3" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-003' \gset
+select id as "P1" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-001' \gset
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-problems'), 0, 'a student cannot read problem items or their answers directly');
+select t.eq(case when (select count(*) from public.practice_items where bank_slug = 'oir-verbal-practice') > 0 then 1 else 0 end, 1, '...while other banks still read as before');
+select t.eq((select count(*) from public.problem_list()), 117, 'the student lists every problem');
+select t.eq((select count(*) from public.problem_list() where my_status is null and tried is null), 117, '...none tried, and no acceptance shown below 5 students');
+select t.eq(case when public.problem_get('pr-001') ->> 'correctOptionId' is null and public.problem_get('pr-001') ->> 'solution' is null then 1 else 0 end, 1, 'an unsolved problem hides its answer and solution');
+select t.eq(case when public.problem_get('pr-002') ->> 'prevKey' = 'pr-001' and public.problem_get('pr-002') ->> 'nextKey' = 'pr-003' then 1 else 0 end, 1, 'a problem links to the previous and next one');
+select t.fails_with('select public.problem_get(''pr-999'')', 'P0002', 'an unknown problem is not found');
+select t.eq(case when (public.problem_submit('pr-001', :'W1', 'key-s1-0001') ->> 'correct')::boolean = false then 1 else 0 end, 1, 'a wrong answer is marked wrong');
+select t.eq(case when public.problem_submit('pr-001', :'W1', 'key-s1-0001') ->> 'correctOptionId' is null then 1 else 0 end, 1, '...a retry with the same key returns it again, still without the answer');
+select t.eq((select count(*) from public.problem_submissions where student_id = :'S1'), 1, '...and records it once');
+select t.fails_with('select public.problem_submit(''pr-001'', ''not-an-option'', ''key-s1-0002'')', '23514', 'an option from outside the problem is refused');
+select t.fails_with(format('select public.problem_submit(%L, %L, %L)', 'pr-002', :'C2', 'key-s1-0001'), '22023', 'a request key reused for another problem is refused');
+select t.fails(format('insert into public.problem_submissions (student_id, item_id, selected_option_id, correct, client_key) values (%L, %L, %L, true, %L)', :'S1', :'P1', :'C1', 'key-forged-01'), 'a student cannot write a submission directly');
+select t.fails(format('insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers) values (%L, ''oir-problems'', ''test'', ''key-attempt-1'', %L)', :'S1', json_build_array(json_build_object('itemId', :'P1', 'optionId', :'C1'))), 'a timed attempt cannot be used to score problem-set answers');
+select t.fails(format('insert into public.practice_answers (student_id, item_id, selected_option_id) values (%L, %L, %L)', :'S1', :'P1', :'C1'), '...nor a self-paced answer');
+select t.fails_with('select public.problem_reveal(''pr-002'')', 'EC428', 'the solution opens only after a try');
+select t.eq(case when public.problem_reveal('pr-001') ->> 'correctOptionId' = :'C1' then 1 else 0 end, 1, 'after a wrong try the student can open the solution');
+select t.eq(case when public.problem_submit('pr-001', :'C1', 'key-s1-0003') ->> 'status' = 'solved_after_solution' then 1 else 0 end, 1, 'a correct answer after the solution is marked "solved after solution"');
+select t.eq(case when public.problem_submit('pr-002', :'C2', 'key-s1-0004') ->> 'status' = 'solved' then 1 else 0 end, 1, 'a clean correct answer is solved');
+select t.eq(case when public.problem_get('pr-002') ->> 'correctOptionId' = :'C2' then 1 else 0 end, 1, '...and the problem now shows its answer');
+select t.eq((public.problem_stats() -> 'solved' ->> 'easy')::bigint, 1, 'stats count clean solves only');
+select t.eq((public.problem_stats() -> 'total' ->> 'easy')::bigint + (public.problem_stats() -> 'total' ->> 'medium')::bigint + (public.problem_stats() -> 'total' ->> 'hard')::bigint, 117, '...out of every problem');
+select t.eq((select count(*) from public.problem_leaderboard('all')), 0, 'a student who has not opted in is not on the leaderboard');
+insert into public.problem_leaderboard_optins (student_id) values (:'S1');
+select t.eq((select count(*) from public.problem_leaderboard('all') where name = 'Student' and solved = 1 and is_me), 1, 'after opting in: first name only, clean solves only');
+select t.eq((select count(*) from public.problem_leaderboard('week') where is_me), 1, '...this week too');
+select t.fails('select * from public.problem_leaderboard(''year'')', 'an unknown leaderboard period is refused');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select public.problem_submit('pr-002', :'C2', 'key-s3-0001');
+select public.problem_submit('pr-003', :'C3', 'key-s3-0002');
+select t.eq((select count(*) from public.problem_submissions where student_id = :'S1'), 0, 'a student cannot read another student''s submissions');
+insert into public.problem_leaderboard_optins (student_id) values (:'S3');
+select t.eq((select rank from public.problem_leaderboard('all') where is_me)::bigint, 1, 'another academy''s student ranks by solved count');
+select t.eq((select count(*) from public.problem_leaderboard('all')), 2, '...and sees both opted-in students');
+reset role;
+-- 30 answers in the last minute: the next is refused.
+insert into public.problem_submissions (student_id, item_id, selected_option_id, correct, client_key)
+select :'S3', :'P1', :'C1', true, 'key-flood-' || g from generate_series(1, 30) g;
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.fails_with(format('select public.problem_submit(%L, %L, %L)', 'pr-001', :'C1', 'key-s3-0099'), 'EC429', 'more than 30 answers a minute is refused');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq(case when (select count(*) from public.problem_submissions where student_id = :'S3') > 0 then 1 else 0 end, 1, 'a batch mentor reads their mentee''s submissions');
+select t.eq(case when (public.problem_stats(:'S3') -> 'solved') is not null then 1 else 0 end, 1, '...and their problem stats');
+select t.fails(format('select public.problem_stats(%L)', :'S1'), '...but not another academy''s student');
+select t.fails(format('select public.problem_submit(%L, %L, %L)', 'pr-001', :'C1', 'key-mentor-01'), 'a mentor cannot submit answers');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+delete from public.problem_leaderboard_optins where student_id = :'S1';
+select t.eq((select count(*) from public.problem_leaderboard('all') where is_me), 0, 'opting out removes the student at once');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select t.fails(format('select public.problem_submit(%L, %L, %L)', 'pr-001', :'C1', 'key-s4-0001'), 'an under-18 without guardian consent cannot submit');
+select t.fails(format('insert into public.problem_leaderboard_optins (student_id) values (%L)', :'S4'), '...or join the leaderboard');
 reset role;
 
 \echo

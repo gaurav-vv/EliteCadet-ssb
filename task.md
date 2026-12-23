@@ -1324,6 +1324,26 @@ Let a student pick Set 1 or Set 2 for WAT, SRT, TAT and PPDT, so the sets added 
 **Acceptance:** each test runs one set at its real size; the finished attempt records which set; the
 journey and progress counts treat a set like its original bank; tests cover the picker.
 
+## T119 — Problem set: competitive OIR practice (owner request 2026-12-23) — P1 — `[-]`
+**Spec:** `specs.md` §8a.4i. LeetCode-style problem list inside Practice, original OIR questions,
+opt-in platform leaderboard.
+**Acceptance:** as in §8a.4i, plus: database checks for answer hiding, idempotent submit, rate limit,
+reveal, opt-in and the consent gate; unit tests for filters, daily pick and stats; lint, typecheck and
+build pass.
+**Status:**
+- `[x]` `0046_problem_set.sql`: difficulty/tags columns, `problem_set` bank flag, submissions,
+  reveals, leaderboard opt-in, functions; 40 database checks pass (Postgres 17)
+- `[x]` Original OIR problem bank: 117 problems (45 easy, 52 medium, 20 hard, 12 topics), answers
+  checked by `scripts/content/generate_oir_problems.py`
+- `[x]` Pages: list, problem, leaderboard; link from Practice; 15 unit tests; checked in the browser
+  with sample data (desktop + mobile)
+- `[ ]` Clicked through as a real student against Supabase (needs 0046 applied)
+- `[ ]` Applied to the hosted database
+- `[ ]` Review of the questions by a mentor
+**Not yet (follow-ups):** editing difficulty and tags in the Super Admin bank editor (the solution
+text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
+mentee's problem stats; weekly contests.
+
 ## T114 — GTO Group Discussion with simulated participants — P1 — `[-]`
 PRD §11.3, §18.7; FR-GTO-03 (AI-simulated participants for solo GD practice, clearly labelled as
 simulated) and FR-GTO-02 (say what needs real practice).

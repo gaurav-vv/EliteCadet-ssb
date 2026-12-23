@@ -511,6 +511,18 @@
 .workspace-app .row-hover-tint[data-selected="true"] {
   background: rgba(27, 77, 46, 0.08);
 }
+/* Problem set (T119): answer states must beat the solid-card border/background above (§7.12). */
+.workspace-app .problem-option[data-selected="true"] {
+  border-color: var(--brand-accent);
+}
+.workspace-app .problem-option[data-correct="true"] {
+  border-color: var(--status-success);
+  background: var(--status-success-bg);
+}
+.workspace-app .problem-option[data-incorrect="true"] {
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+}
 
 .academy-tint {
   background: rgba(27, 77, 46, 0.08);

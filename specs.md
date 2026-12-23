@@ -1159,6 +1159,48 @@ WebRTC, LiveKit Cloud, India region), instead of a pasted meeting link.
 - Joining marks attendance.
 - A recording is visible only to the session's people, and only within the retention period.
 
+### 8a.4i Problem set — competitive OIR practice (T119, owner request 2026-12-23)
+
+Owner: "a competitive journey website like LeetCode". Decided 2026-12-23: it lives **inside
+Practice** (no new top tab), starts with **OIR** questions (they have one correct answer, so ranking
+is fair), and has an **opt-in platform leaderboard**. WAT/SRT/TAT join later, once AI feedback runs.
+
+```text
+Practice → Problem set (list) → Problem (answer → Correct / Try again → solution) → Leaderboard
+```
+
+- **Content:** original EliteCadet questions only (`source = 'EliteCadet'`), in a bank flagged
+  `problem_set`. Nothing is copied from another site, book or board (see
+  `docs/ssb-library-stage1-research-report.md`: no official question bank exists). Each problem shows
+  "EliteCadet practice question — not an official SSB item".
+- **Each problem has:** a number, the question, 4 options, a difficulty (Easy / Medium / Hard),
+  topic tags, and a worked solution (stored as the item's guidance: topic + steps, editable in the
+  Super Admin bank editor).
+- **The list** filters by difficulty, topic and status (Solved / Tried / Not tried) and searches the
+  question text. Each row shows its status, difficulty, tags and acceptance (share of students who
+  tried it and solved it, shown only once 5 students have tried). A **daily problem** (same for
+  everyone on an IST day) sits on top.
+- **Answers are hidden** until the student solves the problem or asks for the solution after a
+  wrong try: the database never sends the correct option or solution before that. A problem solved
+  after viewing its solution is marked "Solved after solution" and doesn't count for the leaderboard.
+- **My stats:** solved count by difficulty, the problem-set streak (consecutive IST days with a
+  submission) and the last 12 weeks of activity. Only the student and their batch mentors see them.
+- **Leaderboard:** opt-in, off by default; shows **first name only** and solved count (all time and
+  this week). Ties go to whoever reached the count first. Turning it off removes the student
+  immediately. Under-18s without recorded guardian consent can't opt in (the consent gate, 0037).
+  It ranks practice, never readiness or selection.
+- **Limits:** 30 submissions a minute per student; a retried submit (same client key) returns the
+  original result.
+
+**Acceptance:**
+- No existing Practice page, bank, test or count changes.
+- A student can't read a problem's correct option or solution before solving it or revealing it,
+  through the app or the database API.
+- Acceptance and solved counts come from real submissions; nothing shown is invented.
+- A student who hasn't opted in never appears on the leaderboard; another academy sees only the
+  first names of students who opted in.
+- Every answer in the seeded set is checked by code before it ships.
+
 ### 8a.5 Domain model
 
 ```text
