@@ -502,6 +502,17 @@
   border: 1px solid var(--hairline);
   box-shadow: var(--shadow-soft);
 }
+/* Selected filter chip (sign-up role, problem filters, leaderboard period):
+   must beat the solid-card border/background above, and differ by border,
+   tint and weight, not text colour alone (§7.0, §7.10, §7.12). */
+.workspace-app .filter-chip[data-active="true"],
+.site-public .filter-chip[data-active="true"],
+.flow-page .filter-chip[data-active="true"] {
+  border-color: var(--brand-accent);
+  background: rgba(27, 77, 46, 0.08);
+  color: var(--brand-accent);
+  font-weight: 600;
+}
 .workspace-app .glass-hover-lift:hover {
   border-color: color-mix(in srgb, var(--brand-accent) 35%, var(--hairline));
 }
