@@ -18,7 +18,7 @@ export default async function PracticePage() {
     <PracticeCentre
       journey={journey.ok ? journey.data : undefined}
       journeyError={journey.error?.message}
-      streak={streak}
+      streak={typeof streak === "number" ? streak : null}
       problems={problems.ok ? problems.data : undefined}
       problemsError={problems.error?.message}
       stats={stats.ok ? stats.data : undefined}
