@@ -52,8 +52,10 @@ describe("student dashboard request budget", () => {
     expect(count("from:sessions")).toBe(1);
     expect(count("from:student_progress")).toBe(1);
     expect(count("from:student_scores")).toBe(1);
-    // Before: 15 calls. After: 12.
-    expect(calls.list.length).toBeLessThanOrEqual(12);
+    expect(count("rpc:contest_current")).toBe(1);
+    // Before: 15 calls. After: 12. Audit items 14 and 15 add this week's contest and, for a
+    // student with no academy (as here), problem stats: 14. Both run in parallel with the rest.
+    expect(calls.list.length).toBeLessThanOrEqual(14);
 
     // Critical path in round trips. Measured with this harness: about 3.4 to 4.1 before the
     // dashboard change and about 1.6 to 1.8 after it (3 runs each). The bound sits between

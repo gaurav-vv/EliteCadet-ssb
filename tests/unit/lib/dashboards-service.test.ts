@@ -14,6 +14,8 @@ vi.mock("@/lib/server/practice/service", () => ({ getMyStreak: vi.fn(async () =>
 vi.mock("@/lib/server/readiness/service", () => ({ getMyReadiness: vi.fn(async () => ({ ok: true, data: { dimensions: [], generatedAt: "t" } })) }));
 vi.mock("@/lib/server/student/preferences", () => ({ getMyPreferences: vi.fn(async () => ({ ok: true, data: { fullName: "S", entryScheme: "cds", targetSsbDate: null, preparationStage: null, preferredLanguage: "en", dailyStudyMinutes: 30, goals: "", onboarded: true } })) }));
 vi.mock("@/lib/server/diagnostic/service", () => ({ getMyDiagnosticOverview: vi.fn(async () => ({ ok: true, data: { baseline: null, latest: null, nextAllowedAt: null } })) }));
+vi.mock("@/lib/server/contests/service", () => ({ getCurrentContest: vi.fn(async () => ({ ok: true, data: null })) }));
+vi.mock("@/lib/server/problems/service", () => ({ getMyProblemStats: vi.fn(async () => ({ ok: true, data: { solved: { easy: 4, medium: 2, hard: 1 }, total: { easy: 10, medium: 10, hard: 10 }, days: [] } })) }));
 vi.mock("@/lib/server/progress/service", async (orig) => ({ ...(await orig<typeof import("@/lib/server/progress/service")>()), getAcademyPerformance: vi.fn(), getMyProgress: vi.fn() }));
 
 import { countStudents, findMyBatchIds } from "@/lib/server/academy-people/repository";
@@ -82,6 +84,54 @@ describe("getStudentDashboard", () => {
     expect(res.data?.streakDays).toBe(2);
     expect(res.data?.readiness).toEqual({ dimensions: [], generatedAt: "t" });
     expect(res.data?.today[0]?.href).toBe("/student/diagnostic");
+    expect(res.data?.hasAcademy).toBe(true);
+    expect(res.data?.stepsIncomplete).toBe(false);
+    expect(res.data?.contest).toBeNull();
+  });
+
+  it("only reads problem stats for a student with no academy, and keeps failures apart from zeros", async () => {
+    const { getMyProblemStats } = await import("@/lib/server/problems/service");
+    const { getMyStreak } = await import("@/lib/server/practice/service");
+    vi.mocked(getMyProgress).mockResolvedValue(ok({ summary, trend: [], categories: [], strength: null, weakArea: null, recentFeedback: [], recommendations: [] }) as never);
+    vi.mocked(getMyStudentSessions).mockResolvedValue(ok([]) as never);
+    vi.mocked(getStudentAssessments).mockResolvedValue(ok([]) as never);
+
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    expect((await service.getStudentDashboard(NOW)).data?.problemsSolved).toBeNull();
+    expect(getMyProblemStats).not.toHaveBeenCalled();
+
+    vi.mocked(getActor).mockResolvedValue({ ...actor("student"), profile: { ...actor("student").profile, academyId: null } } as never);
+    const independent = await service.getStudentDashboard(NOW);
+    expect(independent.data?.hasAcademy).toBe(false);
+    expect(independent.data?.problemsSolved).toBe(7);
+
+    // A streak that couldn't load is null, never 0; a failed problem-stats read is null too.
+    vi.mocked(getMyStreak).mockResolvedValueOnce(null as never);
+    vi.mocked(getMyProblemStats).mockResolvedValueOnce({ ok: false, error: { code: "server_error", message: "x" } } as never);
+    const failed = await service.getStudentDashboard(NOW);
+    expect(failed.data?.streakDays).toBeNull();
+    expect(failed.data?.problemsSolved).toBeNull();
+  });
+
+  it("flags Today's steps as incomplete when something they need failed, and passes the contest through", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    vi.mocked(getMyProgress).mockResolvedValue(ok({ summary, trend: [], categories: [], strength: null, weakArea: null, recentFeedback: [], recommendations: [] }) as never);
+    vi.mocked(getMyStudentSessions).mockResolvedValue(ok([]) as never);
+    vi.mocked(getStudentAssessments).mockResolvedValue(ok([]) as never);
+    const { getMyPreferences } = await import("@/lib/server/student/preferences");
+    vi.mocked(getMyPreferences).mockResolvedValueOnce({ ok: false, error: { code: "server_error", message: "x" } } as never);
+    const res = await service.getStudentDashboard(NOW);
+    expect(res.data?.today).toEqual([]);
+    expect(res.data?.stepsIncomplete).toBe(true);
+
+    const { getCurrentContest } = await import("@/lib/server/contests/service");
+    const c = { id: "c", number: 2, startsAt: NOW, endsAt: NOW, durationSeconds: 1800, questionCount: 20, state: "open", participants: 0, entry: null };
+    vi.mocked(getCurrentContest).mockResolvedValueOnce({ ok: true, data: c } as never);
+    expect((await service.getStudentDashboard(NOW)).data?.contest).toEqual(c);
+    vi.mocked(getCurrentContest).mockResolvedValueOnce({ ok: false, error: { code: "server_error", message: "x" } } as never);
+    const noContest = await service.getStudentDashboard(NOW);
+    expect(noContest.data?.contest).toBeNull();
+    expect(noContest.data?.stepsIncomplete).toBe(true);
   });
 });
 
