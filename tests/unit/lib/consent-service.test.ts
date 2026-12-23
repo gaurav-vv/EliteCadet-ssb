@@ -6,10 +6,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: db.r
 vi.mock("@/lib/server/auth/guard", () => ({ getActor: vi.fn() }));
 
 import { getActor } from "@/lib/server/auth/guard";
-import { ageOn, getMyConsentStatus, recordConsent, setMyDateOfBirth, validateDob } from "@/lib/server/consent/service";
+import { ageOn, getMyConsent, getMyConsentStatus, recordConsent, setMyDateOfBirth, validateDob } from "@/lib/server/consent/service";
 import { NETWORK_MESSAGE, safeAction } from "@/lib/utils/safe-action";
 
-const as = (role: string) => ({ id: "u1", email: null, profile: { id: "u1", role, fullName: "U", academyId: "a", status: "active" } });
+const as = (role: string, academyId: string | null = "a") => ({ id: "u1", email: null, profile: { id: "u1", role, fullName: "U", academyId, status: "active" } });
 const S = "11111111-1111-4111-8111-111111111111";
 
 beforeEach(() => {
@@ -35,10 +35,36 @@ describe("guardian consent", () => {
   });
 
   it("the status check never blocks staff, and a failed check doesn't lock a student out of reading", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     db.rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "boom" } });
     expect(await getMyConsentStatus()).toBe("ok");
     vi.mocked(getActor).mockResolvedValue(as("mentor") as never);
     expect(await getMyConsentStatus()).toBeNull();
+  });
+
+  it("says whether the student has an academy, so the waiting page names who records consent", async () => {
+    db.rpc.mockResolvedValue({ data: "needs_consent", error: null });
+    expect(await getMyConsent()).toEqual({ status: "needs_consent", hasAcademy: true });
+    vi.mocked(getActor).mockResolvedValue(as("student", null) as never);
+    expect(await getMyConsent()).toEqual({ status: "needs_consent", hasAcademy: false });
+    vi.mocked(getActor).mockResolvedValue(as("super_admin", null) as never);
+    expect(await getMyConsent()).toBeNull();
+  });
+
+  it("a second date of birth is refused, naming who can correct it", async () => {
+    db.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: "already recorded" } });
+    expect((await setMyDateOfBirth("2010-01-01", "2026-10-19")).error?.message).toMatch(/ask your academy/);
+    vi.mocked(getActor).mockResolvedValue(as("student", null) as never);
+    const r = await setMyDateOfBirth("2010-01-01", "2026-10-19");
+    expect(r.error?.message).toMatch(/EliteCadet team can correct it/);
+    expect(r.error?.message).not.toMatch(/academy/);
+  });
+
+  it("a super admin records consent for a student with no academy", async () => {
+    vi.mocked(getActor).mockResolvedValue(as("super_admin", null) as never);
+    db.rpc.mockResolvedValueOnce({ data: null, error: null });
+    expect((await recordConsent(S, { guardianName: "Meera Rao", relationship: "mother", method: "signed_digital_form" })).ok).toBe(true);
+    expect(db.rpc).toHaveBeenCalledWith("record_guardian_consent", { p_student: S, p_guardian_name: "Meera Rao", p_relationship: "mother", p_method: "signed_digital_form" });
   });
 
   it("records consent only from the academy, with a parent or guardian and a signed form", async () => {

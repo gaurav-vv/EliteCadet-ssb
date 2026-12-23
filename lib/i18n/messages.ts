@@ -55,10 +55,17 @@ export const en = {
   "aiMentor.send": "Send",
 
   "consent.title": "Before you start",
-  "consent.intro": "We need your date of birth. If you're under 18, the law asks for a parent's or guardian's consent before we store your preparation, and your academy collects it.",
+  "consent.intro": "We need your date of birth. If you're under 18, the law asks for your parent's or guardian's consent before we save your preparation. We'll tell you what happens next.",
   "consent.waitingTitle": "Waiting for your guardian's consent",
   "consent.waitingBody": "Because you're under 18, your academy needs a consent form signed by your parent or guardian before you can start. We've let your academy know.",
   "consent.waitingNext": "Ask your academy for the form, or hand it in if you already have it. You'll get a notification as soon as it's recorded.",
+  "consent.waitingBodyNoAcademy": "Because you're under 18, we need your parent's or guardian's consent before you can start. We've told the EliteCadet team. They'll contact your parent or guardian to record consent.",
+  "consent.waitingNextNoAcademy": "You'll get a notification as soon as it's recorded. If you join an academy before then, your academy can record it too.",
+  "consent.checkAgain": "Check again",
+  "consent.signOut": "Sign out",
+  "consent.wrongDobTitle": "Wrong date of birth?",
+  "consent.wrongDobBody": "You can't change it yourself, so a typo can't be used to skip this step. Ask your academy to correct it.",
+  "consent.wrongDobBodyNoAcademy": "You can't change it yourself, so a typo can't be used to skip this step. The EliteCadet team can correct it when they contact you or your parent or guardian.",
 } as const;
 
 export type MessageKey = keyof typeof en;

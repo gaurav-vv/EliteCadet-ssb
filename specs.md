@@ -669,7 +669,9 @@ what that role may manage.
   - Mentees, sessions and live meetings, assessments, evaluations and assigning content come from
     an academy's batches, so they stay empty, with a dashboard notice saying so.
   - A Super Admin can later move them into an academy, which makes them an academy mentor.
-  - Working with students without an academy is not part of the product yet.
+  - An independent mentor working with students who have no academy is not part of the product yet.
+    (This is about mentors. Students who sign up on their own, with no academy, **are** part of the
+    product: see §8a.3d.)
 - **Rules for both:**
   - Moving anyone into, out of, or between academies removes their batch memberships in the old
     academy in the same database transaction (0024).
@@ -759,6 +761,39 @@ batches, content or analytics.
   directly.
 - A mentor sees only their assigned batches' students; changing an id in the URL yields not-found.
 - Removing a student from an academy also removes them from its batches; their account is kept.
+
+### 8a.3d Guardian consent for students under 18 (T109; revised 2026-12-24)
+
+India's DPDP Act 2023 (s.9) needs verifiable consent from a parent or legal guardian before a
+child's personal data is processed. The rule is enforced in the database (0037, 0048, 0049).
+
+- **Date of birth first.** Every student gives their date of birth once, before anything else
+  (`/onboarding/consent`). They can't change it themselves, so a typo can't be used to skip consent.
+- **Under 18 → paused until consent is recorded.** The student can sign in and sign out, but can't
+  save preparation, use AI features, take part in live meetings or their chat, add Group Discussion
+  or AI interview turns, enter contests or join leaderboards. Consent is a signed form (paper or
+  digital) from a mother, father or legal guardian; recording, withdrawing and date-of-birth
+  corrections are audited.
+- **Who records it (decision 2026-12-24, owner: "it is for all").** EliteCadet is for every
+  aspirant, including those who sign up on their own with no academy.
+  - **Student in an academy:** that academy's admins are notified and record consent (or correct
+    the date of birth) on the student's page (`/academy/students/[id]`).
+  - **Student with no academy:** every active Super Admin is notified, and a Super Admin records
+    consent (or corrects the date of birth) on the user's page (`/admin/users/[id]`). This resolves
+    the earlier assumption that only an academy collects consent.
+  - **A waiting student who later joins an academy:** that academy's admins are notified too;
+    either side may record it.
+- **What the waiting student sees:** who was told (their academy, or "the EliteCadet team"), that
+  they'll get a notification when it's recorded, a "Check again" button, "Wrong date of birth?"
+  (who can correct it), and Sign out. No contact details are shown that the platform doesn't have.
+- **Errors:** any database refusal for missing consent is shown as one plain sentence pointing to
+  `/onboarding/consent`, never as "You don't have permission".
+
+**Acceptance:**
+- An under-18 student with no academy can get consent recorded by a Super Admin and then start.
+- An academy admin can't record consent for a student outside their academy.
+- Without consent, the database refuses the student's live-meeting join, chat, GD and AI interview
+  turns, however the request is made, and the server never mints a meeting token for them.
 
 ### 8a.4 Content Management (Phase 4–5)
 

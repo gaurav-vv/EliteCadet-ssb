@@ -6,10 +6,12 @@ import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { UserAcademyAction } from "@/components/admin/users/user-academy-action";
 import { UserAccountActions } from "@/components/admin/users/user-account-actions";
 import { RoleTag, UserStatusTag } from "@/components/admin/users/user-tags";
+import { ConsentPanel } from "@/components/consent/consent-panel";
 import { DetailHeader } from "@/components/ui/detail-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getAcademyOptions } from "@/lib/server/academies/service";
-import { getUserDetail } from "@/lib/server/users/service";
+import { getStudentConsent } from "@/lib/server/consent/service";
+import { getUserDetail, USERS_NOT_SET_UP_MESSAGE } from "@/lib/server/users/service";
 import { formatDay } from "@/lib/utils/format-date";
 
 export const metadata: Metadata = { title: "User" };
@@ -25,7 +27,9 @@ function InfoCard({ label, children }: { label: string; children: React.ReactNod
 
 export default async function UserDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, academies] = await Promise.all([getUserDetail(id), getAcademyOptions()]);
+  // Guardian consent is read alongside (cheap, and only shown for students). For a
+  // student who signed up without an academy, the super admin records it (0048).
+  const [result, academies, consent] = await Promise.all([getUserDetail(id), getAcademyOptions(), getStudentConsent(id)]);
 
   if (!result.ok && result.error?.code === "not_found") notFound();
 
@@ -37,7 +41,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
       </Link>
 
       {!result.ok || !result.data ? (
-        <RetryErrorState message={result.error?.message ?? "We couldn't load this user. Please try again."} />
+        <RetryErrorState message={result.error?.code === "not_set_up" ? USERS_NOT_SET_UP_MESSAGE : (result.error?.message ?? "We couldn't load this user. Please try again.")} />
       ) : (
         (() => {
           const { user, history, isSelf } = result.data;
@@ -71,6 +75,18 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
                 <InfoCard label="Joined">{formatDay(user.createdAt)}</InfoCard>
                 <InfoCard label="Sign-in method">Email and password</InfoCard>
               </section>
+
+              {user.role === "student" &&
+                (consent.ok && consent.data ? (
+                  <div className="flex flex-col gap-2">
+                    {!user.academyId && consent.data.status === "needs_consent" && (
+                      <p className="text-sm text-ink-secondary">This student signed up without an academy, so the EliteCadet team records their parent&apos;s or guardian&apos;s consent here.</p>
+                    )}
+                    <ConsentPanel studentId={user.id} record={consent.data} formattedDob={consent.data.dateOfBirth ? formatDay(`${consent.data.dateOfBirth}T06:00:00Z`) : null} />
+                  </div>
+                ) : (
+                  <RetryErrorState message={consent.error?.message ?? "We couldn't load the consent record. Please try again."} />
+                ))}
 
               <section aria-labelledby="manage-heading" className="glass-regular flex flex-col gap-4 rounded-card px-6 py-5">
                 <h2 id="manage-heading" className="text-[18px] font-bold text-ink">

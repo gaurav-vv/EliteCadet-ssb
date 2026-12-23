@@ -1,13 +1,14 @@
-// Guardian consent (T109). The database (0025) decides the status and refuses
+// Guardian consent (T109). The database (0037) decides the status and refuses
 // a student's writes until it is 'ok'; this service reads it and records
-// consent for the academy. The student layout uses getMyConsentStatus() to
-// send students to /onboarding/consent first.
+// consent for the academy — or, for a student who signed up without an academy,
+// for a super admin (0048, specs.md §8a.3d). The student layout uses
+// getMyConsentStatus() to send students to /onboarding/consent first.
 
 import { getActor } from "@/lib/server/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { isUuid } from "@/lib/server/users/validation";
-import { CONSENT_METHODS, RELATIONSHIPS, type ConsentMethod, type ConsentStatus, type GuardianRelationship, type StudentConsentRecord } from "@/types/consent";
+import { CONSENT_METHODS, RELATIONSHIPS, type ConsentMethod, type ConsentStatus, type GuardianRelationship, type MyConsentState, type StudentConsentRecord } from "@/types/consent";
 
 const STATUSES: ConsentStatus[] = ["needs_dob", "needs_consent", "ok"];
 const fail = <T>(code: "unauthorized" | "not_found" | "validation_error", message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
@@ -30,14 +31,24 @@ export function validateDob(raw: unknown, todayIst: string): { ok: true; value: 
 }
 
 export async function getMyConsentStatus(): Promise<ConsentStatus | null> {
+  return (await getMyConsent())?.status ?? null;
+}
+
+/** The student's status plus whether they belong to an academy (who records consent). */
+export async function getMyConsent(): Promise<MyConsentState | null> {
   const a = await getActor();
   if (!a || a.profile.role !== "student") return null;
+  const hasAcademy = Boolean(a.profile.academyId);
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("consent_status", { p_student: a.id });
   // If the check itself fails, don't lock the student out of reading; the
-  // database still refuses any write until consent is in place.
-  if (error) return "ok";
-  return STATUSES.includes(data as ConsentStatus) ? (data as ConsentStatus) : "ok";
+  // database still refuses any write until consent is in place, and the app
+  // turns that refusal into one plain sentence pointing here (mapDbError).
+  if (error) {
+    console.error(`[consent] status check failed: code=${error.code ?? "none"}`);
+    return { status: "ok", hasAcademy };
+  }
+  return { status: STATUSES.includes(data as ConsentStatus) ? (data as ConsentStatus) : "ok", hasAcademy };
 }
 
 export async function setMyDateOfBirth(raw: unknown, todayIst: string): Promise<ServiceResult<{ status: ConsentStatus }>> {
@@ -47,7 +58,7 @@ export async function setMyDateOfBirth(raw: unknown, todayIst: string): Promise<
   if (!v.ok) return fail("validation_error", v.error);
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("set_my_date_of_birth", { p_dob: v.value });
-  if (error?.code === "23514") return fail("validation_error", "Your date of birth is already recorded. Ask your academy if it needs correcting.");
+  if (error?.code === "23514") return fail("validation_error", a.profile.academyId ? "Your date of birth is already recorded. If it's wrong, ask your academy to correct it." : "Your date of birth is already recorded. If it's wrong, the EliteCadet team can correct it.");
   if (error) return mapDbError(error, "We couldn't save your date of birth. Please try again.");
   return { ok: true, data: { status: STATUSES.includes(data as ConsentStatus) ? (data as ConsentStatus) : "needs_consent" } };
 }
