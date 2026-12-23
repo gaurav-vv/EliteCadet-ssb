@@ -1437,7 +1437,7 @@ select t.eq((select count(*) from public.contests), 1, 'only one contest exists 
 select t.eq((select count(*) from public.contest_items ci join public.practice_items i on i.id = ci.item_id where i.key between 'ct-001' and 'ct-020'), 20, '...made of the first 20 unused contest questions');
 -- Open it now for the checks below.
 update public.contests set starts_at = now() - interval '1 hour', ends_at = now() + interval '2 days' where id = :'CT1';
-select i.key as "K1", i.correct_option_id as "CK1" from public.contest_items ci join public.practice_items i on i.id = ci.item_id where ci.contest_id = :'CT1' and ci.position = 1 \gset
+select i.id as "I1", i.key as "K1", i.correct_option_id as "CK1" from public.contest_items ci join public.practice_items i on i.id = ci.item_id where ci.contest_id = :'CT1' and ci.position = 1 \gset
 select i.key as "K2", i.correct_option_id as "CK2", (select o ->> 'id' from jsonb_array_elements(i.options) o where o ->> 'id' <> i.correct_option_id limit 1) as "WK2" from public.contest_items ci join public.practice_items i on i.id = ci.item_id where ci.contest_id = :'CT1' and ci.position = 2 \gset
 
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
@@ -1451,9 +1451,11 @@ select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT
 select t.eq((public.contest_answer(:'CT1', :'K1', :'CK1') ->> 'answered')::int, 1, 'an answer is saved');
 select public.contest_answer(:'CT1', :'K2', :'WK2');
 select t.eq((public.contest_answer(:'CT1', :'K2', :'CK2') ->> 'answered')::int, 2, '...and can be changed before finishing');
+select t.fails('select * from public.contest_answers', 'a student cannot read the answers table during the contest (so they cannot check their picks)');
+select t.eq((select count(*) from pg_catalog.pg_attribute where attrelid = 'public.contest_answers'::regclass and attname = 'correct' and not attisdropped), 0, '...and no answer row stores whether it is right');
 select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K1', 'not-an-option'), '23514', 'an option from outside the question is refused');
 select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', 'pr-001', :'CK1'), 'P0002', 'a question from outside the contest is refused');
-select t.fails(format('insert into public.contest_answers (contest_id, student_id, item_id, selected_option_id, correct) select %L, %L, item_id, ''x'', true from public.contest_answers limit 1', :'CT1', :'S1'), 'a student cannot write an answer directly');
+select t.fails(format('insert into public.contest_answers (contest_id, student_id, item_id, selected_option_id) values (%L, %L, %L, %L)', :'CT1', :'S1', :'I1', :'CK1'), 'a student cannot write an answer directly');
 select t.fails(format('update public.contest_entries set started_at = now() where student_id = %L', :'S1'), 'a student cannot change their start time');
 select t.eq(case when public.contest_finish(:'CT1') -> 'entry' ->> 'score' = '2' and public.contest_finish(:'CT1') -> 'entry' ->> 'rank' = '1' then 1 else 0 end, 1, 'finishing shows the score and rank');
 select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K1', :'CK1'), 'EC408', 'no answers after finishing');
@@ -1477,7 +1479,7 @@ reset role;
 
 select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
 select t.eq((select count(*) from public.contest_entries where student_id = :'S3'), 1, 'a batch mentor reads their mentee''s contest entry');
-select t.eq((select count(*) from public.contest_answers where student_id = :'S1'), 0, '...but not another academy''s student');
+select t.fails('select * from public.contest_answers', '...but cannot read contest answers directly');
 select t.fails_with(format('select public.contest_start(%L)', :'CT1'), '42501', 'a mentor cannot take part');
 reset role;
 
@@ -1496,6 +1498,12 @@ reset role;
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
 select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where (q ->> 'correct')::boolean), 2, 'an entrant sees which of their answers were right');
 reset role;
+-- An answer key is corrected after the contest: results follow the new key.
+update public.practice_items set correct_option_id = :'WK2' where key = :'K2' and bank_slug = 'oir-contest';
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.contest_ranking(:'CT1') where is_me and score = 1), 1, 'fixing an answer key rescores the contest');
+reset role;
+update public.practice_items set correct_option_id = :'CK2' where key = :'K2' and bank_slug = 'oir-contest';
 
 -- With fewer than 20 unused questions there is no contest.
 update public.practice_items set active = false where bank_slug = 'oir-contest' and key > 'ct-020';

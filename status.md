@@ -2646,6 +2646,19 @@ What changed:
 Next task:
 - Restore the hosted project, apply 0045–0047 in the SQL Editor, then take a contest as a real student
 
+Date: 2026-12-24
+Task: T121 follow-up — contest answer leak (audit item 2, P0)
+Status: Fixed and verified against Postgres 17 (DB workflow check 550 passed; upgrade from the earlier 0047 and a second run both clean). 0047 was committed but never applied to a hosted database, so it was edited in place
+
+What changed:
+- The student experience audit (`docs/audits/2026-12-24-student-ux-audit.md`, item 2) found that `contest_answers` stored a `correct` flag that students could read through the database API during an open contest, then change their wrong picks
+- `supabase/migrations/0047_weekly_contest.sql`: answers store only the chosen option (`correct` dropped, also on databases that ran the earlier draft); correctness is worked out on read in `contest_results` and `contest_sheet`, so fixing an answer key rescores (the contest half of audit item 75); no policies and no grants on `contest_answers` for students or mentors — only the security-definer functions read and write it
+- `supabase/tests/workflow-check.sql`: checks that a student and a mentor can't read `contest_answers`, that no stored flag exists, that a direct insert is refused, and that a corrected key rescores the ranking; `supabase/catchup/production_catchup_0005_0047.sql` regenerated
+- Tests: DB workflow check 550 passed; app 1,087 passed
+
+Next task:
+- Owner decisions in the audit report (consent for minors with no academy first), then the approved fix groups
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

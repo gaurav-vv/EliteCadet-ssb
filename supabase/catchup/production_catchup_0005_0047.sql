@@ -9185,6 +9185,9 @@ on conflict (bank_slug, key) do nothing;
 --    a question is used once. With fewer than 20 left there is no contest that week.
 --  * Correct options and solutions stay hidden until the contest closes. Score and rank show as
 --    soon as the student finishes. Rank: score, then less time, then earlier start.
+--  * Answers store only the chosen option. Whether it is right is worked out when results are
+--    read (so nothing a student can read gives it away, and fixing an answer key rescores), and
+--    students and mentors can't read the answers table at all: only the functions below do.
 --  * The ranking shows first names only for students who joined the problem-set leaderboard
 --    (0046); everyone else is "Cadet". Entries and answers are written only by the functions
 --    below; the consent gate (0037) applies.
@@ -9256,11 +9259,13 @@ create table if not exists public.contest_answers (
   student_id uuid not null,
   item_id uuid not null references public.practice_items(id) on delete cascade,
   selected_option_id text not null check (char_length(selected_option_id) between 1 and 80),
-  correct boolean not null,
   answered_at timestamptz not null default now(),
   primary key (contest_id, student_id, item_id),
   foreign key (contest_id, student_id) references public.contest_entries(contest_id, student_id) on delete cascade
 );
+
+-- An earlier draft of this file stored a `correct` flag; it is worked out on read instead.
+alter table public.contest_answers drop column if exists correct;
 
 alter table public.contests enable row level security;
 alter table public.contest_items enable row level security;
@@ -9279,11 +9284,11 @@ drop policy if exists "contest_entries_mentor_read" on public.contest_entries;
 create policy "contest_entries_mentor_read" on public.contest_entries for select using (public.is_my_mentee(student_id));
 revoke insert, update, delete on public.contest_entries from authenticated, anon;
 
+-- No policies and no grants: during a contest a student must not be able to check their picks,
+-- and the functions below are the only readers and writers.
 drop policy if exists "contest_answers_own_read" on public.contest_answers;
-create policy "contest_answers_own_read" on public.contest_answers for select using (student_id = auth.uid());
 drop policy if exists "contest_answers_mentor_read" on public.contest_answers;
-create policy "contest_answers_mentor_read" on public.contest_answers for select using (public.is_my_mentee(student_id));
-revoke insert, update, delete on public.contest_answers from authenticated, anon;
+revoke select, insert, update, delete on public.contest_answers from authenticated, anon;
 
 -- Under-18s without recorded guardian consent can't take part (0037).
 drop trigger if exists consent_gate on public.contest_entries;
@@ -9373,7 +9378,10 @@ as $$
   ),
   scored as (
     select d.student_id, d.started_at,
-      (select count(*) from public.contest_answers a where a.contest_id = p_contest and a.student_id = d.student_id and a.correct)::integer as score,
+      (select count(*) from public.contest_answers a
+         join public.practice_items i on i.id = a.item_id
+         where a.contest_id = p_contest and a.student_id = d.student_id
+           and a.selected_option_id = i.correct_option_id)::integer as score,
       greatest(0, floor(extract(epoch from d.ended - d.started_at)))::integer as seconds
     from done d
     join public.profiles p on p.id = d.student_id and p.role = 'student' and p.status = 'active'
@@ -9517,7 +9525,7 @@ begin
         'prompt', i.prompt,
         'options', i.options,
         'selected', a.selected_option_id,
-        'correct', case when closed then a.correct end,
+        'correct', case when closed and a.selected_option_id is not null then a.selected_option_id = i.correct_option_id end,
         'correctOptionId', case when closed then i.correct_option_id end,
         'topic', case when closed then i.guidance ->> 'assesses' end,
         'solution', case when closed then i.guidance -> 'tips' end
@@ -9602,10 +9610,10 @@ begin
   if not exists (select 1 from jsonb_array_elements(it.options) o where o ->> 'id' = p_option) then
     raise exception 'that option is not part of this question' using errcode = '23514';
   end if;
-  insert into public.contest_answers (contest_id, student_id, item_id, selected_option_id, correct)
-  values (c.id, me, it.id, p_option, p_option = it.correct_option_id)
+  insert into public.contest_answers (contest_id, student_id, item_id, selected_option_id)
+  values (c.id, me, it.id, p_option)
   on conflict (contest_id, student_id, item_id)
-  do update set selected_option_id = excluded.selected_option_id, correct = excluded.correct, answered_at = now();
+  do update set selected_option_id = excluded.selected_option_id, answered_at = now();
   return jsonb_build_object('answered', (select count(*) from public.contest_answers a where a.contest_id = c.id and a.student_id = me));
 end;
 $$;
