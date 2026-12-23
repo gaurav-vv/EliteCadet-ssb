@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
-import { CarouselRunner } from "@/components/practice/carousel-runner";
+import { CarouselRunner, type CarouselProgress } from "@/components/practice/carousel-runner";
 import { McqTestRunner } from "@/components/practice/mcq-test-runner";
+import { ResumeTestCard } from "@/components/practice/resume-test-card";
+import { answeredCount, planResume, useTimedTestDraft } from "@/components/practice/timed-test-draft";
+import { newIdempotencyKey } from "@/hooks/use-draft";
+import { LEAVE_PAGE_MESSAGE, UNSENT_MESSAGE, useLeavePageGuard } from "@/hooks/use-leave-page-guard";
 import { submitAttemptAction } from "@/lib/actions/practice";
-import type { CarouselTiming } from "@/lib/practice/config";
+import { timingLabel, type CarouselTiming } from "@/lib/practice/config";
 import type { McqItem, SsbBankItemKind } from "@/types/ssb-journey";
 import type { PracticeItem } from "@/types/practice";
 import { safeAction } from "@/lib/utils/safe-action";
@@ -24,20 +28,18 @@ interface SsbBankTestSessionProps {
   mcqItems?: McqItem[];
   responseItems?: PracticeItem[];
   carouselTiming?: CarouselTiming;
+  /** The signed-in student's id, so a draft on a shared phone is theirs alone. */
+  ownerId?: string;
 }
 
 type SessionPhase = "instructions" | "in_progress" | "submitting" | "submitted" | "error";
 
-function useLeavePageGuard(active: boolean) {
-  useEffect(() => {
-    if (!active) return;
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-    }
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [active]);
-}
+type RunStart =
+  | { kind: "mcq"; secondsLeft: number; index?: number; answers?: Record<string, string> }
+  | { kind: "carousel"; startedAt: number; resume?: { progress: CarouselProgress; secondsLeft: number } };
+
+const SECONDS_PER_MCQ = 45;
+const DEFAULT_CAROUSEL: CarouselTiming = { mode: "carousel", responseSeconds: 240 };
 
 // The generic test-mode counterpart to components/practice/practice-session.tsx
 // for bank modules that have no existing dedicated route to link out to
@@ -55,22 +57,29 @@ export function SsbBankTestSession({
   mcqItems,
   responseItems,
   carouselTiming,
+  ownerId,
 }: SsbBankTestSessionProps) {
   const [phase, setPhase] = useState<SessionPhase>("instructions");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastAnswers, setLastAnswers] = useState<Record<string, string> | null>(null);
   const [score, setScore] = useState<{ correct: number; total: number } | null>(null);
-  const [idempotencyKey] = useState(() =>
-    typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-  );
-
-  useLeavePageGuard(phase === "in_progress" || phase === "submitting");
+  const [timeUp, setTimeUp] = useState(false);
+  const [run, setRun] = useState<RunStart | null>(null);
+  const idempotencyKey = useRef<string>("");
 
   const items = mcqItems ?? responseItems ?? [];
   const itemCount = items.length;
+  const itemIds = items.map((i) => i.id);
+  const mcqSeconds = Math.max(itemCount, 1) * SECONDS_PER_MCQ;
+  const timing = carouselTiming ?? DEFAULT_CAROUSEL;
+  const saved = useTimedTestDraft(slug, ownerId, itemIds);
 
-  async function handleDone(answers: Record<string, string>) {
+  useLeavePageGuard(phase === "in_progress" || phase === "submitting" || phase === "error", phase === "in_progress" ? LEAVE_PAGE_MESSAGE : UNSENT_MESSAGE);
+
+  async function handleDone(answers: Record<string, string>, reason: "finished" | "time_up" = "finished") {
+    saved.finish(answers);
     setLastAnswers(answers);
+    setTimeUp(reason === "time_up");
     setPhase("submitting");
     setErrorMessage(null);
 
@@ -78,7 +87,7 @@ export function SsbBankTestSession({
     const result = await safeAction(submitAttemptAction(
       slug,
       "test",
-      idempotencyKey,
+      idempotencyKey.current,
       items.map((item) => (itemKind === "mcq" ? { key: item.id, ...(answers[item.id] ? { optionId: answers[item.id] } : {}) } : { key: item.id, response: answers[item.id] ?? "" })),
     ));
     if (!result.ok || !result.data) {
@@ -86,15 +95,40 @@ export function SsbBankTestSession({
       setErrorMessage(result.error?.message ?? "We couldn't submit your test. Please try again.");
       return;
     }
+    saved.discard();
     if (result.data.correct !== null) setScore({ correct: result.data.correct, total: result.data.total });
     setPhase("submitted");
   }
 
   function handleRetry() {
-    if (lastAnswers) void handleDone(lastAnswers);
+    if (lastAnswers) void handleDone(lastAnswers, timeUp ? "time_up" : "finished");
+  }
+
+  function start() {
+    saved.discard();
+    const startedAt = Date.now();
+    idempotencyKey.current = newIdempotencyKey();
+    saved.begin({ startedAt, idempotencyKey: idempotencyKey.current });
+    setRun(itemKind === "mcq" ? { kind: "mcq", secondsLeft: mcqSeconds } : { kind: "carousel", startedAt });
+    setPhase("in_progress");
+  }
+
+  function resume() {
+    const draft = saved.draft;
+    if (!draft) return;
+    idempotencyKey.current = draft.idempotencyKey;
+    saved.begin(draft);
+    const plan = planResume(draft, itemKind === "mcq" ? { mode: "budget", totalSeconds: mcqSeconds } : { mode: "carousel", timing, itemIds }, Date.now());
+    if (plan.kind === "submit") {
+      void handleDone(plan.answers, draft.status === "finished" ? "finished" : "time_up");
+      return;
+    }
+    setRun(plan.kind === "budget" ? { kind: "mcq", secondsLeft: plan.secondsLeft, index: plan.index, answers: plan.answers } : { kind: "carousel", startedAt: plan.progress.phaseStartedAt, resume: plan });
+    setPhase("in_progress");
   }
 
   if (phase === "instructions") {
+    const draft = saved.draft;
     return (
       <div className="mx-auto flex max-w-xl flex-1 flex-col justify-center gap-6 py-10">
         <div>
@@ -103,30 +137,42 @@ export function SsbBankTestSession({
           </Link>
           <h1 className="mt-1 text-2xl font-semibold text-ink">{title}</h1>
         </div>
+        {draft && <ResumeTestCard status={draft.status} answered={answeredCount(draft)} total={itemCount} onResume={resume} onDiscard={saved.discard} />}
         <div className="glass-regular flex flex-col gap-3 px-6 py-6">
           <p className="text-sm text-ink">{description}</p>
           {context && <p className="text-sm text-ink-secondary">{context}</p>}
           <ul className="flex flex-col gap-1 text-sm text-ink-secondary">
             <li>{itemCount} {itemCount === 1 ? "item" : "items"}</li>
-            <li>Once started, the timer runs automatically — read the instructions fully before you begin.</li>
-            <li>Leaving mid-test will prompt a warning; your progress up to that point is not saved.</li>
+            <li>{itemKind === "mcq" ? timingLabel({ mode: "budget", totalSeconds: mcqSeconds }) : timingLabel(timing)}</li>
+            <li>The timer starts when you press Start and can&apos;t be paused, so read these instructions first.</li>
+            <li>Your answers are kept on this device as you go. If the page reloads, you can pick up where you left off, but the timer keeps running.</li>
           </ul>
         </div>
-        <Button onClick={() => setPhase("in_progress")}>Start {title}</Button>
+        {!draft && <Button onClick={start}>Start {title}</Button>}
       </div>
     );
   }
 
-  if (phase === "in_progress") {
+  if (phase === "in_progress" && run) {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center py-10">
-        {itemKind === "mcq" ? (
-          <McqTestRunner items={mcqItems ?? []} totalSeconds={Math.max(itemCount, 1) * 45} onDone={handleDone} />
+        {run.kind === "mcq" ? (
+          <McqTestRunner
+            items={mcqItems ?? []}
+            totalSeconds={run.secondsLeft}
+            fullSeconds={mcqSeconds}
+            initial={run.index !== undefined && run.answers ? { index: run.index, answers: run.answers } : undefined}
+            onProgress={(p) => saved.update({ index: p.index, answers: p.answers })}
+            onDone={handleDone}
+          />
         ) : (
           <CarouselRunner
             items={responseItems ?? []}
-            timing={carouselTiming ?? { mode: "carousel", responseSeconds: 240 }}
+            timing={timing}
             onDone={handleDone}
+            startedAt={run.startedAt}
+            resume={run.resume}
+            onProgress={(p) => saved.update({ index: p.index, answers: p.responses, carousel: p })}
           />
         )}
       </div>
@@ -136,7 +182,9 @@ export function SsbBankTestSession({
   if (phase === "submitting") {
     return (
       <div className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-3 py-10 text-center">
-        <p className="text-sm text-ink-secondary">Submitting your responses…</p>
+        <p role="status" className="text-sm text-ink-secondary">
+          {timeUp ? "Time's up. Submitting your answers…" : "Submitting your answers…"}
+        </p>
       </div>
     );
   }
@@ -146,7 +194,7 @@ export function SsbBankTestSession({
       <div className="mx-auto flex max-w-xl flex-1 flex-col justify-center gap-4 py-10">
         <ErrorState message={errorMessage ?? undefined} onRetry={handleRetry} />
         <p className="text-center text-xs text-ink-secondary">
-          Your responses are still here — retrying won&apos;t lose anything or create a duplicate submission.
+          Your answers are still here and saved on this device. Retrying won&apos;t lose anything or create a duplicate submission.
         </p>
       </div>
     );

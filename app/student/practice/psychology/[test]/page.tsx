@@ -5,6 +5,7 @@ import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { PracticeSession } from "@/components/practice/practice-session";
 import { isPsychologyTest, PSYCHOLOGY_ACTIVITIES } from "@/lib/practice/activities";
 import { timingFor } from "@/lib/practice/config";
+import { getSessionUser } from "@/lib/auth/session";
 import { getBank } from "@/lib/server/practice/service";
 
 export async function generateMetadata({ params }: { params: Promise<{ test: string }> }): Promise<Metadata> {
@@ -17,7 +18,7 @@ export default async function PsychologyTestPage({ params }: { params: Promise<{
   const summary = PSYCHOLOGY_ACTIVITIES.find((a) => a.testType === test);
   if (!summary || !isPsychologyTest(test)) notFound();
 
-  const bank = await getBank(test, { forTest: true });
+  const [bank, user] = await Promise.all([getBank(test, { forTest: true }), getSessionUser()]);
   if (!bank.ok && bank.error?.code === "not_found") notFound();
   if (!bank.ok || !bank.data) {
     return (
@@ -30,5 +31,5 @@ export default async function PsychologyTestPage({ params }: { params: Promise<{
     );
   }
 
-  return <PracticeSession testType={test} summary={summary} items={bank.data.items} timing={timingFor(test, bank.data.timing)} />;
+  return <PracticeSession testType={test} summary={summary} items={bank.data.items} timing={timingFor(test, bank.data.timing)} ownerId={user?.id} />;
 }
