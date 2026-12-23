@@ -160,3 +160,26 @@ describe("Super Admin editing", () => {
     expect(db.rpc).toHaveBeenCalledWith("practice_move_item", { p_item: ITEM, p_direction: -1 });
   });
 });
+
+describe("streak", () => {
+  const NOW = "2026-10-08T06:00:00Z";
+
+  it("counts days in a row from saved answers and submitted attempts", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    db.queue.push({ data: [{ updated_at: "2026-10-08T01:00:00Z" }], error: null }, { data: [{ submitted_at: "2026-10-07T10:00:00Z" }], error: null });
+    expect(await service.getMyStreak(NOW)).toBe(2);
+  });
+
+  it("0 means no streak yet; null means it couldn't be loaded (never a fake 0)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    db.queue.push({ data: [], error: null }, { data: [], error: null });
+    expect(await service.getMyStreak(NOW)).toBe(0);
+    db.queue.push({ data: null, error: { code: "57014" } }, { data: [], error: null });
+    expect(await service.getMyStreak(NOW)).toBeNull();
+    db.queue.push({ data: [], error: null }, { data: null, error: { code: "08006" } });
+    expect(await service.getMyStreak(NOW)).toBeNull();
+    vi.mocked(getActor).mockResolvedValue(actor("mentor") as never);
+    expect(await service.getMyStreak(NOW)).toBeNull();
+  });
+});

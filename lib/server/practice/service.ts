@@ -173,15 +173,25 @@ export async function getMyBankProgress(slugs: string[]): Promise<ServiceResult<
   return { ok: true, data: out };
 }
 
-export async function getMyStreak(nowIso: string): Promise<number> {
+/**
+ * Days in a row with practice, ending today (IST). `null` means it couldn't be
+ * loaded (not a student, or a query failed) — callers say so instead of showing
+ * 0, which means "no streak yet" (audit 2026-12-24 item 12).
+ */
+export async function getMyStreak(nowIso: string): Promise<number | null> {
   const me = await student();
-  if (!me) return 0;
+  if (!me) return null;
   const since = new Date(Date.parse(nowIso) - 60 * 86_400_000).toISOString();
   const supabase = await createClient();
   const [answers, attempts] = await Promise.all([
     supabase.from("practice_answers").select("updated_at").eq("student_id", me.id).eq("done", true).gte("updated_at", since).limit(2000),
     supabase.from("practice_attempts").select("submitted_at").eq("student_id", me.id).gte("submitted_at", since).limit(2000),
   ]);
+  const failed = answers.error ?? attempts.error;
+  if (failed) {
+    console.error(`[practice] streak query failed: code=${failed.code ?? "none"}`);
+    return null;
+  }
   const times = [...((answers.data ?? []) as Row[]).map((r) => text(r.updated_at)), ...((attempts.data ?? []) as Row[]).map((r) => text(r.submitted_at))].filter(Boolean);
   return streakDays(times, nowIso);
 }
