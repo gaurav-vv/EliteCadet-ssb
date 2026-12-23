@@ -1201,6 +1201,45 @@ Practice → Problem set (list) → Problem (answer → Correct / Try again → 
   first names of students who opted in.
 - Every answer in the seeded set is checked by code before it ships.
 
+### 8a.4j Weekly contest (T121, owner request 2026-12-23)
+
+The competitive layer on top of the problem set (§8a.4i): one short, timed, ranked OIR contest every
+week, so students have a reason to come back on a fixed day.
+
+```text
+Practice → Weekly contest → Start → 20 questions, 30-minute timer → Finish → score + rank
+                                               → after the contest closes: answers + solutions
+```
+
+- **Schedule:** one contest per IST week. It opens **Saturday 00:00 IST** and closes **Monday 00:00
+  IST** (end of Sunday), so school students can take it any time over the weekend. Each student
+  gets **one attempt** with a **30-minute** personal timer, cut short if the contest closes first.
+- **Questions:** 20 original EliteCadet OIR questions (§8a.4i content rules) from a separate hidden
+  bank flagged `contest`, never from the problem set. Each week's contest is created automatically
+  from the next 20 questions that haven't been used in a contest; a question is used once. If fewer
+  than 20 are left, there is no contest that week and the page says so. The Super Admin adds
+  questions in the existing bank editor.
+- **During the attempt:** one question at a time ("Question N of 20"), a question map, answers
+  saved as they are chosen and changeable until Finish or time-out. The timer runs on the server;
+  answers after the deadline are refused.
+- **Score and rank:** score = correct answers. Rank by score, then less time taken, then earlier
+  start. Score and rank show as soon as the student finishes; which answers were right, and the
+  worked solutions, open only once the contest closes (everyone can review a closed contest).
+- **Ranking list:** everyone who finished, ranked. Students who joined the problem-set leaderboard
+  show their **first name**; everyone else shows as "Cadet". It ranks practice, never readiness or
+  selection.
+- **Privacy and safety:** answers and entries are written only by database functions; a student and
+  their batch mentors can read the student's entries. Under-18s without recorded guardian consent
+  can't take part (the consent gate, 0037).
+
+**Acceptance:**
+- No problem-set or practice behaviour changes; contest questions never appear in the problem set.
+- A student can't read a contest's correct options or solutions before it closes, through the app or
+  the database API, and can't answer after their deadline or start twice.
+- Scores and ranks come from real answers; nothing shown is invented.
+- A student who hasn't joined the leaderboard never shows by name.
+- Every seeded answer is checked by code before it ships.
+
 ### 8a.5 Domain model
 
 ```text

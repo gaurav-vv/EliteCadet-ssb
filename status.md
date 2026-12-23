@@ -2631,6 +2631,21 @@ What changed:
 Next task:
 - Apply 0045 and 0046 to the hosted database, then check the practice centre as a real student
 
+Date: 2026-12-24
+Task: T121 — Weekly contest
+Status: Built. Database checks, unit tests, typecheck, lint and build pass; pages checked in the browser with sample data (contest page, attempt with timer and question map, review). NOT yet run against a real Supabase project (hosted project paused; 0045–0047 not applied)
+
+What changed:
+- `supabase/migrations/0047_weekly_contest.sql`: hidden `oir-contest` bank (`practice_banks.contest`) with 60 original OIR questions (3 contests of 7 easy / 9 medium / 4 hard); `contests`, `contest_items`, `contest_entries`, `contest_answers` with RLS and the consent gate; each week's contest is created on first visit (Saturday 00:00 to Monday 00:00 IST, next 20 unused questions; none when fewer than 20 remain); functions `contest_current`, `contest_list`, `contest_sheet`, `contest_start`, `contest_answer`, `contest_finish`, `contest_ranking`. One attempt, 30-minute deadline enforced in the database, answers and solutions hidden until the contest closes, ranked by score then time; names shown only for students on the problem-set leaderboard ("Cadet" otherwise)
+- `scripts/content/generate_oir_contest.py`: writes the seed, checks every computed answer and refuses questions already in the problem set
+- Pages: `/student/practice/contests` (start / resume / results, ranking, past contests) and `/student/practice/contests/[id]` (attempt with timer, question map and saved answers; review with worked solutions after close); weekly-contest card in the practice centre
+- `lib/server/contests/service.ts`, `lib/actions/contests.ts`, `lib/contests/format.ts`, `types/contests.ts`, `components/contests/*`; `app/globals.css`: `.contest-timer` and `.contest-map-btn` modifier classes per §7.12
+- `supabase/tests/workflow-check.sql`: 41 contest checks; `supabase/catchup/production_catchup_0005_0047.sql` replaces the 0046 file
+- Tests: DB workflow check 547 passed (Postgres 17); app 1,087 passed; typecheck, lint and build clean
+
+Next task:
+- Restore the hosted project, apply 0045–0047 in the SQL Editor, then take a contest as a real student
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured

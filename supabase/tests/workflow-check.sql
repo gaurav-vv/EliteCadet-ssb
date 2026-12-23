@@ -1418,5 +1418,93 @@ select t.fails(format('select public.problem_submit(%L, %L, %L)', 'pr-001', :'C1
 select t.fails(format('insert into public.problem_leaderboard_optins (student_id) values (%L)', :'S4'), '...or join the leaderboard');
 reset role;
 
+-- ---------- 29. Weekly contest (0047) ----------
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-contest' and active and source = 'EliteCadet' and difficulty is not null), 60, 'the contest bank holds 60 original questions');
+select t.eq((select count(*) from public.practice_items i join public.practice_items p on p.prompt = i.prompt and p.bank_slug = 'oir-problems' where i.bank_slug = 'oir-contest'), 0, '...none of them repeats a problem-set question');
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-contest'), 0, 'a student cannot read contest questions directly');
+select t.eq((select count(*) from public.problem_list()), 117, '...and they never appear in the problem set');
+select public.contest_current() ->> 'id' as "CT1" \gset
+select t.eq(case when public.contest_current() ->> 'number' = '1' and (public.contest_current() ->> 'questionCount')::int = 20 then 1 else 0 end, 1, 'the first visit creates this week''s contest #1 with 20 questions');
+select t.eq(case when public.contest_current() ->> 'id' = :'CT1' then 1 else 0 end, 1, '...later visits get the same contest');
+select t.eq(case when extract(isodow from ((public.contest_current() ->> 'startsAt')::timestamptz at time zone 'Asia/Kolkata')) = 6
+  and ((public.contest_current() ->> 'startsAt')::timestamptz at time zone 'Asia/Kolkata')::time = '00:00'
+  and ((public.contest_current() ->> 'endsAt')::timestamptz - (public.contest_current() ->> 'startsAt')::timestamptz) = interval '2 days' then 1 else 0 end, 1, 'it opens Saturday 00:00 IST and runs for the weekend');
+select t.eq((select count(*) from public.contest_items), 0, 'a student cannot read which questions a contest holds');
+reset role;
+select t.eq((select count(*) from public.contests), 1, 'only one contest exists for the week');
+select t.eq((select count(*) from public.contest_items ci join public.practice_items i on i.id = ci.item_id where i.key between 'ct-001' and 'ct-020'), 20, '...made of the first 20 unused contest questions');
+-- Open it now for the checks below.
+update public.contests set starts_at = now() - interval '1 hour', ends_at = now() + interval '2 days' where id = :'CT1';
+select i.key as "K1", i.correct_option_id as "CK1" from public.contest_items ci join public.practice_items i on i.id = ci.item_id where ci.contest_id = :'CT1' and ci.position = 1 \gset
+select i.key as "K2", i.correct_option_id as "CK2", (select o ->> 'id' from jsonb_array_elements(i.options) o where o ->> 'id' <> i.correct_option_id limit 1) as "WK2" from public.contest_items ci join public.practice_items i on i.id = ci.item_id where ci.contest_id = :'CT1' and ci.position = 2 \gset
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails_with(format('select public.contest_sheet(%L)', :'CT1'), 'EC428', 'questions stay hidden until the student starts');
+select t.eq(case when public.contest_start(:'CT1') -> 'entry' ->> 'finished' = 'false' then 1 else 0 end, 1, 'a student starts the contest');
+select public.contest_start(:'CT1') -> 'entry' ->> 'startedAt' as "ST1" \gset
+select t.eq(case when public.contest_start(:'CT1') -> 'entry' ->> 'startedAt' = :'ST1' then 1 else 0 end, 1, '...starting again resumes the same attempt');
+select t.eq((select count(*) from public.contest_entries where student_id = :'S1'), 1, '...one attempt only');
+select t.eq(jsonb_array_length(public.contest_sheet(:'CT1') -> 'questions'), 20, 'the student sees 20 questions');
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where q ->> 'correctOptionId' is not null or q ->> 'solution' is not null or q ->> 'correct' is not null), 0, '...with no answers or solutions while the contest is open');
+select t.eq((public.contest_answer(:'CT1', :'K1', :'CK1') ->> 'answered')::int, 1, 'an answer is saved');
+select public.contest_answer(:'CT1', :'K2', :'WK2');
+select t.eq((public.contest_answer(:'CT1', :'K2', :'CK2') ->> 'answered')::int, 2, '...and can be changed before finishing');
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K1', 'not-an-option'), '23514', 'an option from outside the question is refused');
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', 'pr-001', :'CK1'), 'P0002', 'a question from outside the contest is refused');
+select t.fails(format('insert into public.contest_answers (contest_id, student_id, item_id, selected_option_id, correct) select %L, %L, item_id, ''x'', true from public.contest_answers limit 1', :'CT1', :'S1'), 'a student cannot write an answer directly');
+select t.fails(format('update public.contest_entries set started_at = now() where student_id = %L', :'S1'), 'a student cannot change their start time');
+select t.eq(case when public.contest_finish(:'CT1') -> 'entry' ->> 'score' = '2' and public.contest_finish(:'CT1') -> 'entry' ->> 'rank' = '1' then 1 else 0 end, 1, 'finishing shows the score and rank');
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K1', :'CK1'), 'EC408', 'no answers after finishing');
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where q ->> 'correctOptionId' is not null), 0, '...and answers stay hidden until the contest closes');
+select t.eq((select count(*) from public.contest_ranking(:'CT1') where is_me and name = 'Cadet' and score = 2), 1, 'a student not on the leaderboard ranks as "Cadet"');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select public.contest_start(:'CT1');
+select public.contest_answer(:'CT1', :'K1', :'CK1');
+select t.eq((select count(*) from public.contest_entries where student_id = :'S1'), 0, 'a student cannot read another student''s entry');
+reset role;
+-- S3's 30 minutes run out.
+update public.contest_entries set started_at = now() - interval '31 minutes' where contest_id = :'CT1' and student_id = :'S3';
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K2', :'CK2'), 'EC408', 'answers after the 30 minutes are refused');
+select t.eq(case when public.contest_current() -> 'entry' ->> 'finished' = 'true' and public.contest_current() -> 'entry' ->> 'seconds' = '1800' then 1 else 0 end, 1, '...the attempt counts as finished at the deadline');
+select t.eq((select count(*) from public.contest_ranking(:'CT1') where is_me and rank = 2 and name = 'Student' and score = 1), 1, 'a student on the leaderboard shows by first name, ranked by score');
+select t.eq((select count(*) from public.contest_ranking(:'CT1')), 2, '...everyone who finished is ranked');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.contest_entries where student_id = :'S3'), 1, 'a batch mentor reads their mentee''s contest entry');
+select t.eq((select count(*) from public.contest_answers where student_id = :'S1'), 0, '...but not another academy''s student');
+select t.fails_with(format('select public.contest_start(%L)', :'CT1'), '42501', 'a mentor cannot take part');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select t.fails(format('select public.contest_start(%L)', :'CT1'), 'an under-18 without guardian consent cannot take part');
+reset role;
+
+-- The contest closes.
+update public.contests set starts_at = now() - interval '2 days', ends_at = now() - interval '1 minute' where id = :'CT1';
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails_with(format('select public.contest_start(%L)', :'CT1'), 'EC425', 'a closed contest cannot be started');
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where q ->> 'correctOptionId' is not null and jsonb_array_length(q -> 'solution') > 0), 20, 'after it closes anyone can review every answer and solution');
+select t.eq(case when public.contest_current() ->> 'state' = 'closed' and (public.contest_current() ->> 'participants')::int = 2 then 1 else 0 end, 1, '...and it shows as closed with its participants');
+select t.eq(jsonb_array_length(public.contest_list()), 1, 'past contests are listed');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where (q ->> 'correct')::boolean), 2, 'an entrant sees which of their answers were right');
+reset role;
+
+-- With fewer than 20 unused questions there is no contest.
+update public.practice_items set active = false where bank_slug = 'oir-contest' and key > 'ct-020';
+delete from public.contests where id = :'CT1';
+update public.practice_items set active = false where bank_slug = 'oir-contest' and key = 'ct-020';
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq(case when public.contest_current() is null then 1 else 0 end, 1, 'fewer than 20 unused questions: no contest this week');
+reset role;
+update public.practice_items set active = true where bank_slug = 'oir-contest';
+
 \echo
 \echo ALL CHECKS PASSED

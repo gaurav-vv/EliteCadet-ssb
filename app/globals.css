@@ -550,6 +550,30 @@
   transform: translateX(2px);
   color: var(--brand-accent);
 }
+/* Weekly contest (T121): the timer turns warm in the last 5 minutes (with "left" as text), and
+   the question map marks answered and current questions (also announced in each button's label). */
+.workspace-app .contest-timer {
+  color: var(--ink);
+  background: var(--surface-base);
+}
+.workspace-app .contest-timer[data-low="true"] {
+  color: var(--accent-warm-text);
+  background: var(--accent-warm-bg);
+}
+.workspace-app .contest-map-btn {
+  border-color: var(--hairline);
+  background: #ffffff;
+  color: var(--ink);
+}
+.workspace-app .contest-map-btn[data-answered="true"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+.workspace-app .contest-map-btn[data-current="true"] {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 1px;
+}
 @media (prefers-reduced-motion: reduce) {
   .workspace-app .practice-tile:hover .practice-tile-arrow {
     transform: none;

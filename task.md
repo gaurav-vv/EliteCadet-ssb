@@ -1344,6 +1344,17 @@ build pass.
 text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
 mentee's problem stats; weekly contests.
 
+## T121 — Weekly contest (owner request 2026-12-23) — P1 — `[-]`
+**Spec:** `specs.md` §8a.4j. A timed, ranked weekly OIR contest on top of the problem set.
+**Acceptance:** as in §8a.4j, plus: database checks for answer hiding, one attempt, the deadline,
+automatic weekly creation, ranking and the consent gate; unit tests for the timer and parsing;
+lint, typecheck and build pass.
+**Status:**
+- `[x]` `0047_weekly_contest.sql` and 60 original contest questions (3 weeks)
+- `[x]` Contest page, attempt page with timer, review after close; link from Practice
+- `[ ]` Checked as a real student against Supabase (hosted project paused; 0045–0047 not applied)
+**Not yet (follow-ups):** Super Admin scheduling (custom times, picking questions); badges.
+
 ## T120 — Practice centre page (owner request 2026-12-23) — P1 — `[-]`
 Redesign `/student/practice` as one practice centre that answers "what do I practise now?" first.
 **Acceptance:** "Up next" step (the first unfinished self-paced bank) highlighted, the only filled

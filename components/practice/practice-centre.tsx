@@ -6,10 +6,12 @@ import { DifficultyTag, ProblemStatusIcon } from "@/components/problems/problem-
 import { ListPanel, ListRow } from "@/components/ui/list-panel";
 import { PageSection } from "@/components/ui/page-section";
 import { StatusTag } from "@/components/ui/status-tag";
+import { contestStep, istDateTime, ordinal, until, type ContestStep } from "@/lib/contests/format";
 import { DAY_STATE_LABEL, dayState, days, isSolved, nextToTry, percent, type DayState } from "@/lib/practice/centre";
 import { SSB_DAYS } from "@/lib/practice/journey";
 import { dailyProblem, DIFFICULTIES, DIFFICULTY_LABEL, streakFromDays, tagLabel } from "@/lib/problems/catalog";
 import type { JourneyProgress } from "@/lib/server/practice/journey-progress";
+import type { ContestSummary } from "@/types/contests";
 import type { ProblemStats, ProblemSummary } from "@/types/problems";
 import { cn } from "cn";
 
@@ -26,6 +28,9 @@ export interface PracticeCentreData {
   problemsError?: string;
   stats?: ProblemStats;
   today: string;
+  /** This week's contest; null when there is none, undefined when it couldn't load. */
+  contest?: ContestSummary | null;
+  nowMs: number;
 }
 
 const TIMED = [
@@ -43,7 +48,7 @@ export function PracticeCentre(d: PracticeCentreData) {
       <UpNextSection {...d} />
       <JourneySection journey={d.journey} />
       <TimedSection />
-      <ProblemSection problems={d.problems} problemsError={d.problemsError} stats={d.stats} today={d.today} />
+      <ProblemSection problems={d.problems} problemsError={d.problemsError} stats={d.stats} today={d.today} contest={d.contest} nowMs={d.nowMs} />
     </div>
   );
 }
@@ -262,7 +267,7 @@ function TimedSection() {
 
 // ---- 4. Problem set ------------------------------------------------------------------------
 
-function ProblemSection({ problems, problemsError, stats, today }: Pick<PracticeCentreData, "problems" | "problemsError" | "stats" | "today">) {
+function ProblemSection({ problems, problemsError, stats, today, contest, nowMs }: Pick<PracticeCentreData, "problems" | "problemsError" | "stats" | "today" | "contest" | "nowMs">) {
   const daily = problems ? dailyProblem(problems, today) : null;
   const dailySolved = isSolved(daily?.status);
   const nextUp = problems ? nextToTry(problems, daily?.key) : [];
@@ -278,6 +283,7 @@ function ProblemSection({ problems, problemsError, stats, today }: Pick<Practice
         </Link>
       }
     >
+      {contest && <ContestBanner c={contest} nowMs={nowMs} />}
       {!problems ? (
         <div className="flex flex-col gap-2 rounded-card border border-hairline bg-white p-5">
           <p className="text-[14px] text-ink">{problemsError ?? "We couldn't load the problem set."}</p>
@@ -358,5 +364,35 @@ function ProblemSection({ problems, problemsError, stats, today }: Pick<Practice
       )}
       <p className="text-[12px] text-ink-secondary">EliteCadet practice questions, written to the OIR format — not official SSB items.</p>
     </PageSection>
+  );
+}
+
+// ---- Weekly contest banner (T121) ------------------------------------------------------------
+
+const CONTEST_LINE: Record<ContestStep, (c: ContestSummary, nowMs: number) => string> = {
+  none: () => "",
+  wait: (c, now) => `Opens ${until(c.startsAt, now)} · ${istDateTime(c.startsAt)} IST`,
+  start: (c, now) => `Open now · closes ${until(c.endsAt, now)}`,
+  resume: (c) => `In progress · ${c.entry?.answered ?? 0} of ${c.questionCount} answered`,
+  "await-results": (c) => `You scored ${c.entry?.score ?? 0}/${c.questionCount}${c.entry?.rank ? ` · ${ordinal(c.entry.rank)} so far` : ""}`,
+  review: (c) => `Closed · you scored ${c.entry?.score ?? 0}/${c.questionCount}${c.entry?.rank ? `, ${ordinal(c.entry.rank)}` : ""}`,
+  missed: () => "Closed · review the questions and solutions",
+};
+
+function ContestBanner({ c, nowMs }: { c: ContestSummary; nowMs: number }) {
+  const step = contestStep(c);
+  const live = step === "start" || step === "resume";
+  return (
+    <Link href="/student/practice/contests" data-next={live || undefined} className="practice-tile flex items-center gap-4 rounded-card border border-hairline bg-white p-5 no-underline">
+      <IconBadge>
+        <Trophy aria-hidden="true" size={18} />
+      </IconBadge>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[16px] font-semibold text-ink">Weekly contest #{c.number}</span>
+        <span className={cn("text-[13px]", live ? "font-medium text-(--accent-warm-text)" : "text-ink-secondary")}>{CONTEST_LINE[step](c, nowMs)}</span>
+      </span>
+      <span className="hidden text-[13px] text-ink-secondary sm:inline">20 questions · 30 min</span>
+      <ArrowRight aria-hidden="true" size={16} className="practice-tile-arrow shrink-0 text-ink-secondary" />
+    </Link>
   );
 }
