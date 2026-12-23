@@ -4,8 +4,12 @@
 // supabase/tests/workflow-check.sql (section 10).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), queue: [] as unknown[], eqCalls: [] as [string, unknown][] }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: db.from, rpc: db.rpc }) }));
+const db = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), consent: vi.fn(), queue: [] as unknown[], eqCalls: [] as [string, unknown][] }));
+// The guardian-consent check (consent_status) is answered separately, so tests
+// that script db.rpc for the meeting functions aren't affected by it.
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ from: db.from, rpc: (fn: string, args: unknown) => (fn === "consent_status" ? db.consent(args) : db.rpc(fn, args)) }),
+}));
 vi.mock("@/lib/server/auth/guard", () => ({ getActor: vi.fn() }));
 vi.mock("@/lib/server/academy-people/repository", () => ({ findMyBatchIds: vi.fn() }));
 vi.mock("@/lib/server/meetings/livekit", () => ({
@@ -76,6 +80,8 @@ beforeEach(() => {
   db.from.mockImplementation(() => builder());
   db.rpc.mockReset();
   db.rpc.mockResolvedValue({ data: null, error: null });
+  db.consent.mockReset();
+  db.consent.mockResolvedValue({ data: "ok", error: null });
 });
 
 describe("who may open a meeting", () => {
@@ -133,6 +139,34 @@ describe("hosts", () => {
     expect(res.ok).toBe(true);
     expect(db.rpc).not.toHaveBeenCalledWith("start_live_meeting", expect.anything());
     expect(livekit.createJoinToken).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: STUDENT, role: "student", name: "Person" }));
+  });
+
+  it("never gives a media token to an under-18 student without recorded guardian consent", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student", STUDENT));
+    db.consent.mockResolvedValue({ data: "needs_consent", error: null });
+    db.queue.push({ data: meetingRow({ actual_started_at: new Date().toISOString() }), error: null }, { data: null, error: null });
+    const res = await meetings.joinMeeting(MEETING);
+    expect(res.ok).toBe(false);
+    expect(res.error?.message).toMatch(/consent isn't recorded yet/);
+    expect(res.error?.message).toContain("/onboarding/consent");
+    expect(db.consent).toHaveBeenCalledWith({ p_student: STUDENT });
+    expect(livekit.createJoinToken).not.toHaveBeenCalled();
+  });
+
+  it("refuses the token when the consent check itself fails (fails closed)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getActor).mockResolvedValue(actor("student", STUDENT));
+    db.consent.mockResolvedValue({ data: null, error: { code: "XX000" } });
+    db.queue.push({ data: meetingRow({ actual_started_at: new Date().toISOString() }), error: null }, { data: null, error: null });
+    expect((await meetings.joinMeeting(MEETING)).error?.code).toBe("server_error");
+    expect(livekit.createJoinToken).not.toHaveBeenCalled();
+  });
+
+  it("doesn't check consent for hosts", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("academy_admin", ADMIN));
+    db.queue.push({ data: meetingRow({ actual_started_at: new Date().toISOString() }), error: null });
+    expect((await meetings.joinMeeting(MEETING)).ok).toBe(true);
+    expect(db.consent).not.toHaveBeenCalled();
   });
 
   it("returns the server start time for the room timer, and the profile name as the display name", async () => {
@@ -309,6 +343,20 @@ describe("chat, reactions and raised hands", () => {
     expect((await meetings.sendMessage(MEETING, "hi")).error?.message).toMatch(/isn't live/);
     expect(db.rpc).not.toHaveBeenCalledWith("post_live_meeting_message", expect.anything());
     expect(livekit.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("refuses chat, reactions and raised hands from an under-18 student without consent", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student", STUDENT));
+    db.consent.mockResolvedValue({ data: "needs_consent", error: null });
+    db.queue.push({ data: live(), error: null }, { data: null, error: null });
+    expect((await meetings.sendMessage(MEETING, "hi")).error?.message).toMatch(/consent/);
+    db.queue.push({ data: live(), error: null }, { data: null, error: null });
+    expect((await meetings.sendReaction(MEETING, "👏")).ok).toBe(false);
+    db.queue.push({ data: live(), error: null }, { data: null, error: null });
+    expect((await meetings.setMyHand(MEETING, true)).ok).toBe(false);
+    expect(db.rpc).not.toHaveBeenCalledWith("post_live_meeting_message", expect.anything());
+    expect(livekit.broadcast).not.toHaveBeenCalled();
+    expect(livekit.setHandRaised).not.toHaveBeenCalled();
   });
 
   it("explains the chat rate limit", async () => {
