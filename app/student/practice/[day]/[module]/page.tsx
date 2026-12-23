@@ -6,10 +6,24 @@ import { BankPracticeRunner } from "@/components/practice/bank-practice-runner";
 import { JourneyFinalSummary } from "@/components/practice/journey-final-summary";
 import { SsbBankTestSession } from "@/components/practice/ssb-bank-test-session";
 import { SelfAssessmentChecklist } from "@/components/student/self-assessment-checklist";
-import { getDay, getModuleDetail, isDayId } from "@/lib/practice/journey";
+import { getSessionUser } from "@/lib/auth/session";
+import { SSB_DAYS, getDay, getModuleDetail, getModulesForDay, isDayId } from "@/lib/practice/journey";
 import { getMyJourneyProgress } from "@/lib/server/practice/journey-progress";
 import { getBank, getMyAnswers } from "@/lib/server/practice/service";
-import type { GuidedPracticeItem, McqItem } from "@/types/ssb-journey";
+import type { GuidedPracticeItem, McqItem, SsbDayId } from "@/types/ssb-journey";
+
+// What one item of a bank is called on screen ("Word 3 of 60"); anything else is a question.
+const ITEM_NOUN: Record<string, string> = { wat: "word", tat: "picture", srt: "situation", ppdt: "picture" };
+
+// The step after this module: the next module of the same day, else the next day, else Practice.
+function nextStep(dayId: SsbDayId, moduleId: string): { href: string; label: string } {
+  const modules = getModulesForDay(dayId);
+  const following = modules[modules.findIndex((m) => m.id === moduleId) + 1];
+  if (following) return { href: following.href ?? `/student/practice/${dayId}/${following.id}`, label: `Next: ${following.title}` };
+  const day = getDay(dayId);
+  const nextDay = SSB_DAYS.find((d) => d.dayNumber === (day?.dayNumber ?? 0) + 1);
+  return nextDay ? { href: `/student/practice/${nextDay.id}`, label: `Go to Day ${nextDay.dayNumber}` } : { href: "/student/practice", label: "Back to Practice" };
+}
 
 export async function generateMetadata({
   params,
@@ -85,7 +99,7 @@ export default async function SsbModulePage({
 
   if (mod.kind === "bank" && mod.bank) {
     const forTest = mod.bank.mode === "test";
-    const [bank, answers] = await Promise.all([getBank(mod.bank.slug, { forTest }), forTest ? null : getMyAnswers(mod.bank.slug)]);
+    const [bank, answers, user] = await Promise.all([getBank(mod.bank.slug, { forTest }), forTest ? null : getMyAnswers(mod.bank.slug), forTest ? getSessionUser() : null]);
     if (!bank.ok && bank.error?.code === "not_found") notFound();
     if (!bank.ok || !bank.data || (answers && (!answers.ok || !answers.data))) {
       return (
@@ -107,6 +121,11 @@ export default async function SsbModulePage({
           slug={mod.bank.slug}
           backHref={backHref}
           backLabel={backLabel}
+          eyebrow={`Practice · ${backLabel}`}
+          title={mod.title}
+          description={mod.description}
+          itemNoun={ITEM_NOUN[mod.bank.slug] ?? "question"}
+          next={nextStep(dayId, mod.id)}
           context={mod.context}
           mcqItems={mcqItems}
           responseItems={responseItems}
@@ -127,6 +146,7 @@ export default async function SsbModulePage({
         mcqItems={mcqItems}
         responseItems={responseItems}
         carouselTiming={mod.carouselTiming}
+        ownerId={user?.id}
       />
     );
   }
