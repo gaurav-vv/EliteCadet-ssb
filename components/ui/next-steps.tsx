@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
 export interface NextStep {
@@ -31,16 +32,12 @@ export function NextSteps({ steps, doneText }: { steps: NextStep[]; doneText: st
           </div>
           <p className="text-[16px] font-semibold text-ink">{s.title}</p>
           <p className="text-[13px] text-ink-secondary">{s.why}</p>
-          <Link
-            href={s.href}
-            className={cn(
-              "mt-auto inline-flex min-h-11 w-fit items-center gap-2 rounded-button px-4 text-sm font-semibold no-underline",
-              i === 0 ? "bg-brand-accent text-white hover:opacity-90" : "border border-hairline text-ink hover:bg-surface-base",
-            )}
-          >
-            {i === 0 ? `Start step ${i + 1}` : "Open"}
-            <ArrowRight aria-hidden="true" size={16} />
-          </Link>
+          <Button asChild size="primary" variant={i === 0 ? "default" : "outline"} className="mt-auto w-fit no-underline">
+            <Link href={s.href}>
+              {i === 0 ? `Start step ${i + 1}` : "Open"}
+              <ArrowRight aria-hidden="true" size={16} />
+            </Link>
+          </Button>
         </li>
       ))}
     </ol>
