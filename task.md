@@ -1600,3 +1600,4 @@ If building more features conflicts with making the core workflow reliable:
 
 **Student Practice → AI Feedback → Improvement**, supported by
 **Mentor Guidance + Academy Visibility**.
+- `[x]` Mentor Home built in the approved design (owner, 2026-12-24, v1): numbered today steps (first one warm, one filled button), batches panel with three numbers and flagged list, "not on a batch yet" state. Step order and data unchanged. Other mentor pages (Mentees, Assessments, Sessions, Content) still to design and approve one at a time
