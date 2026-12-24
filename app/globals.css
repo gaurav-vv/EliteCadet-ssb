@@ -698,10 +698,12 @@
 }
 /* Session filter pills (T123): rounded, the active one filled green, as in the approved Sessions design.
    Stateful look lives in CSS, not component utilities (AGENTS.md §7.12). */
-.field-manual nav[aria-label="Session filter"] {
+.field-manual nav[aria-label="Session filter"],
+.field-manual nav[aria-label="Content categories"] {
   gap: 10px;
 }
-.field-manual nav[aria-label="Session filter"] a {
+.field-manual nav[aria-label="Session filter"] a,
+.field-manual nav[aria-label="Content categories"] a {
   min-height: 44px;
   padding: 0 20px;
   border-radius: 999px;
@@ -711,9 +713,13 @@
   font-weight: 600;
   color: var(--ink-secondary);
 }
-.field-manual nav[aria-label="Session filter"] a[aria-current="page"] {
+.field-manual nav[aria-label="Session filter"] a[aria-current="page"],
+.field-manual nav[aria-label="Content categories"] a[aria-current="page"] {
   background: var(--brand-accent);
   border-color: var(--brand-accent);
+  color: #fff;
+}
+.field-manual nav[aria-label="Content categories"] a[aria-current="page"] span {
   color: #fff;
 }
 .field-manual .label-muted {
