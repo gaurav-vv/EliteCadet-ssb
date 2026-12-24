@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayState, days, isSolved, nextToTry, percent } from "@/lib/practice/centre";
+import { dayState, days, isSolved, nextToTry, openAssessments, percent } from "@/lib/practice/centre";
 import type { ProblemSummary } from "@/types/problems";
 
 const mission = { dayNumber: 2, title: "WAT Practice", href: "/x", done: 3, total: 30 };
@@ -34,5 +34,16 @@ describe("practice centre helpers", () => {
     expect(isSolved("tried")).toBe(false);
     expect(nextToTry(list, "pr-2").map((x) => x.number)).toEqual([5, 7, 4]);
     expect(nextToTry(list, undefined, 10).map((x) => x.number)).toEqual([5, 7, 2, 4, 6]);
+  });
+});
+
+describe("openAssessments", () => {
+  const a = (status: string, dueAt: string | null, submittedAt: string | null = null) => ({ status, dueAt, attempt: submittedAt ? { submittedAt } : null });
+  it("counts published, unsubmitted assessments and finds the earliest due date", () => {
+    const r = openAssessments([a("published", "2026-12-30T00:00:00Z"), a("published", "2026-12-28T00:00:00Z"), a("published", null), a("published", "2026-12-20T00:00:00Z", "2026-12-19T00:00:00Z"), a("closed", "2026-12-01T00:00:00Z"), a("draft", null)]);
+    expect(r).toEqual({ count: 3, nextDueAt: "2026-12-28T00:00:00Z" });
+  });
+  it("has no due date when none is open", () => {
+    expect(openAssessments([])).toEqual({ count: 0, nextDueAt: null });
   });
 });

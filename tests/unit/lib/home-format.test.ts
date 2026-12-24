@@ -36,3 +36,11 @@ describe("home formatters (IST)", () => {
     expect(ago("2026-12-10T10:00:00.000Z", NOW)).toBe("10 December");
   });
 });
+
+import { dayMonth, shortDay } from "@/lib/student/home-format";
+describe("short dates (IST)", () => {
+  it("writes a weekday-day-month and a day-month", () => {
+    expect(shortDay("2026-12-28T12:00:00.000Z")).toBe("Mon 28 Dec");
+    expect(dayMonth("2026-11-12T08:00:00.000Z")).toBe("12 Nov");
+  });
+});

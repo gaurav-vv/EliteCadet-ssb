@@ -189,12 +189,47 @@ describe("PracticeCentre", () => {
 
   it("keeps the Up next card as the highlight when the contest isn't live", () => {
     render(<PracticeCentre {...base} contest={contest({ state: "upcoming" })} />);
-    expect(screen.getByText("Up next · Start here")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Continue/ })).toHaveAttribute("data-variant", "default");
+    expect(screen.getByText(/Do this first · Day 1/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Continue at question 4/ })).toHaveAttribute("data-variant", "default");
+    // The contest that isn't live is a quiet row with its opening time, not a second highlight.
+    expect(screen.getByText(/Weekly contest #3/)).toBeInTheDocument();
   });
 
   it("shows a streak that couldn't load as — with a retry", () => {
     render(<PracticeCentre {...base} streak={null} contest={null} />);
-    expect(screen.getByText("Couldn't load.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Couldn't load\./).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("tells a new student to start, with no progress bar and no made-up resume point", () => {
+    const fresh = { ...journey, overall: { done: 0, total: 10 }, mission: { dayNumber: 1, title: "OIR practice", href: "/x", done: 0, total: 10 } };
+    render(<PracticeCentre {...base} streak={0} journey={fresh} contest={null} />);
+    expect(screen.getByRole("link", { name: /^Start/ })).toHaveAttribute("href", "/x");
+    expect(screen.queryByText(/You stopped at question/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Answer one question today to start a streak/)).toBeInTheDocument();
+  });
+
+  it("resumes at the next unanswered question and says what is saved", () => {
+    render(<PracticeCentre {...base} contest={null} />);
+    expect(screen.getByText(/You stopped at question 4\. Your 3 answers are saved\./)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /3 of 10 done/ })).toHaveAttribute("aria-valuenow", "3");
+  });
+
+  it("shows open assessments with the next due date, and the diagnostic state", () => {
+    const { unmount } = render(<PracticeCentre {...base} contest={null} assessments={{ count: 2, nextDueAt: "2026-12-28T12:00:00.000Z" }} diagnostic={{ takenAt: "2026-11-12T08:00:00.000Z", nextAllowedAt: "2026-12-30T08:00:00.000Z" }} />);
+    expect(screen.getByText("2 open · next due Mon 28 Dec")).toBeInTheDocument();
+    expect(screen.getByText("Taken 12 Nov. Retake opens 30 Dec.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /See your results/ })).toHaveAttribute("href", "/student/diagnostic");
+    unmount();
+    render(<PracticeCentre {...base} contest={null} assessments={{ count: 0, nextDueAt: null }} diagnostic={{ takenAt: null, nextAllowedAt: null }} />);
+    expect(screen.getByText(/Nothing open/)).toBeInTheDocument();
+    expect(screen.getByText("Not taken yet. About 15 minutes.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Start the diagnostic/ })).toBeInTheDocument();
+  });
+
+  it("shows assessments and diagnostic that couldn't load with a retry, not as empty", () => {
+    render(<PracticeCentre {...base} contest={null} />);
+    expect(screen.queryByText(/Nothing open/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Couldn't load\./).length).toBeGreaterThanOrEqual(2);
   });
 });

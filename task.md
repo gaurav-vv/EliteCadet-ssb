@@ -1360,6 +1360,8 @@ typecheck, lint, unit tests and build passing.
   then Practice, Learn, Sessions, Me, then the public site
 - `[x]` Student Home: design approved (owner, 2026-12-24, version 2)
 - `[x]` Student Home: built (2026-12-24): countdown, "do this first" step with progress, five-day journey, where you stand, side cards. Field Manual tokens are scoped to pages that opt in (`.field-manual`), so unapproved pages are unchanged. tsc, lint, 1208 tests and build pass. Signed-in data views checked only with sample data because the hosted database is paused
+- `[x]` Student Practice: design approved (owner, 2026-12-24, v1)
+- `[x]` Student Practice: built (2026-12-24): one "do this first" card (a live contest takes it), five-day list, timed practice, problem set, mentor assessments and diagnostic. Resume says "question N" (the bank's first unanswered), not a test-specific word. tsc, lint, 1215 tests, build pass; seen with sample data only
 
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in

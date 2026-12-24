@@ -69,3 +69,15 @@ export function ago(thenIso: string, nowIso: string): string {
   const p = parts(thenIso, { day: "numeric", month: "long" });
   return `${p.day} ${p.month}`;
 }
+
+/** "Sun 28 Dec" */
+export function shortDay(iso: string): string {
+  const p = parts(iso, { weekday: "short", day: "numeric", month: "short" });
+  return `${p.weekday} ${p.day} ${p.month}`;
+}
+
+/** "12 Nov" */
+export function dayMonth(iso: string): string {
+  const p = parts(iso, { day: "numeric", month: "short" });
+  return `${p.day} ${p.month}`;
+}

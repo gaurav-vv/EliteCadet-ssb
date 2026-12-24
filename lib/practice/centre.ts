@@ -48,3 +48,10 @@ export function nextToTry(list: ProblemSummary[], skipKey?: string, limit = 3): 
   const open = list.filter((p) => p.key !== skipKey && !isSolved(p.status)).sort((a, b) => a.number - b.number);
   return [...open.filter((p) => p.status === "tried"), ...open.filter((p) => p.status !== "tried")].slice(0, limit);
 }
+
+/** The mentor's assessments still waiting on the student: published and not yet submitted. */
+export function openAssessments(list: { status: string; dueAt: string | null; attempt: { submittedAt: string | null } | null }[]): { count: number; nextDueAt: string | null } {
+  const open = list.filter((a) => a.status === "published" && !a.attempt?.submittedAt);
+  const due = open.map((a) => a.dueAt).filter((d): d is string => d !== null).sort();
+  return { count: open.length, nextDueAt: due[0] ?? null };
+}
