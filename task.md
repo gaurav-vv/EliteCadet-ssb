@@ -1344,6 +1344,17 @@ build pass.
 text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
 mentee's problem stats; weekly contests.
 
+## T125 — Housekeeping fixes from the platform audit (owner request 2026-12-25) — P2 — `[x]`
+**Spec:** `docs/PLATFORM_GUIDE.md` §9 (gaps and risks), `AGENTS.md` §16 (audit logging) and §5 (fetch lives in `lib/api`).
+**Acceptance:** visible branding says EliteCadet; practice-bank edits are audit-logged; a public health check exists; unused starter files are removed; lint, typecheck, unit tests and build pass.
+**Status:**
+- `[x]` Page titles say EliteCadet, not SSB Academy (`app/layout.tsx`). The `package.json` and worker package names are unchanged (renaming touches lockfiles and deploy settings; not needed for users)
+- `[x]` Practice-bank edits (add, edit, hide/show, reorder, timer change and reset) write `audit_log` entries naming the bank and question key, never the question text. A failed log write is reported on the server and never blocks the edit. No migration needed (super admins may insert their own audit rows, 0005)
+- `[x]` `GET /api/health` (public, no data): app up, and whether the Supabase auth service answers (503 if it does not); check lives in `lib/api/health.ts`
+- `[x]` Removed the five unused Next.js starter images from `public/`
+- `[x]` Unit tests added (audit entries; health check)
+- Not done (needs an owner decision or a new dependency): error tracking (e.g. Sentry; new dependency and account), sign-up policy, renaming package names
+
 ## T123 — Redesign every student and public page in direction A (owner request 2026-12-24) — P1 — `[-]`
 **Spec:** `AGENTS.md` §7.0 (Field Manual refinement). Owner chose direction A from three on the
 "EliteCadet redesign directions" design canvas.
@@ -1629,3 +1640,4 @@ If building more features conflicts with making the core workflow reliable:
 - `[x]` Super Admin Analytics and notifications built in the approved design (owner, 2026-12-25, v1). Every Super Admin page is now redone. Remaining: mentor live video room, student notifications switch
 - `[x]` Student notifications switched to the approved Field Manual look (one-line `fieldManual`). Remaining: mentor live video room
 - `[x]` Live video room (shared by mentor, academy, student) restyled in the approved look: page, session card, join/waiting/ended panels, chat/people panel. Stage, controls bar and LiveKit logic unchanged. Every page in the T123 redesign is now done
+- `[-]` Verified 2026-12-25: typecheck, lint, 1,129 unit tests and the production build pass; public pages checked in the browser (desktop and phone, no console errors). **Signed-in pages NOT verified against a real database** (hosted project paused); T123 stays open until someone clicks through each role on a live or local database

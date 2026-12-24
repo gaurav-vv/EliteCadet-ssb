@@ -2817,3 +2817,22 @@ Decisions:
 
 Next task:
 - T118 (set picker) so the new sets are reachable; apply 0045 with the Mumbai migration; mentor review
+
+Date: 2026-12-25
+Task: T125 — Housekeeping fixes from the platform audit
+Status: Built. Typecheck, lint, unit tests and production build pass (see the T123 verification note in task.md). Not run against a real database: practice audit entries are covered by mocked unit tests only
+
+What changed:
+- Page titles say EliteCadet (`app/layout.tsx`)
+- Practice-bank edits are audit-logged (`lib/server/practice/service.ts`): `practice.item_created/updated/hidden/shown/moved`, `practice.timer_changed/reset`; bank and question key only, never the text; a failed log write does not block the edit
+- `GET /api/health` (`app/api/health/route.ts`, `lib/api/health.ts`): app up and Supabase auth reachability, no data
+- Removed unused starter images from `public/`
+- Documents added: `docs/PLATFORM_GUIDE.md`, `docs/CODEBASE_MAP.md`, `docs/MIGRATION_CHECKLIST.md`, `docs/ssb-library-stage1-research-report.md`
+
+Decisions:
+- Delegated editor roles do not exist (design dropped 2026-10-07); only super admins edit platform content
+- Error tracking not added: needs a new dependency and an account (AGENTS.md §3)
+
+Next task:
+- Owner decisions: sign-up policy; connect Vercel; apply migrations 0034–0051 (docs/MIGRATION_CHECKLIST.md)
+

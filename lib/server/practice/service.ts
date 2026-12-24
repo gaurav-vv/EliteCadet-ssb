@@ -29,6 +29,21 @@ async function superAdmin(): Promise<Actor | null> {
   return a && a.profile.role === "super_admin" ? a : null;
 }
 
+/**
+ * Records who changed a practice bank (AGENTS.md §16). Names the bank and question key only,
+ * never the question text. A failed log write is reported on the server but never blocks the
+ * edit, so a logging problem cannot stop the admin from fixing a live test.
+ */
+async function logPracticeAudit(actorId: string, action: string, targetId: string | null, details: Record<string, unknown>): Promise<void> {
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.from("audit_log").insert({ actor_id: actorId, action, target_type: "practice_item", target_id: targetId, details });
+    if (error) console.error("[practice] audit write failed", { action, code: error.code });
+  } catch {
+    console.error("[practice] audit write failed", { action });
+  }
+}
+
 type Row = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -404,6 +419,7 @@ export async function createItem(slug: string, input: Partial<Record<keyof Pract
     .select("id")
     .single();
   if (error) return mapDbError(error, "We couldn't add that question. Please try again.");
+  await logPracticeAudit(me.id, "practice.item_created", data.id, { bank: slug, key });
   return { ok: true, data: { id: data.id } };
 }
 
@@ -424,6 +440,7 @@ export async function updateItem(id: string, input: Partial<Record<keyof Practic
     .update({ prompt: parsed.value.prompt, options: parsed.value.options, correct_option_id: parsed.value.correctOptionId, guidance: parsed.value.guidance, updated_by: me.id })
     .eq("id", id);
   if (error) return mapDbError(error, "We couldn't save that question. Please try again.");
+  await logPracticeAudit(me.id, "practice.item_updated", id, { bank: row.bank_slug, key: row.key });
   return { ok: true, data: null };
 }
 
@@ -432,18 +449,21 @@ export async function setItemActive(id: string, active: boolean): Promise<Servic
   if (!me) return fail("unauthorized", "Only a super admin can edit practice banks.");
   if (!isUuid(id)) return fail("not_found", "That question isn't available.");
   const supabase = await createClient();
-  const { data, error } = await supabase.from("practice_items").update({ active, updated_by: me.id }).eq("id", id).select("id");
+  const { data, error } = await supabase.from("practice_items").update({ active, updated_by: me.id }).eq("id", id).select("id, bank_slug, key");
   if (error) return mapDbError(error);
   if (!data || data.length === 0) return fail("not_found", "That question isn't available.");
+  await logPracticeAudit(me.id, active ? "practice.item_shown" : "practice.item_hidden", id, { bank: data[0].bank_slug, key: data[0].key });
   return { ok: true, data: null };
 }
 
 export async function moveItem(id: string, direction: "up" | "down"): Promise<ServiceResult<null>> {
-  if (!(await superAdmin())) return fail("unauthorized", "Only a super admin can edit practice banks.");
+  const me = await superAdmin();
+  if (!me) return fail("unauthorized", "Only a super admin can edit practice banks.");
   if (!isUuid(id)) return fail("not_found", "That question isn't available.");
   const supabase = await createClient();
   const { error } = await supabase.rpc("practice_move_item", { p_item: id, p_direction: direction === "up" ? -1 : 1 });
   if (error) return mapDbError(error, "We couldn't reorder that question. Please try again.");
+  await logPracticeAudit(me.id, "practice.item_moved", id, { direction });
   return { ok: true, data: null };
 }
 
@@ -459,12 +479,14 @@ export async function getBankTimings(slugs: string[]): Promise<Record<string, Ti
 
 /** `null` restores the standard timing. */
 export async function setBankTiming(slug: string, raw: unknown): Promise<ServiceResult<null>> {
-  if (!(await superAdmin())) return fail("unauthorized", "Only a super admin can change timers.");
+  const me = await superAdmin();
+  if (!me) return fail("unauthorized", "Only a super admin can change timers.");
   if (!isSlug(slug)) return fail("not_found", NO_BANK);
   const timing = raw === null ? null : parseTiming(raw);
   if (raw !== null && !timing) return fail("validation_error", "Enter a valid timer.");
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_practice_bank_timing", { p_slug: slug, p_timing: timing });
   if (error) return mapDbError(error, "We couldn't save the timer. Please try again.");
+  await logPracticeAudit(me.id, timing ? "practice.timer_changed" : "practice.timer_reset", null, { bank: slug });
   return { ok: true, data: null };
 }

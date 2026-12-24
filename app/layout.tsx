@@ -20,8 +20,8 @@ const plexMono = IBM_Plex_Mono({ variable: "--font-label", subsets: ["latin"], w
 
 export const metadata: Metadata = {
   title: {
-    default: "SSB Academy — SSB Preparation, AI Feedback & Mentor Guidance",
-    template: "%s · SSB Academy",
+    default: "EliteCadet — SSB Preparation, AI Feedback & Mentor Guidance",
+    template: "%s · EliteCadet",
   },
   description:
     "Prepare for the Services Selection Board with structured practice, AI-assisted feedback, mentor guidance and academy visibility.",

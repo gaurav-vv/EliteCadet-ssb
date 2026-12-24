@@ -154,6 +154,33 @@ describe("Super Admin editing", () => {
     expect(db.calls).toHaveLength(1);
   });
 
+  it("logs who created, hid and reordered a question, naming the key but never the text (T125)", async () => {
+    db.queue.push({ data: { item_kind: "mcq" }, error: null }, { data: { id: ITEM }, error: null });
+    await service.createItem("oir-verbal-test", { prompt: "Secret wording", options: "Rifle\nHelmet", correct: "2" });
+    const created = db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0];
+    expect(created).toMatchObject({ actor_id: ME, action: "practice.item_created", target_type: "practice_item", target_id: ITEM });
+    expect(created.details.bank).toBe("oir-verbal-test");
+    expect(JSON.stringify(created)).not.toContain("Secret wording");
+
+    db.calls = [];
+    db.queue.push({ data: [{ id: ITEM, bank_slug: "wat", key: "wat-1" }], error: null });
+    await service.setItemActive(ITEM, false);
+    expect(db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0]).toMatchObject({ action: "practice.item_hidden", details: { bank: "wat", key: "wat-1" } });
+
+    db.calls = [];
+    db.rpc.mockResolvedValue({ data: null, error: null });
+    await service.moveItem(ITEM, "down");
+    expect(db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0]).toMatchObject({ action: "practice.item_moved", details: { direction: "down" } });
+  });
+
+  it("logs timer changes against the bank, and a failed log never blocks the edit", async () => {
+    db.rpc.mockResolvedValue({ data: null, error: null });
+    db.queue.push({ data: null, error: { code: "42501" } });
+    const res = await service.setBankTiming("srt", null);
+    expect(res.ok).toBe(true);
+    expect(db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0]).toMatchObject({ action: "practice.timer_reset", target_id: null, details: { bank: "srt" } });
+  });
+
   it("reorders through the atomic database function", async () => {
     db.rpc.mockResolvedValue({ data: null, error: null });
     expect((await service.moveItem(ITEM, "up")).ok).toBe(true);
