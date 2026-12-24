@@ -1,0 +1,175 @@
+/*
+ * Field Manual states for the GTO and interview pages (T123). Selected and
+ * status looks live here as data attributes on plain classes, never as
+ * conditional Tailwind on a component (AGENTS.md §7.12). Every state also
+ * changes shape or carries words, so it never depends on colour alone (§7.10).
+ */
+
+/* Status of a past discussion, plan or interview: a dot whose shape changes
+   with the state, always followed by the words ("Feedback ready"). */
+.gi-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-secondary);
+}
+.gi-status[data-tone="ready"] {
+  color: var(--brand-accent);
+  font-weight: 600;
+}
+.gi-status[data-tone="progress"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.gi-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink-secondary) 45%, var(--hairline));
+}
+.gi-status[data-tone="ready"] .gi-dot {
+  background: var(--brand-accent);
+}
+.gi-status[data-tone="progress"] .gi-dot {
+  background: transparent;
+  border: 2px solid var(--ink);
+}
+.gi-status[data-tone="pending"] .gi-dot {
+  background: transparent;
+  border: 1.5px dashed var(--ink-secondary);
+}
+
+/* A choice card (discussion topic, kind of interview): the native radio stays
+   for keyboard and screen readers; the chosen card gets a thicker green
+   border, the selected tint and a heavier label. */
+.gi-choice {
+  display: flex;
+  cursor: pointer;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: #ffffff;
+  color: var(--ink);
+  transition: border-color var(--motion-duration) var(--motion-easing);
+}
+.gi-choice:hover {
+  border-color: var(--ink-secondary);
+}
+.gi-choice:focus-within {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+.gi-choice[data-selected="true"] {
+  border: 2px solid var(--brand-accent);
+  background: var(--tint-selected);
+}
+.gi-choice[data-selected="true"] .gi-choice-title {
+  font-weight: 600;
+}
+.gi-choice input {
+  accent-color: var(--brand-accent);
+}
+
+/* Text boxes on these pages: a firmer border than a card's hairline, white. */
+.gi-input {
+  border-color: color-mix(in srgb, var(--ink-secondary) 45%, var(--hairline));
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  color: var(--ink);
+}
+
+/* One line of a discussion: the student's own lines are tinted, the
+   moderator's sit on the paper ground; the speaker's name says which. */
+.gi-msg[data-kind="mine"] {
+  background: var(--tint-selected);
+}
+.gi-msg[data-kind="moderator"] {
+  background: var(--surface-base);
+}
+
+/* The note that says what this practice is not (left rule in ink). */
+.gi-note {
+  border: 1px solid var(--hairline);
+  border-left: 4px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: #ffffff;
+}
+
+/* The question being answered now: a firmer ink border than the cards around it. */
+.gi-current {
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-panel);
+  background: #ffffff;
+}
+
+/* Small boxes for "which question / which part" on a phone. */
+.gi-step-box {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--ink-secondary) 45%, var(--hairline));
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.gi-step-box[data-state="now"] {
+  border: 2px solid var(--ink);
+}
+.gi-step-box[data-state="done"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+
+/* The PIQ form's three parts on a phone: a bar and a name each; the current
+   part's name is heavier, a finished part's bar is filled green. */
+.gi-part-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--hairline);
+}
+.gi-part-bar[data-state="now"] {
+  background: var(--ink);
+}
+.gi-part-bar[data-state="done"] {
+  background: var(--brand-accent);
+}
+.gi-part-label {
+  color: var(--ink-secondary);
+}
+.gi-part-label[data-state="now"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Expandable rows (outdoor tasks, transcripts): no default marker; the
+   chevron turns when open. */
+.gi-details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.gi-details > summary::-webkit-details-marker {
+  display: none;
+}
+.gi-details > summary:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+.gi-details .gi-chevron {
+  transition: transform var(--motion-duration) var(--motion-easing);
+}
+.gi-details[open] .gi-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gi-details .gi-chevron,
+  .gi-choice {
+    transition: none;
+  }
+}

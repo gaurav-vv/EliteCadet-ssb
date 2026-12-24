@@ -52,7 +52,7 @@ describe("InterviewRoom", () => {
   it("while the next question is prepared, offers to skip after a while", async () => {
     vi.useFakeTimers();
     render(<InterviewRoom view={{ ...base, waitingSince: new Date().toISOString(), turns: [turn(1, { answer: "a", answeredAt: new Date().toISOString() })] }} />);
-    expect(screen.getByRole("status")).toHaveTextContent("preparing the next question");
+    expect(screen.getByRole("status")).toHaveTextContent("next question is being prepared");
     expect(screen.queryByRole("button", { name: "Skip to the next question" })).not.toBeInTheDocument();
     act(() => void vi.advanceTimersByTime(46_000));
     expect(screen.getByRole("button", { name: "Skip to the next question" })).toBeInTheDocument();

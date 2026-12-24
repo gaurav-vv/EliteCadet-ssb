@@ -41,16 +41,16 @@ describe("Group Discussion room", () => {
   it("keeps the student's text if adding it fails", async () => {
     post.mockResolvedValueOnce({ ok: false, error: { message: "The discussion has moved on. Reload to see the latest — your text is still here." } });
     render(<GdRoom view={base} />);
-    fireEvent.change(screen.getByLabelText("Your point"), { target: { value: "Hybrid works." } });
+    fireEvent.change(screen.getByLabelText(/Make one clear point/), { target: { value: "Hybrid works." } });
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("still here"));
-    expect(screen.getByLabelText("Your point")).toHaveValue("Hybrid works.");
+    expect(screen.getByLabelText(/Make one clear point/)).toHaveValue("Hybrid works.");
   });
 
   it("waits while the others respond, and the last point is labelled as such", () => {
     const { rerender } = render(<GdRoom view={{ ...base, waitingSince: new Date().toISOString() }} />);
     expect(screen.getByRole("status")).toHaveTextContent("The others are responding");
-    expect(screen.queryByLabelText("Your point")).toBeNull();
+    expect(screen.queryByLabelText(/Make one clear point/)).toBeNull();
     rerender(<GdRoom view={{ ...base, studentTurns: 4 }} />);
     expect(screen.getByRole("button", { name: "Make my last point" })).toBeInTheDocument();
   });
