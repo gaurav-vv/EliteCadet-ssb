@@ -383,6 +383,7 @@ Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
 | 2026-12-25 | **Academy Sessions pages rebuilt in the approved design.** List reuses the mentor `MentorSessionList` through new opt-in props `hrefBase` and `showMentor`; schedule page and session detail restyled (`SessionForm` academy variant unchanged); the live room page is untouched. Not browser-checked with real data | Owner approved design v1 |
 | 2026-12-25 | **Academy Content tab rebuilt in the approved design.** Library mirrors the mentor library page with academy links; library item uses the existing `fieldManual` prop; Documents list/new and document detail use the mentor `Section` and `FilePanel bare`; `DocumentForm` gained opt-in `fieldManual`. Resources unchanged (already redone). Not browser-checked with real data | Owner approved design v1 |
 | 2026-12-25 | **Academy settings and notifications rebuilt in the approved design.** `SettingsForm` gained opt-in `fieldManual` (two panels, one Save, same actions); academy notifications now pass the existing `fieldManual` prop. Not browser-checked with real data | Owner approved design v1 |
+| 2026-12-25 | **Super Admin Home rebuilt in the approved design.** `app/admin/page.tsx` now uses the Academy Home step pattern (`StepCircle`, `do-first`) and mentor `Section`; `NextSteps`, `ListPanel` no longer used here (shared components untouched). Not browser-checked with real data | Owner approved design v1 |
 ---
 
 ## 9. Technical Debt
