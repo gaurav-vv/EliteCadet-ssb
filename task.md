@@ -1358,8 +1358,8 @@ typecheck, lint, unit tests and build passing.
   at the owner's request. For each page in turn: a fresh, improved design shown as images (desktop
   and phone) → owner approves or comments → only then that page is built. Order: student Home,
   then Practice, Learn, Sessions, Me, then the public site
-- `[ ]` Student Home: design approved
-- `[ ]` Student Home: built
+- `[x]` Student Home: design approved (owner, 2026-12-24, version 2)
+- `[x]` Student Home: built (2026-12-24): countdown, "do this first" step with progress, five-day journey, where you stand, side cards. Field Manual tokens are scoped to pages that opt in (`.field-manual`), so unapproved pages are unchanged. tsc, lint, 1208 tests and build pass. Signed-in data views checked only with sample data because the hosted database is paused
 
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in

@@ -134,4 +134,23 @@ describe("todaySteps", () => {
       expect(todaySteps({ ...empty, contest: null }, NOW)).toEqual([]);
     });
   });
+
+  describe("the practice journey step", () => {
+    const mission = { dayNumber: 2, title: "Psychology", href: "/student/practice/day-2/wat", done: 12, total: 30 };
+    const continues = { ...empty, mission, today: [{ title: "Continue Day 2: Psychology", reason: "12 of 30 done in this practice set.", href: mission.href }] };
+
+    it("says where it continues and how far through you are", () => {
+      const [step] = todaySteps(continues, NOW);
+      expect(step.progress).toEqual({ done: 12, total: 30 });
+      expect(step.where).toBe("Day 2 · Psychology");
+    });
+
+    it("adds nothing to a step that isn't the practice journey, or when the journey is finished", () => {
+      const [other] = todaySteps({ ...continues, today: [{ title: "Read a lesson", reason: "r", href: "/student/learn/x" }] }, NOW);
+      expect(other.progress).toBeUndefined();
+      expect(other.where).toBeUndefined();
+      const [done] = todaySteps({ ...continues, mission: "all-done" }, NOW);
+      expect(done.progress).toBeUndefined();
+    });
+  });
 });

@@ -4,9 +4,9 @@
 
 import type { ContestSummary } from "@/types/contests";
 import type { AttentionStudent, CategoryAverage, ProgressSummary, Recommendation } from "@/types/progress";
-import type { JourneyMission } from "@/types/practice";
+import type { JourneyDayProgress, JourneyMission } from "@/types/practice";
 import type { ReadinessProfile } from "@/types/readiness";
-import type { RoadmapAction } from "@/types/roadmap";
+import type { RoadmapAction, RoadmapFocus } from "@/types/roadmap";
 import type { SessionRecord } from "@/types/sessions";
 
 export interface ActivityEntry {
@@ -42,6 +42,13 @@ export interface StudentDashboard {
   problemsSolved: number | null;
   /** This week's contest; null when there is none or it couldn't be loaded. */
   contest: ContestSummary | null;
+  /** The student's saved SSB date (YYYY-MM-DD), whole days from today in IST (0 = today, negative = passed); null when no date is saved or preferences couldn't be loaded. */
+  targetSsbDate: string | null;
+  daysToTarget: number | null;
+  /** Progress through each SSB day's self-paced practice; null when the journey couldn't be loaded. */
+  journeyDays: JourneyDayProgress[] | null;
+  /** The area with the most to gain right now (the plan's first focus area); null when there is none yet. */
+  focus: RoadmapFocus | null;
 }
 
 export interface MenteeRow {

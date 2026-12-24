@@ -17,7 +17,7 @@ import { getCurrentContest } from "@/lib/server/contests/service";
 import { getMyProblemStats } from "@/lib/server/problems/service";
 import { getMyReadiness } from "@/lib/server/readiness/service";
 import { getMyDiagnosticOverview } from "@/lib/server/diagnostic/service";
-import { buildRoadmap } from "@/lib/server/roadmap/compute";
+import { buildRoadmap, daysUntil } from "@/lib/server/roadmap/compute";
 import { getMyPreferences } from "@/lib/server/student/preferences";
 import { getAcademyPerformance, getMyProgress, PROGRESS_SUMMARY_COLUMNS, toScorePoint } from "@/lib/server/progress/service";
 import { getAcademySessions, getMySessions, getMyStudentSessions } from "@/lib/server/sessions/service";
@@ -56,6 +56,10 @@ export async function getStudentDashboard(nowIso: string): Promise<ServiceResult
   ]);
   if (!progress.ok || !progress.data) return progress as ServiceResult<never>;
   const solved = problemStats?.ok && problemStats.data ? problemStats.data.solved : null;
+  const roadmap =
+    preferences.ok && preferences.data && diagnostic.ok && diagnostic.data
+      ? buildRoadmap({ preferences: preferences.data, diagnostic: diagnostic.data, readiness: readiness.ok ? (readiness.data ?? null) : null, recommendations: progress.data.recommendations, mission: journey.ok && journey.data ? journey.data.mission : null, nowIso })
+      : null;
 
   const activity: ActivityEntry[] = [];
   for (const a of assessments.data ?? []) {
@@ -87,10 +91,11 @@ export async function getStudentDashboard(nowIso: string): Promise<ServiceResult
       problemsSolved: solved ? solved.easy + solved.medium + solved.hard : null,
       contest: contest.ok ? (contest.data ?? null) : null,
       // The roadmap's Daily Mission; empty if its inputs couldn't be loaded.
-      today:
-        preferences.ok && preferences.data && diagnostic.ok && diagnostic.data
-          ? buildRoadmap({ preferences: preferences.data, diagnostic: diagnostic.data, readiness: readiness.ok ? (readiness.data ?? null) : null, recommendations: progress.data.recommendations, mission: journey.ok && journey.data ? journey.data.mission : null, nowIso }).today
-          : [],
+      today: roadmap?.today ?? [],
+      targetSsbDate: preferences.ok && preferences.data ? (preferences.data.targetSsbDate ?? null) : null,
+      daysToTarget: preferences.ok && preferences.data ? daysUntil(preferences.data.targetSsbDate ?? null, nowIso) : null,
+      journeyDays: journey.ok && journey.data ? journey.data.days : null,
+      focus: roadmap?.focus[0] ?? null,
     },
   };
 }

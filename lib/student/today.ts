@@ -19,6 +19,10 @@ export interface TodayStep {
   title: string;
   why: string;
   href: string;
+  /** How far through a self-paced practice set; only on the step that continues one. */
+  progress?: { done: number; total: number };
+  /** The SSB day the step belongs to ("Day 2 · Psychology"), when it continues the journey. */
+  where?: string;
 }
 
 export const STEP_VERB: Record<StepKind, string> = { submit: "Submit", join: "Join", read: "Read", practise: "Practise", do: "Do" };
@@ -38,7 +42,7 @@ function kindOf(href: string): StepKind {
   return "do";
 }
 
-type TodayInputs = Pick<StudentDashboard, "recommendations" | "nextSession" | "today"> & Partial<Pick<StudentDashboard, "contest">>;
+type TodayInputs = Pick<StudentDashboard, "recommendations" | "nextSession" | "today"> & Partial<Pick<StudentDashboard, "contest" | "mission">>;
 
 export function todaySteps(d: TodayInputs, nowIso: string): TodayStep[] {
   const steps: TodayStep[] = [];
@@ -76,5 +80,15 @@ export function todaySteps(d: TodayInputs, nowIso: string): TodayStep[] {
   for (const r of d.recommendations) if (isAssessment(r.href)) add({ kind: "submit", title: r.title, why: r.reason, href: r.href });
   for (const a of d.today) add({ kind: kindOf(a.href), title: a.title, why: a.reason, href: a.href });
   for (const r of d.recommendations) add({ kind: kindOf(r.href), title: r.title, why: r.reason, href: r.href });
+
+  // The step that continues the self-paced journey says where it is and how far you are.
+  const m = d.mission;
+  if (m && m !== "all-done") {
+    const hit = steps.find((x) => x.href === m.href);
+    if (hit) {
+      hit.progress = { done: m.done, total: m.total };
+      hit.where = `Day ${m.dayNumber} · ${m.title}`;
+    }
+  }
   return steps;
 }

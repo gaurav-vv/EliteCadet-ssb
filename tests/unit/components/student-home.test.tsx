@@ -30,6 +30,10 @@ function dash(over: Partial<StudentDashboard> = {}): StudentDashboard {
     hasAcademy: true,
     problemsSolved: null,
     contest: null,
+    targetSsbDate: null,
+    daysToTarget: null,
+    journeyDays: null,
+    focus: null,
     ...over,
   };
 }
@@ -52,7 +56,7 @@ describe("StudentHome", () => {
     render(<StudentHome d={dash()} nowIso={NOW} />);
     expect(screen.getByText("Answer one question to start a streak.")).toBeInTheDocument();
     expect(screen.getByText("Submit an assessment to get your first review.")).toBeInTheDocument();
-    expect(screen.getByText(/Finish your starting-point check/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Finish your starting-point check/).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("0 days")).not.toBeInTheDocument();
     expect(screen.queryByText(/0 of 7/)).not.toBeInTheDocument();
     expect(screen.getByText(/You're all done for today/)).toBeInTheDocument();
@@ -60,7 +64,7 @@ describe("StudentHome", () => {
 
   it("shows failed values as — with a retry, and never says 'all done' when the steps failed", () => {
     render(<StudentHome d={dash({ streakDays: null, readiness: null, stepsIncomplete: true })} nowIso={NOW} />);
-    expect(screen.getAllByText("Couldn't load.")).toHaveLength(2);
+    expect(screen.getAllByText(/Couldn't load\./).length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("We couldn't load today's steps. Please try again.")).toBeInTheDocument();
     expect(screen.queryByText(/You're all done for today/)).not.toBeInTheDocument();
@@ -71,6 +75,10 @@ describe("StudentHome", () => {
     expect(screen.getByText("4 days")).toBeInTheDocument();
     expect(screen.getByText("Reviews from your mentor")).toBeInTheDocument();
     expect(screen.getByText("2 of 3")).toBeInTheDocument();
+    // Each area shows its state in words, not by colour alone.
+    expect(screen.getByText("Strong")).toBeInTheDocument();
+    expect(screen.getByText("Improving")).toBeInTheDocument();
+    expect(screen.getByText("Developing")).toBeInTheDocument();
   });
 
   it("shows problems solved instead of mentor reviews for a student with no academy", () => {
@@ -82,9 +90,75 @@ describe("StudentHome", () => {
 
   it("adds the open weekly contest as a step", () => {
     render(<StudentHome d={dash({ contest: contest() })} nowIso={NOW} />);
-    const steps = screen.getByRole("list");
+    const steps = screen.getByRole("region", { name: "What to do next" });
     expect(within(steps).getByText("Weekly contest #3 is open")).toBeInTheDocument();
-    expect(within(steps).getByRole("link", { name: /Start step 1/ })).toHaveAttribute("href", "/student/practice/contests");
+    expect(within(steps).getByRole("link", { name: /Start/ })).toHaveAttribute("href", "/student/practice/contests");
+    expect(within(steps).getByText(/Do this first · Practise/)).toBeInTheDocument();
+  });
+
+  it("shows how far through the practice set the first step is, and where it continues", () => {
+    const mission = { dayNumber: 2, title: "Psychology", href: "/student/practice/day-2/wat", done: 12, total: 30 };
+    render(<StudentHome d={dash({ mission, today: [{ title: "Continue Day 2: Psychology", reason: "12 of 30 done in this practice set.", href: mission.href }] as StudentDashboard["today"] })} nowIso={NOW} />);
+    const steps = screen.getByRole("region", { name: "What to do next" });
+    expect(within(steps).getByText(/Do this first · Day 2 · Psychology/)).toBeInTheDocument();
+    expect(within(steps).getByRole("progressbar", { name: "Progress in this practice set" })).toHaveAttribute("aria-valuenow", "12");
+    expect(within(steps).getByText("12 of 30")).toBeInTheDocument();
+    expect(within(steps).getByRole("link", { name: /Continue/ })).toHaveAttribute("href", mission.href);
+  });
+
+  it("counts down to the saved SSB date, and asks for one when there is none", () => {
+    const { unmount } = render(<StudentHome d={dash({ targetSsbDate: "2027-02-05", daysToTarget: 41 })} nowIso={NOW} />);
+    expect(screen.getByText("41")).toBeInTheDocument();
+    expect(screen.getByText("days to go")).toBeInTheDocument();
+    expect(screen.getByText("Fri 5 February 2027")).toBeInTheDocument();
+    unmount();
+    render(<StudentHome d={dash()} nowIso={NOW} />);
+    expect(screen.getByText("When is your SSB?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add date" })).toHaveAttribute("href", "/student/profile");
+    expect(screen.queryByText("days to go")).not.toBeInTheDocument();
+  });
+
+  it("shows the five days with real progress and marks the current day", () => {
+    const journeyDays = [
+      { dayId: "day-1", dayNumber: 1, title: "Reporting & Screening", done: 10, total: 10 },
+      { dayId: "day-2", dayNumber: 2, title: "Psychology", done: 42, total: 120 },
+      { dayId: "day-3", dayNumber: 3, title: "GTO Tasks I", done: 0, total: 20 },
+      { dayId: "day-4", dayNumber: 4, title: "GTO Tasks II & Interview", done: 0, total: 20 },
+      { dayId: "day-5", dayNumber: 5, title: "Conference", done: 0, total: 0 },
+    ];
+    render(<StudentHome d={dash({ journeyDays, mission: { dayNumber: 2, title: "WAT", href: "/x", done: 42, total: 120 } })} nowIso={NOW} />);
+    const track = screen.getByRole("list", { name: "The five SSB days" });
+    expect(within(track).getByRole("link", { name: /Day 1: Reporting & Screening\. All done/ })).toHaveAttribute("href", "/student/practice/day-1");
+    expect(within(track).getByRole("link", { name: /Day 2: Psychology\. 42 of 120 questions\. You are here/ })).toHaveAttribute("aria-current", "step");
+    expect(within(track).getByRole("link", { name: /Day 5: Conference\. Guides and tasks/ })).toBeInTheDocument();
+    expect(screen.getByText(/You're on Day 2/)).toBeInTheDocument();
+  });
+
+  it("shows a retry when the journey couldn't load", () => {
+    render(<StudentHome d={dash({ journeyDays: null })} nowIso={NOW} />);
+    expect(screen.getByText(/couldn't load your progress through the five days/)).toBeInTheDocument();
+  });
+
+  it("puts the area with the most to gain first, with its real next step", () => {
+    const focus = { dimension: "interview", name: "Interview", state: "needs_attention", why: "x", action: { title: "Do a guided AI interview", reason: "y", href: "/student/practice/interview/ai" } } as StudentDashboard["focus"];
+    render(<StudentHome d={dash({ focus, readiness: { dimensions: [dim("needs_attention")], generatedAt: NOW } as StudentDashboard["readiness"] })} nowIso={NOW} />);
+    expect(screen.getByText("Most to gain · Interview")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("href", "/student/practice/interview/ai");
+    expect(screen.getByText(/not an SSB result/)).toBeInTheDocument();
+  });
+
+  it("greets a student who still has set-up to do as new, and leads with the starting-point check", () => {
+    const today = [{ title: "Take the starting-point diagnostic", reason: "About 15 minutes.", href: "/student/diagnostic" }] as StudentDashboard["today"];
+    render(<StudentHome d={dash({ today })} nowIso={NOW} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Welcome, Asha");
+    expect(screen.getByText(/Start with a short check of where you are today/)).toBeInTheDocument();
+  });
+
+  it("lists recent activity, newest first, with a plain 'ago'", () => {
+    const recentActivity = [{ id: "a", title: 'Feedback on "Self description"', detail: "Score 7/10", at: "2026-12-26T02:30:00.000Z", href: "/student/assessments/a" }];
+    render(<StudentHome d={dash({ recentActivity })} nowIso={NOW} />);
+    expect(screen.getByRole("link", { name: /Feedback on "Self description"/ })).toHaveAttribute("href", "/student/assessments/a");
+    expect(screen.getByText("2 hours ago · Score 7/10")).toBeInTheDocument();
   });
 });
 

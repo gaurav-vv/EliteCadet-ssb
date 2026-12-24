@@ -585,6 +585,179 @@
   outline: 2px solid var(--brand-accent);
   outline-offset: 1px;
 }
+/* Field Manual (T123, AGENTS.md §7.0): the warm paper look, opted into one approved page at a time.
+   A page's root renders <div className="field-manual">; the workspace around it picks the tokens up
+   via :has(), so the header, page ground and cards change together. Pages not yet approved are
+   untouched. When every page is approved, these move up into the base token block. */
+.workspace-app:has(.field-manual) {
+  --surface-base: #f7f5ef;
+  --hairline: #e3dfd3;
+  --rule: #eeeae0;
+  --tint-selected: #eef4f0;
+}
+.step-circle {
+  display: inline-flex;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1.5px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+}
+.step-circle[data-size="lg"] {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+.step-circle[data-size="sm"] {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.step-circle[data-tone="first"] {
+  border-color: var(--accent-warm);
+  background: var(--accent-warm);
+  color: #ffffff;
+}
+.step-circle[data-tone="done"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+.step-circle[data-tone="here"] {
+  border-color: var(--brand-accent);
+  color: var(--brand-accent);
+  box-shadow: 0 0 0 4px var(--tint-selected, #eef4f0);
+}
+.step-circle[data-tone="muted"] {
+  border-color: var(--hairline);
+  border-width: 2px;
+  color: var(--ink-secondary);
+}
+.do-first {
+  border: 1px solid var(--accent-warm);
+  border-radius: var(--radius-card);
+  background: var(--accent-warm-bg);
+}
+.field-manual .rule > * + * {
+  border-top: 1px solid var(--rule, var(--hairline));
+}
+.field-manual .label-muted {
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.field-manual .label-warm {
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-warm-text);
+}
+.field-manual .eyebrow {
+  letter-spacing: 0.14em;
+}
+/* Journey track (Home): a rail behind the five day nodes, vertical on phones, horizontal from md up. */
+.journey-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.journey-track::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 26px;
+  bottom: 26px;
+  width: 2px;
+  background: var(--hairline);
+}
+.journey-track > li {
+  position: relative;
+  z-index: 1;
+}
+@media (min-width: 768px) {
+  .journey-track {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .journey-track::before {
+    top: 21px;
+    left: 10%;
+    right: 10%;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+  }
+}
+.journey-meter {
+  height: 6px;
+  width: 100%;
+  max-width: 140px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--rule, var(--hairline));
+}
+.journey-meter > i {
+  display: block;
+  height: 100%;
+  background: var(--brand-accent);
+}
+/* Readiness state words: a dot plus the words, never colour alone. */
+.state-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.state-tag::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.state-tag[data-state="strong"] {
+  color: var(--status-success-text);
+}
+.state-tag[data-state="improving"] {
+  color: var(--brand-accent);
+}
+.state-tag[data-state="needs_attention"] {
+  color: var(--status-warning-text);
+}
+.state-tag[data-state="not_enough_evidence"] {
+  font-weight: 400;
+}
+.state-tag[data-state="not_enough_evidence"]::before {
+  background: transparent;
+  border: 1.5px solid var(--ink-secondary);
+}
+.progress-warm {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f0dcc6;
+}
+.progress-warm > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--brand-accent);
+}
 @media (prefers-reduced-motion: reduce) {
   .workspace-app .practice-tile:hover .practice-tile-arrow {
     transform: none;
