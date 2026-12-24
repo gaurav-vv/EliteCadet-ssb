@@ -696,6 +696,26 @@
 .field-manual [role="search"] label {
   border-radius: 6px;
 }
+/* Session filter pills (T123): rounded, the active one filled green, as in the approved Sessions design.
+   Stateful look lives in CSS, not component utilities (AGENTS.md §7.12). */
+.field-manual nav[aria-label="Session filter"] {
+  gap: 10px;
+}
+.field-manual nav[aria-label="Session filter"] a {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.field-manual nav[aria-label="Session filter"] a[aria-current="page"] {
+  background: var(--brand-accent);
+  border-color: var(--brand-accent);
+  color: #fff;
+}
 .field-manual .label-muted {
   font-family: var(--font-label), ui-monospace, monospace;
   font-size: 11px;
