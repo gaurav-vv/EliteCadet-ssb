@@ -201,12 +201,8 @@ below: one token set, no per-section colours, status = colour + text, accessibil
   ground `#f7f5ef` with white cards on a warm hairline `#e3dfd3`, numbered step circles, thin ruled
   dividers between list rows, generous whitespace. The warm highlight stays reserved for "do this
   first" (never for in-between states such as "Attempted" or flagged). Reference designs: the
-  "EliteCadet redesign directions" canvas, row A. Landed in `app/globals.css` on 2026-12-24 when the
-  owner approved the page designs: tokens `--surface-base #f7f5ef`, `--hairline #e3dfd3`, `--rule
-  #eeeae0` (list-row dividers), `--tint-selected #eef4f0`; shared classes `.step-circle`, `.ruled`,
-  `.do-first`, `.label-muted`, `.workspace-tab`; components `StepCircle` and `NextSteps`
-  (`components/ui/`). Wording decided with the approval: "Log in" (not "Sign in"), the public
-  call to action is "Get started", and Assessments and Diagnostic stay under the Practice tab.
+  "EliteCadet redesign directions" canvas, row A. These tokens land in `app/globals.css` only when the
+  approved page designs are built; until then the values above are what ships.
 
 ### 7.1 Visual direction
 

@@ -3,9 +3,9 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { SITE_NAV_LINKS } from "@/components/layout/site-nav-links";
 
 const ACCOUNT_LINKS = [
-  { href: "/request-demo", label: "Request a demo" },
-  { href: "/login", label: "Log in" },
-  { href: "/signup", label: "Get started" },
+  { href: "/request-demo", label: "Request Demo" },
+  { href: "/login", label: "Login" },
+  { href: "/signup", label: "Sign Up" },
 ] as const;
 
 // Dark footer text/links. Not `.site-link`/`.site-eyebrow`: those set a dark
@@ -32,7 +32,7 @@ export function SiteFooter() {
 
         <nav aria-label="Explore" className="flex flex-col gap-2">
           <p className={headingClass}>Explore</p>
-          {SITE_NAV_LINKS.map(({ href, label }) => (
+          {SITE_NAV_LINKS.filter(({ label }) => label !== "Home" && label !== "About").map(({ href, label }) => (
             <Link key={href} href={href} className={linkClass}>
               {label}
             </Link>

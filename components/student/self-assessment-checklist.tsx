@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cn } from "cn";
 import { SELF_ASSESSMENT_TRAITS } from "@/lib/practice/journey";
 import { readSelfAssessment, setSelfAssessmentRating } from "@/lib/student/ssb-journey-progress";
 
@@ -25,13 +26,13 @@ export function SelfAssessmentChecklist() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[14px] text-ink-secondary">
+      <p className="text-xs text-ink-secondary">
         {ratedCount} of {SELF_ASSESSMENT_TRAITS.length} rated — an honest self-check, not a score anyone else sees.
       </p>
-      <div className="ruled flex flex-col overflow-hidden rounded-panel border border-hairline bg-white px-4 sm:px-6">
+      <div className="glass-regular flex flex-col divide-y divide-hairline overflow-hidden rounded-card">
         {SELF_ASSESSMENT_TRAITS.map((trait) => (
-          <div key={trait} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[15px] font-semibold text-ink">{trait}</span>
+          <div key={trait} className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-sm font-medium text-ink">{trait}</span>
             <div className="flex items-center gap-1.5" role="radiogroup" aria-label={`Self rating for ${trait}`}>
               {RATINGS.map((value) => (
                 <button
@@ -40,8 +41,12 @@ export function SelfAssessmentChecklist() {
                   role="radio"
                   aria-checked={ratings[trait] === value}
                   onClick={() => rate(trait, value)}
-                  aria-label={`${value} of 5`}
-                  className="fm-rate flex size-11 items-center justify-center rounded-full text-[15px] font-semibold"
+                  className={cn(
+                    "flex size-8 items-center justify-center rounded-full border text-sm font-medium transition-colors",
+                    ratings[trait] === value
+                      ? "border-brand-accent bg-brand-accent text-brand-accent-fg"
+                      : "border-hairline text-ink-secondary hover:border-brand-accent/50",
+                  )}
                 >
                   {value}
                 </button>

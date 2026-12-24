@@ -17,15 +17,15 @@ export function TopNav({ items, label }: { items: WorkspaceNavItem[]; label: str
   const more = usable.slice(VISIBLE_TABS);
   const active = (i: WorkspaceNavItem) => isWorkspaceNavActive(pathname, i.href, root, i.match);
   return (
-    <nav aria-label={label} className="hidden h-[72px] items-stretch gap-1 md:flex">
+    <nav aria-label={label} className="hidden items-center gap-1 md:flex">
       {visible.map((i) => (
         <Link
           key={i.href}
           href={i.href}
           aria-current={active(i) ? "page" : undefined}
           className={cn(
-            "workspace-tab inline-flex h-[72px] items-center px-3.5 text-[15px] no-underline",
-            active(i) ? "font-semibold text-ink" : "text-ink-secondary hover:text-ink",
+            "relative inline-flex min-h-11 items-center px-3 text-[14px] font-medium no-underline transition-colors",
+            active(i) ? "text-ink after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-brand-accent" : "text-ink-secondary hover:text-ink",
           )}
         >
           {i.label}
@@ -34,7 +34,7 @@ export function TopNav({ items, label }: { items: WorkspaceNavItem[]; label: str
       {more.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={cn("inline-flex h-[72px] items-center gap-1 px-3.5 text-[15px]", more.some(active) ? "font-semibold text-ink" : "text-ink-secondary hover:text-ink")}>
+            <button type="button" className={cn("inline-flex min-h-11 items-center gap-1 px-3 text-[14px] font-medium", more.some(active) ? "text-ink" : "text-ink-secondary hover:text-ink")}>
               More
               <ChevronDown aria-hidden="true" size={14} />
             </button>

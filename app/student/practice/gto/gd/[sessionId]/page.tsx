@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { GdRoom } from "@/components/discussion/gd-room";
-import { BackLink, PageIntro } from "@/components/gto-interview/page-parts";
 import { getMyDiscussion } from "@/lib/server/ai/discussion";
-import { formatIstDay } from "@/lib/server/sessions/validation";
 
 export const metadata: Metadata = { title: "Group Discussion" };
 
@@ -12,36 +11,23 @@ export default async function GroupDiscussionSessionPage({ params }: { params: P
   const { sessionId } = await params;
   const result = await getMyDiscussion(sessionId);
   if (!result.ok && result.error?.code === "not_found") notFound();
-  const back = { href: "/student/practice/gto/gd", label: "Group Discussion" };
-  if (!result.ok || !result.data) {
-    return (
-      <div className="flex flex-col gap-4 pb-10">
-        <BackLink {...back} />
-        <RetryErrorState message={result.error?.message ?? "We couldn't load this discussion. Please try again."} />
-      </div>
-    );
-  }
-  const view = result.data;
-  const done = view.status === "completed";
   return (
-    <div className="flex flex-col gap-5 pb-10 sm:gap-6">
-      <PageIntro
-        back={back}
-        eyebrow={done ? "Step 3 of 3 · Feedback" : "Step 2 of 3 · Discuss"}
-        title={view.topic}
-        compact
-        intro={
-          done ? (
-            `${formatIstDay(view.createdAt)} · with three simulated participants`
-          ) : (
-            <>
-              <span className="lg:hidden">Arjun, Meera and Kabir are simulated participants, not real people.</span>
-              <span className="hidden lg:inline">With three simulated participants. Make one clear point at a time and respond to what others say.</span>
-            </>
-          )
-        }
-      />
-      <GdRoom view={view} />
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-10">
+      <Link href="/student/practice/gto/gd" className="text-xs text-brand-accent hover:underline">
+        ← Group Discussion
+      </Link>
+      {!result.ok || !result.data ? (
+        <RetryErrorState message={result.error?.message ?? "We couldn't load this discussion. Please try again."} />
+      ) : (
+        <>
+          <div>
+            <p className="eyebrow">Practice · Group Discussion</p>
+            <h1 className="text-[26px] font-bold text-ink">{result.data.topic}</h1>
+            <p className="text-[14px] text-ink-secondary">With three simulated participants. Make one clear point at a time and respond to what others say.</p>
+          </div>
+          <GdRoom view={result.data} />
+        </>
+      )}
     </div>
   );
 }

@@ -1,21 +1,27 @@
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/lib/auth/actions";
 import { translator } from "@/lib/i18n/messages";
 
 // Onboarding steps sit outside every workspace; .flow-page gives them the same
 // look (app/globals.css, AGENTS.md §7.0). The slim header keeps a way out on
-// every step — a student paused for guardian consent can always log out.
+// every step — a student paused for guardian consent can always sign out.
 export default function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const t = translator("en");
   return (
     <div className="flow-page flex min-h-full flex-1 flex-col">
-      <header className="relative flex h-[60px] items-center justify-center border-b border-hairline bg-white px-4 md:h-auto md:border-0 md:bg-transparent md:px-8 md:pt-10">
-        <span className="font-[family-name:var(--font-serif)] text-[19px] font-bold text-ink md:inline-flex md:min-h-11 md:items-center md:text-[24px]">EliteCadet</span>
-        <form action={logoutAction} className="absolute top-2 right-4 md:top-10 md:right-8">
-          <Button type="submit" variant="outline" size="primary" className="border-ink bg-white px-3.5 md:px-[18px]">
-            {t("consent.signOut")}
-          </Button>
-        </form>
+      <header className="border-b border-hairline bg-white">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
+          <span className="flex items-center gap-2.5">
+            <BrandLogo size={32} className="shrink-0" />
+            <span className="font-[family-name:var(--font-serif)] text-[18px] font-bold text-ink">EliteCadet</span>
+          </span>
+          <form action={logoutAction}>
+            <Button type="submit" variant="outline" className="min-h-11 px-4">
+              {t("consent.signOut")}
+            </Button>
+          </form>
+        </div>
       </header>
       {children}
     </div>

@@ -28,9 +28,9 @@ const evaluation = {
 };
 
 describe("AiFeedbackView", () => {
-  it("labels feedback as AI-assisted feedback that says nothing about selection", () => {
+  it("labels feedback as an AI practice evaluation that says nothing about selection", () => {
     render(<AiFeedbackView state={{ status: "ready", evaluation }} />);
-    expect(screen.getByText("AI-assisted feedback.")).toBeInTheDocument();
+    expect(screen.getByText("AI-generated practice evaluation.")).toBeInTheDocument();
     expect(screen.getByText(/not an SSB assessment and says nothing about selection/)).toBeInTheDocument();
   });
 

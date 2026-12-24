@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
-import { BackLink } from "@/components/gto-interview/page-parts";
 import { MockSession } from "@/components/practice/mock-session";
 import { getModuleDetail } from "@/lib/practice/journey";
 import { getBank, getMyLatestMock } from "@/lib/server/practice/service";
@@ -14,7 +14,9 @@ export default async function MockInterviewPage() {
   if (!bank.ok || !bank.data || !last.ok) {
     return (
       <div className="flex flex-col gap-4 pb-10">
-        <BackLink href="/student/practice/interview" label="Interview" />
+        <Link href="/student/practice/interview" className="text-xs text-brand-accent hover:underline">
+          ← Interview
+        </Link>
         <RetryErrorState message={bank.error?.message ?? last.error?.message ?? "We couldn't load the mock interview. Please try again."} />
       </div>
     );
@@ -26,7 +28,7 @@ export default async function MockInterviewPage() {
       slug="interview"
       initialLast={last.data ?? null}
       title="Mock interview"
-      intro="A timed run-through: one question at a time, as the Interviewing Officer would ask them, then a review of all your answers."
+      intro="A timed run-through of a personal interview: one question at a time, as the Interviewing Officer would ask them, then a review of all your answers."
       tips={["If you can, say each answer out loud first, then type the key points."]}
       questions={bank.data.items as GuidedPracticeItem[]}
       selfReview={mod?.selfReview ?? []}

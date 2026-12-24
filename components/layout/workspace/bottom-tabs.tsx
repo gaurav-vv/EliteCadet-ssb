@@ -19,7 +19,7 @@ export function BottomTabs({ items, label }: { items: WorkspaceNavItem[]; label:
   const visible = fits ? usable : usable.slice(0, VISIBLE_TABS - 1);
   const more = fits ? [] : usable.slice(VISIBLE_TABS - 1);
   const active = (i: WorkspaceNavItem) => isWorkspaceNavActive(pathname, i.href, root, i.match);
-  const tab = "workspace-tab flex min-h-[72px] flex-1 flex-col items-center justify-center gap-1 text-[12px] font-medium no-underline";
+  const tab = "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium no-underline";
   return (
     <>
       {open && more.length > 0 && (
@@ -35,7 +35,7 @@ export function BottomTabs({ items, label }: { items: WorkspaceNavItem[]; label:
         {visible.map((i) => {
           const Icon = navIcons[i.icon];
           return (
-            <Link key={i.href} href={i.href} data-placement="bottom" aria-current={active(i) ? "page" : undefined} className={cn(tab, active(i) ? "font-semibold text-brand-accent" : "text-ink-secondary")}>
+            <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined} className={cn(tab, active(i) ? "text-brand-accent" : "text-ink-secondary")}>
               <Icon aria-hidden="true" size={20} />
               {i.label}
             </Link>

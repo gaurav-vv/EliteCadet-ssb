@@ -18,62 +18,58 @@ const main = async (params: Record<string, string> = {}) => render(await Resourc
 const hrefs = (root: HTMLElement) => within(root).getAllByRole("link").map((l) => l.getAttribute("href"));
 
 describe("/student/resources", () => {
-  it("opens with its heading and search, then the one start-here card, then Featured, then the library with its topic chips", async () => {
+  it("opens with its heading, then search, then the category tabs — no banner — then Featured", async () => {
     const { container } = await main();
     // One "Resources" h1 at the top of the page (the simple header has no search or title).
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Resources"]);
     const search = screen.getByRole("search", { name: "Search resources" });
-    const start = screen.getByRole("region", { name: "SSB Interview day checklist" });
-    const featured = screen.getByRole("region", { name: "The four written tests" });
-    const library = screen.getByRole("region", { name: "All guides" });
-    const chips = screen.getByRole("navigation", { name: "Filter by topic" });
-    expect(search.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(start.compareDocumentPosition(featured) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(featured.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(library.contains(chips)).toBe(true);
-    expect(within(start).getByText(/Start here · Editor's pick 1 of 5/)).toBeInTheDocument();
-    expect(within(start).getByRole("link", { name: /Read it/ })).toHaveAttribute("href", "/student/resources/interview-day-checklist");
+    const tabs = screen.getByRole("navigation", { name: "Resource categories" });
+    const featured = screen.getByRole("region", { name: "Featured Resources" });
+    expect(search.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tabs.compareDocumentPosition(featured) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelector('img[src*="hero-cadets"]')).toBeNull();
     expect(screen.queryByText(/prepare better/i)).not.toBeInTheDocument();
   });
 
-  it("keeps the category and sort when searching, and hides the start-here card while filtered", async () => {
+  it("puts the search bar directly above the tabs, keeping the category and sort", async () => {
     await main({ q: "tat", category: "psychology-tests", sort: "title" });
     const search = screen.getByRole("search", { name: "Search resources" });
-    const chips = screen.getByRole("navigation", { name: "Filter by topic" });
-    expect(within(chips).getAllByRole("link")[0]).toHaveTextContent("All");
+    const tabs = screen.getByRole("navigation", { name: "Resource categories" });
+    expect(search.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(tabs).getAllByRole("link")[0]).toHaveTextContent("All");
     expect(search).toHaveAttribute("action", "/student/resources");
     expect(within(search).getByRole("searchbox", { name: "Search resources" })).toHaveValue("tat");
     const hidden = Object.fromEntries([...search.querySelectorAll('input[type="hidden"]')].map((i) => [i.getAttribute("name"), i.getAttribute("value")]));
     expect(hidden).toEqual({ category: "psychology-tests", sort: "title" });
-    expect(screen.queryByText(/Start here/)).not.toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Sort" })).getByRole("link", { current: true })).toHaveTextContent("A–Z");
   });
 
-  it("offers every topic as a chip and keeps the shortcuts beside the main column", async () => {
+  it("puts the category tabs in a full-width row above both columns, so the sidebar starts below them", async () => {
     await main();
-    const chips = screen.getByRole("navigation", { name: "Filter by topic" });
+    const tabs = screen.getByRole("navigation", { name: "Resource categories" });
     const sidebar = screen.getByRole("complementary", { name: "Resource shortcuts" });
+    // The grid that holds the sidebar holds the library column, not the search or the tabs.
     const grid = sidebar.parentElement!;
+    expect(grid.contains(tabs)).toBe(false);
     expect(grid.contains(screen.getByRole("search", { name: "Search resources" }))).toBe(false);
-    expect(grid.contains(screen.getByRole("region", { name: "The four written tests" }))).toBe(true);
-    expect(sidebar.contains(chips)).toBe(false);
-    const names = within(chips).getAllByRole("link").map((l) => l.textContent?.trim());
+    expect(grid.contains(screen.getByRole("region", { name: "Featured Resources" }))).toBe(true);
+    expect(tabs.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const names = within(tabs).getAllByRole("link").map((l) => l.textContent?.trim());
     expect(names).toEqual(["All", "Psychology Tests", "Interview Preparation", "Group Tasks", "Current Affairs", "Exam Guidance", "Tips & Strategies"]);
-    expect(within(chips).getByRole("link", { name: "Exam Guidance" })).toHaveAttribute("href", "/student/resources?category=exam-guidance");
+    expect(within(tabs).getByRole("link", { name: "Exam Guidance" })).toHaveAttribute("href", "/student/resources?category=exam-guidance");
   });
 
-  it("never shows a resource twice in the main column: start-here, Featured and the list below are disjoint, and Featured is not in Editor's picks", async () => {
+  it("never shows a resource twice on the page: Featured, the list below and Popular are disjoint", async () => {
     await main();
     const hrefsIn = (name: string) => within(screen.getByRole("region", { name })).getAllByRole("link").map((l) => l.getAttribute("href"));
-    const start = hrefsIn("SSB Interview day checklist");
-    const featured = hrefsIn("The four written tests");
-    const list = hrefsIn("All guides").filter((h) => h?.startsWith("/student/resources/") && !h.includes("?"));
-    const popular = hrefsIn("Editor's picks");
+    const featured = hrefsIn("Featured Resources").filter((h) => h !== "#all-resources");
+    const list = hrefsIn("All Resources");
+    const popular = hrefsIn("Popular Resources");
     expect(featured).toHaveLength(4);
-    for (const h of [...featured, ...start]) expect(list).not.toContain(h);
-    for (const h of featured) expect(popular).not.toContain(h);
-    expect(screen.getByText(/plus 5 above/)).toBeInTheDocument();
+    for (const h of featured) {
+      expect(list).not.toContain(h);
+      expect(popular).not.toContain(h);
+    }
+    expect(screen.getByText(/plus 4 featured above/)).toBeInTheDocument();
   });
 
   it("uses real photos with attribution, never the old illustrations", async () => {
@@ -98,7 +94,7 @@ describe("/student/resources", () => {
     expect(all.some((s) => /\/understanding-tat\.jpg|\/sdt-honest-self-description\.jpg/.test(s))).toBe(false);
   });
 
-  it("shows More ways to study, Browse by topic and Editor's picks, each pointing at a working page", async () => {
+  it("shows Quick Links, Popular Resources and Resource Categories, each pointing at a working page", async () => {
     await main();
     const shortcuts = screen.getByRole("complementary", { name: "Resource shortcuts" });
     const links = hrefs(shortcuts);
@@ -107,23 +103,23 @@ describe("/student/resources", () => {
     }
     expect(links.filter((h) => h?.startsWith("/student/resources/category/"))).toHaveLength(6);
     const slugs = new Set(((await getResources()).data ?? []).map((r) => `/student/resources/${r.slug}`));
-    const popular = within(screen.getByRole("region", { name: "Editor's picks" })).getAllByRole("link");
+    const popular = within(screen.getByRole("region", { name: "Popular Resources" })).getAllByRole("link");
     expect(popular).toHaveLength(5);
     for (const l of popular) expect(slugs.has(l.getAttribute("href")!)).toBe(true);
   });
 
   it("shows four featured articles and the first page of the library with Load more", async () => {
     await main();
-    const featured = within(screen.getByRole("region", { name: "The four written tests" })).getAllByRole("listitem");
+    const featured = within(screen.getByRole("region", { name: "Featured Resources" })).getAllByRole("listitem");
     expect(featured).toHaveLength(4);
-    expect(within(screen.getByRole("region", { name: "The four written tests" })).getByRole("link", { name: /Understanding the TAT/ })).toHaveAttribute("href", "/student/resources/understanding-tat");
+    expect(within(screen.getByRole("region", { name: "Featured Resources" })).getByRole("link", { name: /Understanding the TAT/ })).toHaveAttribute("href", "/student/resources/understanding-tat");
     expect(screen.getByRole("link", { name: "Load more" })).toHaveAttribute("href", "/student/resources?page=2");
   });
 
   it("filters by category chip and by search, and explains an empty search", async () => {
     const { unmount } = await main({ category: "group-tasks" });
     expect(screen.getByRole("link", { name: "Group Tasks", current: "page" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "The four written tests" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Featured Resources" })).not.toBeInTheDocument();
     const list = within(screen.getByRole("region", { name: "Group Tasks" })).getAllByText("Group Tasks", { selector: "span" });
     expect(list.length).toBeGreaterThan(0);
     unmount();
@@ -158,7 +154,7 @@ describe("category pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Current Affairs" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /All resources/ })).toHaveAttribute("href", "/student/resources");
     // Daily Current Affairs is reached through its Quick Link only (no duplicate banner).
-    const toAffairs = screen.getAllByRole("link", { name: /Daily current affairs/i });
+    const toAffairs = screen.getAllByRole("link", { name: /Daily Current Affairs/ });
     expect(toAffairs).toHaveLength(1);
     expect(toAffairs[0]).toHaveAttribute("href", "/student/resources/current-affairs");
   });

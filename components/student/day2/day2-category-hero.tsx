@@ -1,29 +1,47 @@
-import { BackLink, PageIntro } from "@/components/student/resources/resource-ui";
-import { DAY2_CATEGORIES, DAY2_CATEGORY_META } from "@/lib/day2/categories";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { DAY2_CATEGORY_ACCENT, DAY2_CATEGORY_META } from "@/lib/day2/categories";
+import { Day2Visual } from "@/components/student/day2/day2-visual";
 import type { Day2TestCategory } from "@/types/day2-resources";
 
-// A Day 2 test page's header (Field Manual, T123): back to the library, which
-// test this is in the day's order, its name and what it is.
-export function Day2CategoryHero({ category }: { category: Day2TestCategory }) {
+interface Day2CategoryHeroProps {
+  category: Day2TestCategory;
+}
+
+// Round 2 of the redesign: dropped the paragraph explanation and resource
+// count from this header entirely — the explanation already lives on the
+// test card's flip-back one screen up, and repeating it here was pure
+// redundancy. This header's only job now is "confirm you're on the right
+// test" before the section picker below it.
+export function Day2CategoryHero({ category }: Day2CategoryHeroProps) {
   const meta = DAY2_CATEGORY_META[category];
-  const position = DAY2_CATEGORIES.indexOf(category) + 1;
+  const accent = DAY2_CATEGORY_ACCENT[category];
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6">
-      <BackLink href="/student/resources/day-2" label="Day 2 study library" />
-      <PageIntro
-        eyebrow={`Day 2 · Test ${position} of ${DAY2_CATEGORIES.length}`}
-        title={
-          <>
-            {meta.shortLabel}
-            <span className="hidden text-[22px] font-bold text-ink-secondary sm:inline"> · {meta.fullName}</span>
-          </>
-        }
-        className="max-w-[760px]"
+    <div className="flex flex-col gap-3">
+      <Link
+        href="/student/resources/day-2"
+        className="day2-cat-icon inline-flex w-fit items-center gap-1 text-xs font-semibold no-underline"
+        style={{ "--cat-accent": accent } as React.CSSProperties}
       >
-        <p className="text-[15px] font-semibold text-ink-secondary sm:hidden">{meta.fullName}</p>
-        <p className="text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]">{meta.explanation}</p>
-      </PageIntro>
+        <ChevronLeft aria-hidden="true" size={14} />
+        Day 2
+      </Link>
+
+      <section
+        aria-labelledby="category-hero-heading"
+        className="day2-rise-in day2-cat-wash glass-regular relative flex items-center gap-5 overflow-hidden rounded-panel px-6 py-6 sm:px-10 sm:py-7"
+        style={{ "--cat-accent": accent } as React.CSSProperties}
+      >
+        <span aria-hidden="true" className="day2-cat-line absolute top-0 left-0 h-[3px] w-full" />
+        <Day2Visual category={category} size="lg" className="day2-cat-icon" />
+        <div className="flex flex-col gap-0.5">
+          <h1 id="category-hero-heading" className="text-[28px] leading-tight font-bold text-ink sm:text-[32px]">
+            {meta.shortLabel}
+          </h1>
+          <p className="text-[12px] font-medium text-ink-secondary">{meta.fullName}</p>
+        </div>
+      </section>
     </div>
   );
 }

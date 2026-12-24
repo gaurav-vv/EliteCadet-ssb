@@ -85,8 +85,7 @@ test("mentor and students meet: media, chat, reactions, raised hands, leave vs e
   await logIn(student, studentEmail);
   await expect(student).toHaveURL(/\/student$/, { timeout: 30_000 });
   await student.goto("/student/sessions");
-  // The next session shows twice: in the "Next up" card and in the agenda.
-  await expect(student.getByText("Live room check").first()).toBeVisible();
+  await expect(student.getByText("Live room check")).toBeVisible();
 
   // An enrolled-in-another-batch student can't even open it.
   const outsider = await (await browser.newContext(contextOpts)).newPage();

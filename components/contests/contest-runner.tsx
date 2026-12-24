@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlarmClock, ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, Clock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { answerContestAction, finishContestAction } from "@/lib/actions/contests";
 import { safeAction } from "@/lib/utils/safe-action";
 import { clock, secondsLeft } from "@/lib/contests/format";
 import type { ContestSheet } from "@/types/contests";
-import { cn } from "cn";
-import "@/styles/t123-home.css";
 
 // The weekly contest attempt (T121): one question at a time, a question map, answers saved as
 // they're chosen, and a timer. The server owns the deadline (0047); the timer here only shows it,
@@ -49,7 +46,6 @@ export function ContestRunner({ sheet, serverNowMs }: { sheet: ContestSheet; ser
   const [finishing, setFinishing] = useState(false);
   const [announcement, setAnnouncement] = useState({ id: 0, text: "" });
   const [jump, setJump] = useState(0);
-  const [mapOpen, setMapOpen] = useState(true);
 
   const finished = useRef(false);
   /** The option the server last confirmed for each question. */
@@ -217,218 +213,159 @@ export function ContestRunner({ sheet, serverNowMs }: { sheet: ContestSheet; ser
   if (!q) return null;
   const state = picked[q.key] ? (saveState[q.key] ?? "saved") : undefined;
   const error = saveError[q.key];
-  const answeredPct = total > 0 ? Math.round((answered / total) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-5 pb-10 lg:gap-8">
-      {/* The attempt's own bar, under the workspace header: back, which question, the timer. */}
-      <div className="sticky top-16 z-10 -mx-4 flex flex-col gap-2.5 border-b border-hairline bg-white px-4 py-2.5 sm:mx-0 sm:rounded-panel sm:border sm:px-6 sm:py-3 md:top-[72px]">
-        <div className="flex items-center gap-3 sm:gap-5">
-          <Link
-            href={BASE}
-            aria-label="Back to the contest page"
-            className="flex size-11 shrink-0 items-center justify-center rounded-control border border-hairline text-ink hover:border-ink-secondary"
-          >
-            <ChevronLeft aria-hidden="true" size={18} />
-          </Link>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="label-muted truncate">Weekly contest #{contest.number} · OIR</span>
-            <span className="text-[16px] font-semibold text-ink sm:font-[family-name:var(--font-serif)] sm:text-[19px] sm:font-bold">
-              Question {index + 1} of {total}
-            </span>
-          </div>
-          <div role="timer" aria-live="off" data-low={lowTime || undefined} className="ct-timer flex min-h-11 shrink-0 items-center gap-2 px-3 sm:px-4">
-            {lowTime ? <AlarmClock aria-hidden="true" size={17} /> : <Clock aria-hidden="true" size={17} />}
-            <span aria-label={`${Math.ceil(left / 60)} minutes left`} className="font-[family-name:var(--font-label)] text-[17px] font-medium tabular-nums sm:text-[20px]">
-              {clock(left)}
-            </span>
-            <span className="text-[14px] max-sm:sr-only">left</span>
-          </div>
+    <div className="flex flex-col gap-5">
+      <div className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-card border border-hairline bg-white px-4 py-3">
+        <div className="flex flex-col">
+          <span className="eyebrow">Weekly contest #{contest.number}</span>
+          <span className="text-[14px] text-ink-secondary">
+            {answered} of {total} answered
+          </span>
         </div>
-        <ProgressLine pct={answeredPct} />
+        <div role="timer" aria-live="off" data-low={lowTime || undefined} className="contest-timer flex items-center gap-2 rounded-control px-3 py-1.5 font-[family-name:var(--font-label)] text-[18px] font-medium tabular-nums">
+          <Clock aria-hidden="true" size={16} />
+          <span aria-label={`${Math.ceil(left / 60)} minutes left`}>{clock(left)}</span>
+          {lowTime && <span className="text-[12px] font-sans">left</span>}
+        </div>
       </div>
 
       <div role="status" aria-live="polite" className="sr-only">
         <span key={announcement.id}>{announcement.text}</span>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3 lg:items-start lg:gap-8">
-        <section ref={questionRef} aria-labelledby="contest-question" className="flex scroll-mt-44 flex-col gap-5 rounded-panel border border-hairline bg-white px-4 py-5 sm:gap-6 sm:p-10 lg:col-span-2">
-          <p className="label-muted">
-            Question {index + 1} of {total}
-          </p>
-          <h1 ref={headingRef} tabIndex={-1} id="contest-question" className="text-[21px] leading-snug font-bold text-ink focus:outline-none sm:text-[26px]">
-            {q.prompt}
-          </h1>
-          <fieldset className="flex flex-col gap-2.5 sm:gap-3" disabled={left === 0 || finishing}>
-            <legend className="sr-only">Options for question {index + 1}</legend>
-            {q.options.map((o, i) => {
-              const isSelected = picked[q.key] === o.id;
-              return (
-                <button key={o.id} type="button" aria-pressed={isSelected} data-selected={isSelected} onClick={() => choose(o.id)} className="ct-option">
-                  <span aria-hidden="true" className="ct-letter">
-                    {String.fromCharCode(65 + i)}
-                  </span>
-                  <span className="flex-1 font-semibold">{o.label}</span>
-                  {isSelected && state && (
-                    <span className="shrink-0 text-[13px] font-semibold text-brand-accent sm:text-[14px]">
-                      Your answer · {state === "saving" ? "Saving…" : state === "failed" ? "Not saved yet" : "Saved"}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </fieldset>
-          {left === 0 && <p className="text-[14px] font-semibold text-ink">Time&apos;s up. Finishing your contest…</p>}
-          {error && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-[14px] text-danger-text">{error}</p>
-              {state === "failed" && picked[q.key] && (
-                <Button type="button" variant="outline" size="primary" disabled={left === 0 || finishing} onClick={() => save(q.key, picked[q.key], 0)}>
-                  Retry
-                </Button>
-              )}
-            </div>
-          )}
-          {finishError && !confirming && (
-            <p role="alert" className="text-[14px] text-danger-text">
-              {finishError}
-            </p>
-          )}
-          {confirming ? (
-            <div
-              role="alertdialog"
-              aria-labelledby="finish-q"
-              aria-describedby="finish-warning"
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && !finishing) {
-                  e.preventDefault();
-                  closeConfirm();
-                }
-              }}
-              className="flex flex-col gap-3 rounded-card border border-hairline bg-surface-base p-4 sm:p-5"
-            >
-              <p id="finish-q" className="text-[16px] font-semibold text-ink">
-                Finish now? You&apos;ve answered {answered} of {total}.
-              </p>
-              <p id="finish-warning" className="text-[14px] text-ink-secondary">
-                You can&apos;t change answers after finishing. Unanswered questions score zero.
-                {unsaved > 0 && (unsaved === 1 ? " 1 answer isn't saved yet and won't count unless it saves first." : ` ${unsaved} answers aren't saved yet and won't count unless they save first.`)}
-              </p>
-              {finishError && (
-                <p role="alert" className="text-[14px] text-danger-text">
-                  {finishError}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button ref={yesRef} type="button" size="primary" onClick={finish} disabled={finishing}>
-                  {finishing ? "Finishing…" : "Yes, finish"}
-                </Button>
-                <Button type="button" size="primary" variant="outline" onClick={closeConfirm} disabled={finishing}>
-                  Keep going
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 items-center gap-2.5 border-t border-(--rule) pt-5 sm:flex sm:gap-3 sm:pt-6">
-              <Button type="button" variant="outline" size="primary" disabled={index === 0} onClick={() => go(index - 1)} className="min-h-12">
-                <ArrowLeft aria-hidden="true" /> Previous
+      <section ref={questionRef} aria-labelledby="contest-question" className="flex scroll-mt-40 flex-col gap-4 rounded-panel border border-hairline bg-white p-5 sm:p-8">
+        <p className="eyebrow">
+          Question {index + 1} of {total}
+        </p>
+        <h1 ref={headingRef} tabIndex={-1} id="contest-question" className="text-[20px] leading-snug font-bold text-ink focus:outline-none sm:text-[22px]">
+          {q.prompt}
+        </h1>
+        <fieldset className="flex flex-col gap-2.5" disabled={left === 0 || finishing}>
+          <legend className="sr-only">Options for question {index + 1}</legend>
+          {q.options.map((o) => {
+            const isSelected = picked[q.key] === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={isSelected}
+                data-selected={isSelected}
+                onClick={() => choose(o.id)}
+                className="mcq-option problem-option glass-thin row-hover-tint flex min-h-11 items-center justify-between gap-3 rounded-control px-4 py-2.5 text-left text-[15px] text-ink"
+              >
+                <span>{o.label}</span>
+                {isSelected && state && <span className="shrink-0 text-[13px] text-ink-secondary">{state === "saving" ? "Saving…" : state === "failed" ? "Not saved yet" : "Saved"}</span>}
+              </button>
+            );
+          })}
+        </fieldset>
+        {left === 0 && <p className="text-[14px] font-medium text-ink">Time&apos;s up. Finishing your contest…</p>}
+        {error && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-[14px] text-danger-text">{error}</p>
+            {state === "failed" && picked[q.key] && (
+              <Button type="button" variant="outline" size="primary" disabled={left === 0 || finishing} onClick={() => save(q.key, picked[q.key], 0)}>
+                Retry
               </Button>
-              <span className="flex-1 text-center text-[14px] text-ink-secondary max-sm:order-last max-sm:col-span-2">Answers are saved as you go.</span>
-              {index < total - 1 ? (
-                <Button type="button" size="primary" onClick={() => go(index + 1)} className="min-h-12">
-                  Next <ArrowRight aria-hidden="true" />
-                </Button>
-              ) : (
-                <Button ref={finishRowRef} type="button" size="primary" onClick={() => openConfirm("row")} disabled={finishing} className="min-h-12">
-                  Finish contest
-                </Button>
-              )}
+            )}
+          </div>
+        )}
+        {finishError && !confirming && (
+          <p role="alert" className="text-[14px] text-danger-text">
+            {finishError}
+          </p>
+        )}
+        {confirming ? (
+          <div
+            role="alertdialog"
+            aria-labelledby="finish-q"
+            aria-describedby="finish-warning"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !finishing) {
+                e.preventDefault();
+                closeConfirm();
+              }
+            }}
+            className="flex flex-col gap-3 rounded-card border border-hairline bg-surface-base p-4"
+          >
+            <p id="finish-q" className="text-[15px] font-semibold text-ink">
+              Finish now? You&apos;ve answered {answered} of {total}.
+            </p>
+            <p id="finish-warning" className="text-[13px] text-ink-secondary">
+              You can&apos;t change answers after finishing. Unanswered questions score zero.
+              {unsaved > 0 && (unsaved === 1 ? " 1 answer isn't saved yet and won't count unless it saves first." : ` ${unsaved} answers aren't saved yet and won't count unless they save first.`)}
+            </p>
+            {finishError && (
+              <p role="alert" className="text-[14px] text-danger-text">
+                {finishError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button ref={yesRef} type="button" size="primary" onClick={finish} disabled={finishing}>
+                {finishing ? "Finishing…" : "Yes, finish"}
+              </Button>
+              <Button type="button" size="primary" variant="outline" onClick={closeConfirm} disabled={finishing}>
+                Keep going
+              </Button>
             </div>
-          )}
-        </section>
-
-        <aside aria-labelledby="contest-map" className="flex flex-col gap-4 rounded-panel border border-hairline bg-white px-4 py-4 sm:p-7">
-          <div className="flex flex-col gap-1 max-lg:hidden">
-            <h2 id="contest-map" className="text-[20px] font-bold text-ink">
-              Question map
-            </h2>
-            <span className="text-[14px] text-ink-secondary">
-              {answered} of {total} answered
-            </span>
           </div>
-          <button
-            type="button"
-            aria-expanded={mapOpen}
-            aria-controls="contest-map-grid"
-            onClick={() => setMapOpen((o) => !o)}
-            className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[16px] font-semibold text-ink lg:hidden"
-          >
-            <span>
-              Question map · {answered} of {total} answered
-            </span>
-            <ChevronDown aria-hidden="true" size={18} className={cn("shrink-0 transition-transform", mapOpen && "rotate-180")} />
-          </button>
-          <div id="contest-map-grid" className={cn("flex-col gap-4", mapOpen ? "flex" : "hidden lg:flex")}>
-            <ol className="grid grid-cols-5 gap-2">
-              {questions.map((x, i) => {
-                const done = Boolean(picked[x.key]);
-                const notSaved = done && saveState[x.key] === "failed";
-                return (
-                  <li key={x.key}>
-                    <button
-                      type="button"
-                      onClick={() => go(i)}
-                      aria-current={i === index ? "step" : undefined}
-                      aria-label={`Question ${i + 1}, ${notSaved ? "answer not saved yet" : done ? "answered" : "not answered"}`}
-                      data-answered={(done && !notSaved) || undefined}
-                      data-unsaved={notSaved || undefined}
-                      data-current={i === index || undefined}
-                      className="ct-map-btn flex h-11 w-full items-center justify-center rounded-control text-[15px] font-semibold sm:h-12 lg:h-11"
-                    >
-                      {i + 1}
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            <ul className="flex flex-col gap-2.5 border-t border-(--rule) pt-4 text-[14px] text-ink-secondary">
-              <MapKey kind="answered" label="Answered" />
-              <MapKey kind="current" label="You are here" />
-              <MapKey kind="unsaved" label="Answer not saved yet" />
-              <MapKey kind="open" label="Not answered yet" />
-            </ul>
-            <p className="text-[13px] text-ink-secondary">You can change any answer until you finish.</p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
+            <Button type="button" variant="outline" size="primary" disabled={index === 0} onClick={() => go(index - 1)}>
+              <ArrowLeft aria-hidden="true" /> Previous
+            </Button>
+            {index < total - 1 ? (
+              <Button type="button" size="primary" onClick={() => go(index + 1)}>
+                Next <ArrowRight aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button ref={finishRowRef} type="button" size="primary" onClick={() => openConfirm("row")} disabled={finishing}>
+                Finish contest
+              </Button>
+            )}
           </div>
-          <button
-            ref={finishEarlyRef}
-            type="button"
-            onClick={() => (confirming ? yesRef.current?.focus() : openConfirm("early"))}
-            disabled={finishing}
-            className="min-h-11 self-start text-[15px] font-semibold text-ink underline underline-offset-4 hover:text-brand-accent max-lg:self-center"
-          >
-            Finish early
-          </button>
-        </aside>
-      </div>
-    </div>
-  );
-}
+        )}
+      </section>
 
-function MapKey({ kind, label }: { kind: "answered" | "current" | "unsaved" | "open"; label: string }) {
-  return (
-    <li className="flex items-center gap-2.5">
-      <span aria-hidden="true" className="ct-key" data-kind={kind} />
-      {label}
-    </li>
-  );
-}
-
-/** How many questions are answered, as a thin line under the bar (the words are in the map). */
-function ProgressLine({ pct }: { pct: number }) {
-  return (
-    <div aria-hidden="true" className="h-1 overflow-hidden rounded-pill bg-(--rule) lg:hidden">
-      <div className="h-full rounded-pill bg-brand-accent" style={{ width: `${pct}%` }} />
+      <section aria-labelledby="contest-map" className="flex flex-col gap-3 rounded-panel bg-surface-base p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="contest-map" className="text-[16px] font-semibold text-ink">
+            Question map
+          </h2>
+          <span className="text-[13px] text-ink-secondary">Answered questions are filled in. You can change any answer until you finish.</span>
+        </div>
+        <ol className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+          {questions.map((x, i) => {
+            const done = Boolean(picked[x.key]);
+            const notSaved = done && saveState[x.key] === "failed";
+            return (
+              <li key={x.key}>
+                <button
+                  type="button"
+                  onClick={() => go(i)}
+                  aria-current={i === index ? "step" : undefined}
+                  aria-label={`Question ${i + 1}, ${notSaved ? "answer not saved yet" : done ? "answered" : "not answered"}`}
+                  data-answered={done || undefined}
+                  data-current={i === index || undefined}
+                  className="contest-map-btn flex h-11 w-full items-center justify-center rounded-control border text-[14px] font-medium"
+                >
+                  {i + 1}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button
+          ref={finishEarlyRef}
+          type="button"
+          onClick={() => (confirming ? yesRef.current?.focus() : openConfirm("early"))}
+          disabled={finishing}
+          className="min-h-11 self-start text-[14px] font-medium text-brand-accent hover:underline"
+        >
+          Finish early
+        </button>
+      </section>
     </div>
   );
 }

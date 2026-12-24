@@ -343,6 +343,7 @@ Supabase staging/production, Anthropic, web and worker hosts, SMTP. Steps in
 | 2026-12-23 | **Problem set (T119): LeetCode-style OIR practice inside Practice, original questions only, opt-in platform leaderboard.** No new top tab (§7.0 keeps 5). Problem-set items are hidden from direct reads; students get them through `problem_*` functions that return the answer and solution only after a solve or a reveal. A solve after the solution never ranks. The leaderboard crosses academies but shows only first names of students who opted in, and the consent gate blocks under-18s without guardian consent | Owner request and choices 2026-12-23; owner declined copying other sites' sets ("Write original questions"); `docs/ssb-library-stage1-research-report.md` (no official question bank exists); AGENTS.md §10 (isolation: only opted-in first names cross academies) |
 
 | 2026-12-24 | **Redesign direction: A · Field Manual.** Owner compared three directions (A Field Manual, B Night Ops dark console, C Cadet Coach bright phone-first) on Home, Practice centre, the timed OIR test and the weekly contest, desktop and phone, and chose A. It refines the §7.0 look (warm paper ground, white cards, ruled rows, numbered steps); recorded in `AGENTS.md` §7.0. Next: every student page plus the public site, landing, sign-up, login and onboarding designed in A for approval before any build (T123) | The owner wants the best experience for aspirants and to approve the look before agents rebuild pages; A keeps the approved structure, so the build is a refinement, not a rewrite |
+| 2026-12-24 | **Redesign goes page by page.** The bulk build of 62 pages in direction A (commits bc28eb2..24226f1: tests, lint and build passed) was rolled back at the owner's request. Each page now gets a fresh, improved design shown as images, desktop and phone; the owner approves it before that page is built. Starts with student Home. Earlier wording decisions stand: "Log in", "Get started", Assessments and Diagnostic under Practice | The owner wants to see and approve each page before any code changes |
 ---
 
 ## 9. Technical Debt
@@ -2723,32 +2724,6 @@ Blocker:
 
 Next task:
 - Restore the hosted project, apply the catch-up SQL, then the T122 follow-ups
-
-```text
-Date: 2026-12-24 (T123 build)
-Task: T123 — rebuild the student and public pages in the approved Field Manual design
-Status: PARTIAL — 62 of 64 routes built; VERIFIED offline (typecheck, lint, full unit suite, production build) and in the browser for the public pages (desktop and 375px, no horizontal overflow). Signed-in pages NOT seen in a browser: the hosted project is paused and local Docker is not running
-
-What changed:
-- Foundation (bc28eb2): paper ground #f7f5ef, warm hairline #e3dfd3, --rule, --tint-selected; .step-circle, .ruled, .do-first, .label-muted, .workspace-tab; StepCircle; NextSteps is now a numbered list with one warm step 1 (also on mentor and academy Home); 72px header with full-height tab underline
-- Nine groups rebuilt (one commit each): Home, practice centre and contests; public site, auth, onboarding, consent, errors; Me, profile, progress, plan, AI Mentor, notifications; Learn, courses, lessons, Library, News; Resources and Day 2; SSB days, modules, problem set, leaderboard, diagnostic; psychology tests and Lecturette; GTO, GD, GPE, interview, AI interview, PIQ; Sessions and Assessments
-- Owner wording: "Log in", "Get started"; Assessments and Diagnostic stay under Practice; AI output labelled "AI-assisted feedback"
-- Public header: links only to landing sections that exist (How it works, Who it's for), Request a demo as a text link, Log in and Get started as outline buttons
-- Removed five components the rebuild left unused (today-mission, Day 2 flip card, illustration, journey, visual)
-- Design values with no data behind them were left out, not faked (per-group list in the build report)
-
-Tests:
-- tsc clean; eslint clean; vitest 1,211 tests passed, 1 skipped (135 files, 1 skipped); production build passes
-
-What remains:
-- Conference mock and interview mock pages (shared mock-session.tsx); the live room's in-call screen; full-screen phone task bars; see T123 in task.md
-
-Blocker:
-- Hosted Supabase project paused, so signed-in pages can't be clicked through
-
-Next task:
-- Finish the two mock pages, then click through every signed-in page once the hosted project is restored
-```
 
 ## 14. North Star
 

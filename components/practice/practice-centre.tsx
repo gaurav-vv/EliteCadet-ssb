@@ -1,23 +1,26 @@
 import Link from "next/link";
-import { ArrowRight, Brain, Check, Flame, MessageSquare, Mic, Trophy, Users } from "lucide-react";
+import { ArrowRight, Brain, Check, Flame, Mic, PartyPopper, Puzzle, Route, Trophy, Users, MessageSquare } from "lucide-react";
+import { ProgressBar } from "@/components/academy/shared/progress-bar";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
-import { PracticeProblemTable } from "@/components/practice/practice-problem-table";
-import { ProgressRule } from "@/components/practice/progress-rule";
+import { DifficultyTag, ProblemStatusIcon } from "@/components/problems/problem-badges";
 import { RetryLink } from "@/components/student/retry-link";
 import { Button } from "@/components/ui/button";
+import { ListPanel, ListRow } from "@/components/ui/list-panel";
+import { PageSection } from "@/components/ui/page-section";
+import { StatusTag } from "@/components/ui/status-tag";
 import { contestStep, istDateTime, ordinal, until, type ContestStep } from "@/lib/contests/format";
-import { DAY_STATE_LABEL, dayState, isSolved, percent, type DayState } from "@/lib/practice/centre";
+import { DAY_STATE_LABEL, dayState, days, isSolved, nextToTry, percent, type DayState } from "@/lib/practice/centre";
 import { SSB_DAYS } from "@/lib/practice/journey";
-import { dailyProblem } from "@/lib/problems/catalog";
+import { dailyProblem, DIFFICULTIES, DIFFICULTY_LABEL, streakFromDays, tagLabel } from "@/lib/problems/catalog";
 import type { JourneyProgress } from "@/lib/server/practice/journey-progress";
 import type { ContestSummary } from "@/types/contests";
 import type { ProblemStats, ProblemSummary } from "@/types/problems";
 import { cn } from "cn";
 
-// The practice centre (T120, Field Manual layout T123): one page that answers "what do I
-// practise now?" first (Up next and this week's contest, side by side), then the five SSB days,
-// timed tests and the problem set. No data access here — the page loads everything and passes
-// it in, so every state (new student, half-way, all done, a failed load) renders the same way.
+// The practice centre (T120): one page that answers "what do I practise now?"
+// first, then shows the five SSB days, timed tests and the problem set.
+// No data access here — the page loads everything and passes it in, so every
+// state (new student, half-way, all done, a failed load) renders the same way.
 
 export interface PracticeCentreData {
   journey?: JourneyProgress;
@@ -40,318 +43,417 @@ const TIMED = [
   { href: "/student/practice/gto", title: "GTO preparation", note: "Group Planning, a group discussion with simulated participants, and what needs outdoor practice.", meta: "Days 3–4", Icon: Users },
 ];
 
-/** What each SSB day holds, in short (from the day's tasks in lib/practice/journey.ts). */
-const DAY_TASKS: Record<string, string> = {
-  "day-1": "OIR, PPDT",
-  "day-2": "TAT, WAT, SRT, SD",
-  "day-3": "GD, Group Planning, Lecturette",
-  "day-4": "Command Task, Interview",
-  "day-5": "Conference questions",
-};
-
 const PROBLEMS = "/student/practice/problems";
-const CONTESTS = "/student/practice/contests";
 
 export function PracticeCentre(d: PracticeCentreData) {
   return (
-    <div className="flex flex-col gap-8 pb-10">
-      <Header streak={d.streak} />
-      <UpNext {...d} />
+    <div className="flex flex-col gap-6 pb-10">
+      <UpNextSection {...d} />
       <JourneySection journey={d.journey} />
       <TimedSection />
-      <ProblemSection problems={d.problems} problemsError={d.problemsError} stats={d.stats} today={d.today} />
+      <ProblemSection problems={d.problems} problemsError={d.problemsError} stats={d.stats} today={d.today} contest={d.contest} nowMs={d.nowMs} />
     </div>
   );
 }
 
-// ---- Header ------------------------------------------------------------------------------------
+// ---- 1. Up next ----------------------------------------------------------------------------
 
-function Header({ streak }: { streak: number | null }) {
-  return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-6">
-      <div className="flex max-w-[720px] flex-col gap-2.5">
-        <p className="eyebrow">Step 2 · Practise</p>
-        <h1 className="text-[28px] leading-tight font-bold text-ink sm:text-[40px]">Practice centre</h1>
-        <p className="text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]">Prepare for all five SSB days in one place. Everything you answer is saved.</p>
-      </div>
-      <Streak streak={streak} />
-    </header>
-  );
-}
-
-function Streak({ streak }: { streak: number | null }) {
-  if (streak === null) {
-    return (
-      <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-secondary">
-        <span>Practice streak:</span>
-        <span>Couldn&apos;t load.</span> <RetryLink />
-      </p>
-    );
-  }
-  if (streak === 0) return <p className="text-[14px] text-ink-secondary">Answer one question today to start a streak.</p>;
-  return (
-    <p className="inline-flex min-h-10 w-fit items-center gap-2 rounded-control border border-hairline bg-white px-3.5 text-[14px] font-semibold text-ink">
-      <Flame aria-hidden="true" size={16} className="text-brand-accent" />
-      {streak}-day streak
-    </p>
-  );
-}
-
-// ---- Up next and this week's contest -----------------------------------------------------------
-
-/** A contest the student can start or is in the middle of: it takes the one warm highlight (audit item 14). */
+/** A contest the student can start or is in the middle of: it moves to the top (audit item 14). */
 const isLive = (c: ContestSummary | null | undefined): c is ContestSummary => {
   const step = contestStep(c ?? null);
   return step === "start" || step === "resume";
 };
 
-function UpNext({ journey, journeyError, contest, nowMs }: PracticeCentreData) {
-  const live = isLive(contest);
-  const contestCard = contest ? <ContestCard c={contest} nowMs={nowMs} /> : null;
-  if (!journey) {
-    return (
-      <div className="flex flex-col gap-4">
-        <RetryErrorState message={journeyError ?? "We couldn't load your progress. Please try again."} />
-        {contestCard}
-      </div>
-    );
-  }
+function UpNextSection({ journey, journeyError, streak, stats, problems, today, contest, nowMs }: PracticeCentreData) {
+  const solved = stats ? stats.solved.easy + stats.solved.medium + stats.solved.hard : null;
+  const problemStreak = stats ? streakFromDays(stats.days, today) : 0;
+  const pct = journey ? percent(journey.overall.done, journey.overall.total) : 0;
+  // One warm "do this first" at a time: a live contest takes it from the Up next card.
+  const live = isLive(contest) ? contest : null;
   return (
-    <div className={cn("grid gap-4 sm:gap-6", contestCard && "lg:grid-cols-2")}>
-      <UpNextCard journey={journey} quiet={live} />
-      {contestCard}
-    </div>
+    <PageSection headingLevel={1} eyebrow="Step 2 · Practise" title="Practice centre" intro="Prepare for all five SSB days in one place. Start with the step below — everything you answer is saved.">
+      {!journey ? (
+        <>
+          <RetryErrorState message={journeyError ?? "We couldn't load your progress. Please try again."} />
+          {live && <LiveContestCard c={live} nowMs={nowMs} />}
+        </>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <UpNextCard journey={journey} quiet={live !== null} />
+            {live && <LiveContestCard c={live} nowMs={nowMs} />}
+          </div>
+          <dl className="grid grid-cols-1 divide-y divide-hairline rounded-card border border-hairline bg-white">
+            <Stat icon={<JourneyRing pct={pct} />} value={`${pct}%`} label="Of the 5-day journey done" detail={`${journey.overall.done} of ${journey.overall.total} questions answered`} />
+            <Stat
+              icon={
+                <IconBadge>
+                  <Flame aria-hidden="true" size={18} />
+                </IconBadge>
+              }
+              value={streak === null || streak === 0 ? "—" : days(streak)}
+              label="Practice streak"
+              detail={
+                streak === null ? (
+                  <span className="flex flex-wrap items-center gap-x-2">
+                    Couldn&apos;t load. <RetryLink />
+                  </span>
+                ) : streak > 0 ? (
+                  "Practise today to keep it going."
+                ) : (
+                  "Answer one question today to start one."
+                )
+              }
+            />
+            <Stat
+              icon={
+                <IconBadge>
+                  <Puzzle aria-hidden="true" size={18} />
+                </IconBadge>
+              }
+              value={solved === null ? "—" : `${solved}${problems ? ` of ${problems.length}` : ""}`}
+              label="Problems solved"
+              detail={solved === null ? "We couldn't load your problem stats." : problemStreak > 0 ? `${days(problemStreak)} in a row on the problem set.` : "Try today's problem below."}
+            />
+          </dl>
+        </div>
+      )}
+    </PageSection>
   );
 }
-
-const CARD = "flex flex-col gap-3 rounded-panel border px-4 py-5 sm:p-7";
 
 function UpNextCard({ journey, quiet = false }: { journey: JourneyProgress; quiet?: boolean }) {
   const m = journey.mission;
   if (m === null) {
     return (
-      <section aria-labelledby="practice-upnext" className={cn(CARD, "border-hairline bg-white")}>
-        <p className="label-muted">Up next</p>
-        <h2 id="practice-upnext" className="text-[21px] font-bold text-ink sm:text-[24px]">
-          Practice questions are on their way
-        </h2>
-        <p className="text-[15px] text-ink-secondary">Your academy hasn&apos;t published any practice questions yet. Try the timed tests or the problem set below.</p>
-      </section>
+      <div className="flex flex-col justify-center gap-2 rounded-card border border-hairline bg-surface-base p-6">
+        <p className="text-[16px] font-semibold text-ink">Practice questions are on their way</p>
+        <p className="text-[14px] text-ink-secondary">Your academy hasn&apos;t published any practice questions yet. Try the timed tests or the problem set below.</p>
+      </div>
     );
   }
   if (m === "all-done") {
     return (
-      <section aria-labelledby="practice-upnext" className={cn(CARD, "border-hairline bg-white")}>
-        <p className="label-muted flex items-center gap-2">
-          <Check aria-hidden="true" size={14} className="text-brand-accent" /> All done
-        </p>
-        <h2 id="practice-upnext" className="text-[21px] font-bold text-ink sm:text-[24px]">
-          Every practice question is answered
-        </h2>
-        <p className="text-[15px] text-ink-secondary">Keep sharp with the timed tests and today&apos;s problem, or revisit any day to improve your answers.</p>
-      </section>
+      <div className="flex items-start gap-4 rounded-card border border-hairline bg-surface-base p-6">
+        <IconBadge>
+          <PartyPopper aria-hidden="true" size={18} />
+        </IconBadge>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[16px] font-semibold text-ink">Every practice question is answered</p>
+          <p className="text-[14px] text-ink-secondary">Keep sharp with the timed tests and today&apos;s problem, or revisit any day to improve your answers.</p>
+        </div>
+      </div>
     );
   }
   const pct = percent(m.done, m.total);
-  const dayTitle = SSB_DAYS.find((x) => x.dayNumber === m.dayNumber)?.title ?? "SSB";
   return (
-    <section aria-labelledby="practice-upnext" className={cn(CARD, quiet ? "border-hairline bg-white" : "do-first")}>
-      {quiet ? (
-        <p className="label-muted">
-          Up next · Day {m.dayNumber} {dayTitle}
-        </p>
-      ) : (
-        <p className="eyebrow" data-tone="warm">Up next · Start here</p>
-      )}
-      <h2 id="practice-upnext" className="text-[21px] font-bold text-ink sm:text-[24px]">
-        {m.title}
-      </h2>
-      <p className="text-[15px] text-ink-secondary">
-        {quiet ? "" : `Day ${m.dayNumber} — ${dayTitle}. `}
-        {m.done > 0 ? "Pick up where you stopped." : "Go at your own pace; there's no timer."}
-      </p>
+    <div className={cn("flex flex-col gap-4 rounded-card border p-6", quiet ? "border-hairline bg-white" : "border-(--accent-warm) bg-(--accent-warm-bg)")}>
       <div className="flex items-center gap-3">
-        <ProgressRule value={pct} label={`${m.title}: ${m.done} of ${m.total} done`} className="max-w-[320px] flex-1" />
-        <span className="shrink-0 text-[14px] text-ink tabular-nums">
-          {m.done} of {m.total}
+        <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-[14px] font-bold", quiet ? "bg-surface-base text-ink" : "bg-(--accent-warm) text-white")}>
+          {m.dayNumber}
+        </span>
+        <span className="eyebrow" data-tone={quiet ? undefined : "warm"}>
+          {quiet ? "Up next" : "Up next · Start here"}
         </span>
       </div>
-      <Button asChild size="primary" variant={quiet ? "outline" : "default"} className="mt-1 w-full no-underline sm:w-fit">
-        <Link href={m.href}>
-          {m.done > 0 ? "Continue" : "Start"}
-          {!quiet && <ArrowRight aria-hidden="true" size={16} />}
-        </Link>
-      </Button>
-    </section>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-[22px] font-bold text-ink sm:text-[24px]">{m.title}</h2>
+        <p className="text-[14px] text-ink-secondary">
+          Day {m.dayNumber} — {SSB_DAYS.find((x) => x.dayNumber === m.dayNumber)?.title ?? "SSB"}. {m.done > 0 ? "Pick up where you stopped." : "Go at your own pace; there's no timer."}
+        </p>
+      </div>
+      <div className="mt-auto flex flex-col gap-4">
+        <ProgressBar value={pct} label={`${m.title}: ${m.done} of ${m.total} done`} valueLabel={`${m.done} of ${m.total}`} />
+        <Button asChild size="primary" variant={quiet ? "outline" : "default"} className="w-fit no-underline">
+          <Link href={m.href}>
+            {m.done > 0 ? "Continue" : "Start"}
+            <ArrowRight aria-hidden="true" size={16} />
+          </Link>
+        </Button>
+      </div>
+    </div>
   );
 }
 
-const CONTEST_LINE: Record<ContestStep, (c: ContestSummary, nowMs: number) => string> = {
-  none: () => "",
-  wait: (c, now) => `Opens ${until(c.startsAt, now)}, ${istDateTime(c.startsAt)} IST. ${c.questionCount} OIR questions in ${Math.round(c.durationSeconds / 60)} minutes.`,
-  start: (c, now) => `${c.questionCount} OIR questions in ${Math.round(c.durationSeconds / 60)} minutes, once a week. Closes ${until(c.endsAt, now)}.`,
-  resume: (c) => `Your timer is running. You've answered ${c.entry?.answered ?? 0} of ${c.questionCount}, and your answers are saved.`,
-  "await-results": (c) => `You scored ${c.entry?.score ?? 0} of ${c.questionCount}${c.entry?.rank ? ` · ${ordinal(c.entry.rank)} so far` : ""}. Answers open when it closes.`,
-  review: (c) => `Closed · you scored ${c.entry?.score ?? 0} of ${c.questionCount}${c.entry?.rank ? `, ${ordinal(c.entry.rank)}` : ""}.`,
-  missed: () => "Closed · review the questions and worked solutions.",
-};
-
-const CONTEST_LABEL: Record<ContestStep, string> = {
-  none: "",
-  wait: "Weekly contest · Opens soon",
-  start: "Open now · Start here",
-  resume: "In progress · Finish this first",
-  "await-results": "Weekly contest · Finished",
-  review: "Weekly contest · Closed",
-  missed: "Weekly contest · Closed",
-};
-
-/** This week's contest. While it can be started or resumed it is the screen's one warm card and filled button. */
-function ContestCard({ c, nowMs }: { c: ContestSummary; nowMs: number }) {
-  const step = contestStep(c);
-  const live = step === "start" || step === "resume";
-  const href = step === "resume" ? `${CONTESTS}/${c.id}` : CONTESTS;
+function Stat({ icon, value, label, detail }: { icon: React.ReactNode; value: string; label: string; detail: React.ReactNode }) {
   return (
-    <section aria-labelledby="practice-contest" className={cn(CARD, live ? "do-first" : "border-hairline bg-white")}>
-      <p className="eyebrow flex items-center gap-2" data-tone={live ? "warm" : "muted"}>
-        <Trophy aria-hidden="true" size={14} />
-        {CONTEST_LABEL[step]}
-      </p>
-      <h2 id="practice-contest" className="text-[21px] font-bold text-ink sm:text-[24px]">
-        Weekly contest #{c.number}
-      </h2>
-      <p className="text-[15px] leading-relaxed text-ink-secondary">{CONTEST_LINE[step](c, nowMs)}</p>
-      <Button asChild size="primary" variant={live ? "default" : "outline"} className="mt-1 w-full no-underline sm:w-fit">
-        <Link href={href}>
-          {step === "resume" ? "Resume the contest" : live ? "Go to the contest" : "See the contest"}
-          {live && <ArrowRight aria-hidden="true" size={16} />}
-        </Link>
-      </Button>
-    </section>
+    <div className="flex items-center gap-4 px-5 py-4">
+      {icon}
+      <div className="flex min-w-0 flex-col">
+        <dt className="text-[13px] text-ink-secondary">{label}</dt>
+        <dd className="font-[family-name:var(--font-serif)] text-[24px] leading-tight font-bold text-ink">{value}</dd>
+        <dd className="text-[12px] text-ink-secondary">{detail}</dd>
+      </div>
+    </div>
   );
 }
 
-// ---- The five days -----------------------------------------------------------------------------
+function IconBadge({ children }: { children: React.ReactNode }) {
+  return <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-base text-brand-accent">{children}</span>;
+}
+
+/** A conic ring for one percentage (no chart library needed, AGENTS.md §3). */
+function JourneyRing({ pct }: { pct: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full"
+      style={{ background: `conic-gradient(var(--brand-accent) ${pct * 3.6}deg, var(--hairline) 0deg)` }}
+    >
+      <span className="flex size-8 items-center justify-center rounded-full bg-white">
+        <Route size={15} className="text-brand-accent" />
+      </span>
+    </span>
+  );
+}
+
+// ---- 2. The five days ----------------------------------------------------------------------
+
+const DAY_TONE: Record<DayState, "success" | "neutral"> = { done: "success", next: "neutral", "in-progress": "neutral", "not-started": "neutral", guides: "neutral" };
 
 function JourneySection({ journey }: { journey?: JourneyProgress }) {
   return (
-    <section aria-labelledby="practice-days" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <p className="label-muted max-sm:hidden">The five SSB days</p>
-        <h2 id="practice-days" className="text-[20px] font-bold text-ink sm:text-[24px]">
-          Practise by day
-        </h2>
-        <p className="text-[15px] text-ink-secondary max-sm:hidden">Each day of the SSB, with what happens and practice for every task. Go in order, or jump to any day.</p>
-      </div>
-      <ol className="flex flex-col rounded-panel border border-hairline bg-white sm:grid sm:grid-cols-2 sm:gap-4 sm:rounded-none sm:border-0 sm:bg-transparent lg:grid-cols-5">
+    <PageSection tone="grey" eyebrow="The 5 SSB days" title="Your journey, day by day" intro="Each day of the SSB, with what happens and practice for every task. Go in order, or jump to any day.">
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {SSB_DAYS.map((day) => {
           const p = journey?.days.find((x) => x.dayId === day.id);
           const state = p && journey ? dayState(p, journey.mission) : "guides";
-          const pct = p ? percent(p.done, p.total) : 0;
           return (
-            <li key={day.id} className="min-w-0 border-(--rule) max-sm:not-first:border-t">
+            <li key={day.id} className="min-w-0">
               <Link
                 href={`/student/practice/${day.id}`}
-                className="practice-tile grid min-h-[68px] grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-2 px-3.5 py-2 text-ink no-underline sm:flex sm:h-full sm:min-h-[168px] sm:flex-col sm:items-stretch sm:gap-2 sm:rounded-card sm:border sm:border-hairline sm:bg-white sm:p-5"
+                data-next={state === "next" || undefined}
+                className="practice-tile flex h-full flex-col gap-3 rounded-card border border-hairline bg-white p-4 no-underline"
               >
-                <span className="label-muted">Day {day.dayNumber}</span>
-                <span className="flex min-w-0 flex-col gap-0.5 sm:flex-1 sm:gap-2">
-                  <span className="text-[16px] leading-snug font-semibold text-ink sm:text-[17px]">{day.title}</span>
-                  <span className="text-[13px] text-ink-secondary sm:text-[14px]">{DAY_TASKS[day.id]}</span>
+                <span className="flex items-center justify-between gap-2">
+                  <DayNumber n={day.dayNumber} state={state} />
+                  {state === "next" ? <span className="text-[12px] font-semibold text-(--accent-warm-text)">Up next</span> : <StatusTag label={DAY_STATE_LABEL[state]} tone={DAY_TONE[state]} />}
                 </span>
-                {p && p.total > 0 && <ProgressRule size="sm" value={pct} label={`Day ${day.dayNumber}: ${p.done} of ${p.total} questions answered`} className="max-sm:hidden" />}
-                <DayStatus state={state} pct={pct} />
+                <span className="flex flex-col gap-1">
+                  <span className="text-[12px] font-medium text-ink-secondary">Day {day.dayNumber}</span>
+                  <span className="text-[15px] leading-snug font-semibold text-ink">{day.title}</span>
+                  <span className="line-clamp-3 text-[13px] text-ink-secondary max-sm:hidden">{day.description}</span>
+                </span>
+                {p && p.total > 0 && (
+                  <span className="mt-auto pt-1">
+                    <ProgressBar value={percent(p.done, p.total)} label={`Day ${day.dayNumber}: ${p.done} of ${p.total} questions answered`} valueLabel={`${p.done}/${p.total}`} />
+                  </span>
+                )}
               </Link>
             </li>
           );
         })}
       </ol>
-    </section>
+    </PageSection>
   );
 }
 
-function DayStatus({ state, pct }: { state: DayState; pct: number }) {
+function DayNumber({ n, state }: { n: number; state: DayState }) {
   if (state === "done") {
     return (
-      <span className="inline-flex items-center gap-1 text-right text-[13px] font-semibold text-brand-accent sm:text-left">
-        <Check aria-hidden="true" size={14} /> {DAY_STATE_LABEL.done}
+      <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-brand-accent text-white">
+        <Check size={16} strokeWidth={3} />
       </span>
     );
   }
-  if (state === "next") return <span className="text-right text-[13px] font-semibold text-ink sm:text-left">{pct > 0 ? `Up next · ${pct}%` : "Up next"}</span>;
-  if (state === "in-progress") return <span className="text-right text-[13px] text-ink sm:text-left">{pct}% practised</span>;
-  return <span className="text-right text-[13px] text-ink-secondary sm:text-left">{DAY_STATE_LABEL[state]}</span>;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("flex size-8 items-center justify-center rounded-full text-[14px] font-bold", state === "next" ? "bg-(--accent-warm) text-white" : "bg-surface-base text-ink")}
+    >
+      {n}
+    </span>
+  );
 }
 
-// ---- Timed tests -------------------------------------------------------------------------------
+// ---- 3. Timed tests ------------------------------------------------------------------------
 
 function TimedSection() {
   return (
-    <section aria-labelledby="practice-timed" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <p className="label-muted max-sm:hidden">Test conditions</p>
-        <h2 id="practice-timed" className="text-[20px] font-bold text-ink sm:text-[24px]">
-          Timed practice
-        </h2>
-        <p className="text-[15px] text-ink-secondary">Like the real tests, against the clock, with AI-assisted feedback on how you did.</p>
-      </div>
-      <ul className="ruled flex flex-col rounded-panel border border-hairline bg-white px-4 sm:px-7">
+    <PageSection eyebrow="Test conditions" title="Timed practice" intro="Like the real tests, against the clock, with AI feedback on how you did.">
+      <ul className="grid gap-3 sm:grid-cols-2">
         {TIMED.map(({ href, title, note, meta, Icon }) => (
-          <li key={href}>
-            <Link href={href} className="practice-tile group flex min-h-11 items-start gap-4 py-4 no-underline sm:items-center">
-              <Icon aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-brand-accent sm:mt-0" />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
-                <span className="text-[16px] font-semibold text-ink group-hover:underline sm:w-48 sm:shrink-0">{title}</span>
-                <span className="flex-1 text-[14px] text-ink-secondary">{note}</span>
-                <span className="label-muted sm:shrink-0">{meta}</span>
+          <li key={href} className="min-w-0">
+            <Link href={href} className="practice-tile flex h-full items-start gap-4 rounded-card border border-hairline bg-white p-5 no-underline">
+              <IconBadge>
+                <Icon aria-hidden="true" size={18} />
+              </IconBadge>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-[16px] font-semibold text-ink">{title}</span>
+                <span className="text-[13px] text-ink-secondary">{note}</span>
+                <span className="eyebrow mt-1" data-tone="muted">
+                  {meta}
+                </span>
               </span>
-              <ArrowRight aria-hidden="true" size={16} className="practice-tile-arrow mt-1 shrink-0 text-ink-secondary sm:mt-0" />
+              <ArrowRight aria-hidden="true" size={16} className="practice-tile-arrow mt-1 shrink-0 text-ink-secondary" />
             </Link>
           </li>
         ))}
       </ul>
-    </section>
+    </PageSection>
   );
 }
 
-// ---- Problem set -------------------------------------------------------------------------------
+// ---- 4. Problem set ------------------------------------------------------------------------
 
-function ProblemSection({ problems, problemsError, stats, today }: Pick<PracticeCentreData, "problems" | "problemsError" | "stats" | "today">) {
+function ProblemSection({ problems, problemsError, stats, today, contest, nowMs }: Pick<PracticeCentreData, "problems" | "problemsError" | "stats" | "today" | "contest" | "nowMs">) {
   const daily = problems ? dailyProblem(problems, today) : null;
-  const total = stats ? stats.total.easy + stats.total.medium + stats.total.hard : (problems?.length ?? 0);
-  const solved = stats ? stats.solved.easy + stats.solved.medium + stats.solved.hard : (problems?.filter((p) => isSolved(p.status)).length ?? 0);
+  const dailySolved = isSolved(daily?.status);
+  const nextUp = problems ? nextToTry(problems, daily?.key) : [];
   return (
-    <section aria-labelledby="practice-problems" className="flex flex-col gap-5 rounded-panel border border-hairline bg-white px-4 py-5 sm:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <div className="flex flex-col gap-1.5">
-          <p className="label-muted">{problems ? `OIR problem set · ${solved} of ${total} solved` : "OIR problem set"}</p>
-          <h2 id="practice-problems" className="text-[20px] font-bold text-ink sm:text-[24px]">
-            Problem set
-          </h2>
-          <p className="text-[15px] text-ink-secondary">Original OIR reasoning questions, one at a time, with worked solutions.</p>
-        </div>
-        <Link href={`${PROBLEMS}/leaderboard`} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-brand-accent no-underline hover:underline">
+    <PageSection
+      tone="grey"
+      eyebrow="Compete"
+      title="Problem set"
+      intro="Original OIR reasoning questions, one at a time, with worked solutions and an optional leaderboard."
+      action={
+        <Link href={`${PROBLEMS}/leaderboard`} className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-brand-accent no-underline hover:underline">
           <Trophy aria-hidden="true" size={15} /> Leaderboard
         </Link>
-      </div>
+      }
+    >
+      {contest && !isLive(contest) && <ContestBanner c={contest} nowMs={nowMs} />}
       {!problems ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2 rounded-card border border-hairline bg-white p-5">
           <p className="text-[14px] text-ink">{problemsError ?? "We couldn't load the problem set."}</p>
-          <Link href={PROBLEMS} className="inline-flex min-h-11 w-fit items-center text-[14px] font-semibold text-brand-accent hover:underline">
+          <Link href={PROBLEMS} className="text-[14px] font-medium text-brand-accent hover:underline">
             Open the problem set
           </Link>
         </div>
-      ) : problems.length === 0 ? (
-        <p className="text-[14px] text-ink-secondary">Problems appear here once they&apos;re published.</p>
       ) : (
-        <>
-          <PracticeProblemTable problems={problems} dailyKey={daily?.key} />
-          <Link href={PROBLEMS} className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[15px] font-semibold text-brand-accent no-underline hover:underline">
-            Browse all {problems.length} problems <ArrowRight aria-hidden="true" size={15} />
-          </Link>
-        </>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+          <div className="flex min-w-0 flex-col gap-4">
+            {daily ? (
+              <Link href={`${PROBLEMS}/${daily.key}`} className="practice-tile flex flex-col gap-3 rounded-card border border-hairline bg-white p-5 no-underline">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="eyebrow">Today&apos;s problem</span>
+                  {dailySolved ? <StatusTag label="Solved" tone="success" /> : <DifficultyTag difficulty={daily.difficulty} />}
+                </span>
+                <span className="line-clamp-3 text-[16px] leading-relaxed font-medium text-ink">
+                  <span className="text-ink-secondary">{daily.number}.</span> {daily.prompt}
+                </span>
+                <span className="flex flex-wrap gap-1.5">
+                  {daily.tags.map((t) => (
+                    <span key={t} className="rounded-control bg-surface-base px-2 py-0.5 text-[12px] text-ink-secondary">
+                      {tagLabel(t)}
+                    </span>
+                  ))}
+                </span>
+                <span className="inline-flex min-h-11 w-fit items-center gap-2 rounded-button border border-hairline px-4 text-[14px] font-semibold text-ink">
+                  {dailySolved ? "Review it" : "Solve it"} <ArrowRight aria-hidden="true" size={15} />
+                </span>
+              </Link>
+            ) : (
+              <div className="rounded-card border border-hairline bg-white p-5 text-[14px] text-ink-secondary">Problems appear here once they&apos;re published.</div>
+            )}
+            {nextUp.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <p className="text-[13px] font-medium text-ink-secondary">Next to try</p>
+                <ListPanel>
+                  {nextUp.map((p) => (
+                    <ListRow key={p.key} href={`${PROBLEMS}/${p.key}`} className="gap-4">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <ProblemStatusIcon status={p.status} />
+                        <span className="truncate text-[14px] text-ink">
+                          {p.number}. {p.prompt}
+                        </span>
+                      </span>
+                      <span className="shrink-0">
+                        <DifficultyTag difficulty={p.difficulty} />
+                      </span>
+                    </ListRow>
+                  ))}
+                </ListPanel>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-col gap-4 rounded-card border border-hairline bg-white p-5">
+            <p className="text-[15px] font-semibold text-ink">Solved by level</p>
+            {stats ? (
+              <ul className="flex flex-col gap-3">
+                {DIFFICULTIES.map((lvl) => (
+                  <li key={lvl} className="flex flex-col gap-1">
+                    <DifficultyTag difficulty={lvl} />
+                    <ProgressBar
+                      value={percent(stats.solved[lvl], stats.total[lvl])}
+                      label={`${DIFFICULTY_LABEL[lvl]}: ${stats.solved[lvl]} of ${stats.total[lvl]} solved`}
+                      valueLabel={`${stats.solved[lvl]}/${stats.total[lvl]}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-ink-secondary">We couldn&apos;t load your stats.</p>
+            )}
+            <Link href={PROBLEMS} className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-brand-accent no-underline hover:underline">
+              Browse all {problems.length} problems <ArrowRight aria-hidden="true" size={15} />
+            </Link>
+          </div>
+        </div>
       )}
       <p className="text-[12px] text-ink-secondary">EliteCadet practice questions, written to the OIR format — not official SSB items.</p>
-    </section>
+    </PageSection>
+  );
+}
+
+// ---- Weekly contest banner (T121) ------------------------------------------------------------
+
+const CONTEST_LINE: Record<ContestStep, (c: ContestSummary, nowMs: number) => string> = {
+  none: () => "",
+  wait: (c, now) => `Opens ${until(c.startsAt, now)} · ${istDateTime(c.startsAt)} IST`,
+  start: (c, now) => `Open now · closes ${until(c.endsAt, now)}`,
+  resume: (c) => `In progress · ${c.entry?.answered ?? 0} of ${c.questionCount} answered`,
+  "await-results": (c) => `You scored ${c.entry?.score ?? 0}/${c.questionCount}${c.entry?.rank ? ` · ${ordinal(c.entry.rank)} so far` : ""}`,
+  review: (c) => `Closed · you scored ${c.entry?.score ?? 0}/${c.questionCount}${c.entry?.rank ? `, ${ordinal(c.entry.rank)}` : ""}`,
+  missed: () => "Closed · review the questions and solutions",
+};
+
+function ContestBanner({ c, nowMs }: { c: ContestSummary; nowMs: number }) {
+  const step = contestStep(c);
+  const live = step === "start" || step === "resume";
+  return (
+    <Link href="/student/practice/contests" data-next={live || undefined} className="practice-tile flex items-center gap-4 rounded-card border border-hairline bg-white p-5 no-underline">
+      <IconBadge>
+        <Trophy aria-hidden="true" size={18} />
+      </IconBadge>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[16px] font-semibold text-ink">Weekly contest #{c.number}</span>
+        <span className={cn("text-[13px]", live ? "font-medium text-(--accent-warm-text)" : "text-ink-secondary")}>{CONTEST_LINE[step](c, nowMs)}</span>
+      </span>
+      <span className="hidden text-[13px] text-ink-secondary sm:inline">20 questions · 30 min</span>
+      <ArrowRight aria-hidden="true" size={16} className="practice-tile-arrow shrink-0 text-ink-secondary" />
+    </Link>
+  );
+}
+
+/** The live contest, directly under the Up next card while it can be started or resumed. */
+function LiveContestCard({ c, nowMs }: { c: ContestSummary; nowMs: number }) {
+  const resume = contestStep(c) === "resume";
+  const minutes = Math.round(c.durationSeconds / 60);
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-(--accent-warm) bg-(--accent-warm-bg) p-6">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-(--accent-warm-text)">
+          <Trophy size={16} />
+        </span>
+        <span className="eyebrow" data-tone="warm">
+          {resume ? "In progress · Finish this first" : "Open now · Start here"}
+        </span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-[22px] font-bold text-ink sm:text-[24px]">Weekly contest #{c.number}</h2>
+        <p className="text-[14px] text-ink-secondary">
+          {resume
+            ? `Your timer is running. You've answered ${c.entry?.answered ?? 0} of ${c.questionCount}, and your answers are saved.`
+            : `${c.questionCount} OIR questions in ${minutes} minutes, once a week. Closes ${until(c.endsAt, nowMs)}.`}
+        </p>
+      </div>
+      <Button asChild size="primary" className="w-fit no-underline">
+        <Link href={resume ? `/student/practice/contests/${c.id}` : "/student/practice/contests"}>
+          {resume ? "Resume the contest" : "Go to the contest"}
+          <ArrowRight aria-hidden="true" size={16} />
+        </Link>
+      </Button>
+    </div>
   );
 }

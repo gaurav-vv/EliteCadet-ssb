@@ -82,9 +82,9 @@ describe("StudentHome", () => {
 
   it("adds the open weekly contest as a step", () => {
     render(<StudentHome d={dash({ contest: contest() })} nowIso={NOW} />);
-    const steps = screen.getByRole("region", { name: "What to do next" });
+    const steps = screen.getByRole("list");
     expect(within(steps).getByText("Weekly contest #3 is open")).toBeInTheDocument();
-    expect(within(steps).getByRole("link", { name: /Go to the contest/ })).toHaveAttribute("href", "/student/practice/contests");
+    expect(within(steps).getByRole("link", { name: /Start step 1/ })).toHaveAttribute("href", "/student/practice/contests");
   });
 });
 

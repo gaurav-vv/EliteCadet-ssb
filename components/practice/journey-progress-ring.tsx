@@ -12,11 +12,11 @@ export function JourneyProgressRing({ progress }: { progress: BankProgress }) {
         role="img"
         aria-label={`${percent} percent of your SSB practice journey complete`}
       >
-        <div className="flex size-[72px] items-center justify-center rounded-full bg-white font-[family-name:var(--font-serif)] text-[20px] font-bold text-ink">{percent}%</div>
+        <div className="flex size-[72px] items-center justify-center rounded-full bg-[var(--surface-base)] text-[20px] font-bold text-ink">{percent}%</div>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="label-muted">Progress</span>
-        <span className="font-[family-name:var(--font-serif)] text-[20px] font-bold text-ink">SSB Journey</span>
+        <span className="text-[11px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">Progress</span>
+        <span className="text-[18px] font-bold text-ink">SSB Journey</span>
         <span className="text-[13px] text-ink-secondary">
           {progress.done} of {progress.total} questions
         </span>

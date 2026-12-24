@@ -43,7 +43,7 @@ describe("SignupForm: required fields and field-specific errors", () => {
 
   it("identifies required fields and explains the password rule", () => {
     render(<SignupForm />);
-    expect(screen.getByText(/all fields are required/i)).toBeInTheDocument();
+    expect(screen.getByText(/fields marked \* are required/i)).toBeInTheDocument();
     for (const field of [/full name/i, /^email/i, /^password/i]) expect(screen.getByLabelText(field)).toBeRequired();
     expect(screen.getByText("At least 8 characters.")).toBeInTheDocument();
   });

@@ -40,7 +40,7 @@ describe("BankPracticeRunner (MCQ)", () => {
     render(<BankPracticeRunner {...base} slug="oir-verbal-practice" mcqItems={MCQ} />);
     await userEvent.click(screen.getByRole("button", { name: "Navy" }));
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
-    expect(screen.getByText("Correct. Well done.")).toBeInTheDocument();
+    expect(screen.getByText("Correct.")).toBeInTheDocument();
     expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
     expect(save).toHaveBeenCalledWith("oir-verbal-practice", "q1", { optionId: "q1-a", done: true });
   });
@@ -68,7 +68,7 @@ describe("BankPracticeRunner (MCQ)", () => {
     expect(police).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(police);
     expect(police).toHaveAttribute("aria-pressed", "true");
-    expect(police.className).toContain("fm-option");
+    expect(police.className).toContain("problem-option");
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(screen.getByRole("button", { name: /Navy\s*Correct answer/ })).toHaveAttribute("data-correct", "true");
     expect(screen.getByRole("button", { name: /Police\s*Your answer/ })).toHaveAttribute("data-incorrect", "true");

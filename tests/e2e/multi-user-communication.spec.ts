@@ -270,8 +270,7 @@ test.describe("cross-role communication with real logins", () => {
       await expect(sp).toHaveURL(/\/student\/assessments\/[0-9a-f-]+/, { timeout: 15_000 });
       // Answer the single question (textarea id = ans-<questionId>).
       await sp.locator("textarea[id^='ans-']").first().fill(answerFor(students[i].name));
-      // One question: its step-by-step form ends in "Review and submit", which opens the confirm dialog.
-      await sp.getByRole("button", { name: /review and submit/i }).click();
+      await sp.getByRole("button", { name: /^submit$/i }).click();
       // Confirm in the dialog.
       await sp.getByRole("button", { name: /^submit$/i }).last().click();
       await expect(sp.getByText(/submitted\. your mentor will review it|submitted\./i).first()).toBeVisible({ timeout: 15_000 });

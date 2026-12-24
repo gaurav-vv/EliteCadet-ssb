@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AuthCard, AuthHeader, AuthNote, ManualSteps, Rule } from "@/components/auth/auth-shell";
+import { FilterChip } from "@/components/ui/filter-chip";
 import { signUp } from "@/lib/api/auth";
 import { validateSignupInput } from "@/lib/auth/validation";
 import { setFlash } from "@/lib/flash";
@@ -18,11 +18,6 @@ type FieldName = "fullName" | "academyName" | "email" | "password";
 
 export const SIGNUP_SUCCESS_MESSAGE = "Your account has been created successfully!";
 export const PASSWORD_HINT = "At least 8 characters.";
-
-const ROLE_CHOICES: { role: SignupRole; title: string; text: string }[] = [
-  { role: "student", title: "A student", text: "Practise for the SSB with feedback and mentor guidance." },
-  { role: "academy_admin", title: "Running an academy", text: "Set up your academy, then add your students and mentors." },
-];
 
 // Order the fields appear in, so the first invalid one gets the focus.
 const FIELD_ORDER: FieldName[] = ["fullName", "academyName", "email", "password"];
@@ -113,44 +108,37 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
 
   if (status === "confirm") {
     return (
-      <AuthCard>
-        <AuthNote icon="done" role="status">
-          {SIGNUP_SUCCESS_MESSAGE}
-        </AuthNote>
-        <AuthHeader eyebrow="One more step" title="Confirm your email">
-          <p>
-            We&apos;ve sent a link to <span className="font-semibold text-ink">{email.trim()}</span>. Nothing else to do until you open it.
-          </p>
-        </AuthHeader>
-        <ManualSteps
-          label="What to do now"
-          steps={[
-            { title: "Open the email from EliteCadet", detail: "Not there? Check your spam folder." },
-            { title: "Tap the confirmation link in it" },
-            { title: "You're logged in and can start" },
-          ]}
-        />
-        <Button asChild size="primary" variant="outline" className="w-full">
-          <Link href="/login">Back to log in</Link>
+      <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
+        <Alert role="status">
+          <AlertDescription>{SIGNUP_SUCCESS_MESSAGE}</AlertDescription>
+        </Alert>
+        <h1 className="text-[26px] font-bold text-ink">Confirm your email</h1>
+        <p className="text-sm text-ink-secondary">
+          We&apos;ve sent a link to {email.trim()}. Open it to activate your account, then you&apos;ll be signed in. Nothing else to do until you confirm it. If you don&apos;t see it, check your spam folder.
+        </p>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/login">Back to login</Link>
         </Button>
-      </AuthCard>
+      </div>
     );
   }
 
   const describedBy = (field: FieldName, extra?: string) => [fieldErrors[field] ? `${field}-error` : null, extra].filter(Boolean).join(" ") || undefined;
   const error = (field: FieldName) =>
     fieldErrors[field] ? (
-      <p id={`${field}-error`} role="alert" className="text-[14px] text-danger-text">
+      <p id={`${field}-error`} role="alert" className="text-[12px] text-danger">
         {fieldErrors[field]}
       </p>
     ) : null;
-  const labelClass = "text-[15px] font-semibold text-ink";
 
   return (
-    <AuthCard>
-      <AuthHeader eyebrow="Sign up" title="Create your account" id="signup-title">
-        <p>Start preparing for the SSB, or set up your academy.</p>
-      </AuthHeader>
+    <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
+      <div className="flex flex-col gap-1 text-center">
+        <p className="eyebrow">Sign up</p>
+        <h1 className="text-[26px] font-bold text-ink">Create your account</h1>
+        <p className="text-sm text-ink-secondary">Start preparing, or set up your academy.</p>
+        <p className="text-[12px] text-ink-secondary">Fields marked * are required.</p>
+      </div>
 
       {status === "error" && errorMessage && (
         <Alert variant="destructive" role="alert">
@@ -158,36 +146,14 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
         </Alert>
       )}
 
-      <fieldset className="flex flex-col gap-2.5" disabled={loading}>
-        <legend className="mb-2.5 text-[15px] font-semibold text-ink">I am</legend>
-        {ROLE_CHOICES.map((choice) => (
-          <label key={choice.role} className="choice-card items-start gap-3.5 p-4">
-            <input
-              type="radio"
-              name="account-type"
-              value={choice.role}
-              checked={role === choice.role}
-              onChange={() => setRole(choice.role)}
-              className="sr-only"
-            />
-            <span aria-hidden="true" className="choice-dot mt-0.5" />
-            <span className="flex flex-col gap-1">
-              <span className="text-[16px] font-semibold">{choice.title}</span>
-              <span className="text-[15px] leading-snug text-ink-secondary">{choice.text}</span>
-            </span>
-          </label>
-        ))}
-        <p className="text-[14px] leading-normal text-ink-secondary">Mentors don&apos;t sign up here. Your academy sends you an invite.</p>
-      </fieldset>
+      <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Account type">
+        <FilterChip label="I'm a student" selected={role === "student"} onClick={() => setRole("student")} />
+        <FilterChip label="I run an academy" selected={role === "academy_admin"} onClick={() => setRole("academy_admin")} />
+      </div>
 
-      <Rule />
-
-      <form onSubmit={handleSubmit} aria-labelledby="signup-title" className="flex flex-col gap-[18px]" noValidate>
-        <p className="text-[14px] text-ink-secondary">All fields are required.</p>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="fullName" className={labelClass}>
-            Full name
-          </Label>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="fullName">Full name *</Label>
           <Input
             id="fullName"
             autoComplete="name"
@@ -195,7 +161,6 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
             aria-required="true"
             aria-invalid={fieldErrors.fullName ? true : undefined}
             aria-describedby={describedBy("fullName")}
-            className="field-input"
             value={fullName}
             onChange={(e) => {
               setFullName(e.target.value);
@@ -207,18 +172,14 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
         </div>
 
         {role === "academy_admin" && (
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="academyName" className={labelClass}>
-              Academy name
-            </Label>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="academyName">Academy name *</Label>
             <Input
               id="academyName"
-              autoComplete="organization"
               required
               aria-required="true"
               aria-invalid={fieldErrors.academyName ? true : undefined}
               aria-describedby={describedBy("academyName")}
-              className="field-input"
               value={academyName}
               onChange={(e) => {
                 setAcademyName(e.target.value);
@@ -230,10 +191,8 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
           </div>
         )}
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="email" className={labelClass}>
-            Email
-          </Label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="email">Email *</Label>
           <Input
             id="email"
             type="email"
@@ -242,7 +201,6 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
             aria-required="true"
             aria-invalid={fieldErrors.email ? true : undefined}
             aria-describedby={describedBy("email")}
-            className="field-input"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -253,10 +211,8 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
           {error("email")}
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="password" className={labelClass}>
-            Password
-          </Label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="password">Password *</Label>
           <Input
             id="password"
             type="password"
@@ -265,7 +221,6 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
             aria-required="true"
             aria-invalid={fieldErrors.password ? true : undefined}
             aria-describedby={describedBy("password", "password-hint")}
-            className="field-input"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
@@ -273,40 +228,34 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
             }}
             disabled={loading}
           />
-          <p id="password-hint" className="text-[14px] text-ink-secondary">
+          <p id="password-hint" className="text-[12px] text-ink-secondary">
             {PASSWORD_HINT}
           </p>
           {error("password")}
         </div>
 
-        <p className="text-[14px] leading-relaxed text-ink-secondary">
+        <p className="text-[12px] text-ink-secondary">
           By creating an account you agree to the{" "}
-          <Link href="/terms" className="text-brand-accent underline">
+          <Link href="/terms" className="text-brand-accent hover:underline">
             terms of use
           </Link>{" "}
           and{" "}
-          <Link href="/privacy" className="text-brand-accent underline">
+          <Link href="/privacy" className="text-brand-accent hover:underline">
             privacy notice
           </Link>
-          .
+          . Under 18? We&apos;ll need your parent&apos;s or guardian&apos;s consent before you start practising, and we&apos;ll tell you how after you sign up.
         </p>
-        {role === "student" && (
-          <AuthNote>
-            <span className="font-semibold">Under 18?</span> We need a parent or guardian to agree before you start practising. We&apos;ll show you how right after you sign up.
-          </AuthNote>
-        )}
-        <Button type="submit" size="primary" className="min-h-13 w-full text-[17px]" disabled={loading} aria-busy={loading}>
+        <Button type="submit" disabled={loading} aria-busy={loading}>
           {loading ? "Creating account…" : "Create account"}
         </Button>
       </form>
 
-      <Rule />
-      <p className="text-[15px] text-ink-secondary">
+      <p className="text-center text-sm text-ink-secondary">
         Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-brand-accent hover:underline">
+        <Link href="/login" className="text-brand-accent hover:underline">
           Log in
         </Link>
       </p>
-    </AuthCard>
+    </div>
   );
 }

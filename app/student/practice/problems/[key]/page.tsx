@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
+import { DifficultyTag } from "@/components/problems/problem-badges";
 import { ProblemSolver } from "@/components/problems/problem-solver";
+import { StatusTag } from "@/components/ui/status-tag";
 import { PageSection } from "@/components/ui/page-section";
-import { acceptance } from "@/lib/problems/catalog";
-import { getProblem, getProblemList } from "@/lib/server/problems/service";
+import { STATUS_LABEL, tagLabel } from "@/lib/problems/catalog";
+import { getProblem } from "@/lib/server/problems/service";
 
 export const metadata: Metadata = { title: "Problem" };
 
-const STEP_CLASS = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-button border border-hairline bg-white px-3 text-[15px] text-ink no-underline hover:border-ink-secondary";
-
 export default async function ProblemPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  // The list only adds where this problem sits ("42 of 120") and how many
-  // students solved it; if it fails, the problem still opens without them.
-  const [result, list] = await Promise.all([getProblem(key), getProblemList()]);
+  const result = await getProblem(key);
   if (!result.ok && result.error?.code === "not_found") notFound();
   if (!result.ok || !result.data) {
     return (
@@ -26,39 +23,26 @@ export default async function ProblemPage({ params }: { params: Promise<{ key: s
     );
   }
   const p = result.data;
-  const all = list.ok ? (list.data ?? []) : [];
-  const at = all.findIndex((x) => x.key === p.key);
-  const prev = p.prevKey ? all.find((x) => x.key === p.prevKey) : undefined;
-  const next = p.nextKey ? all.find((x) => x.key === p.nextKey) : undefined;
-  const acc = at >= 0 ? acceptance(all[at]) : null;
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
-      <nav aria-label="Other problems" className="flex items-center justify-between gap-3">
-        <Link href="/student/practice/problems" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-brand-accent no-underline hover:underline">
-          ← Problem set
-        </Link>
-        <div className="flex items-center gap-2">
-          {p.prevKey && (
-            <Link href={`/student/practice/problems/${p.prevKey}`} className={STEP_CLASS} aria-label={prev ? `Previous problem, ${prev.number}` : "Previous problem"}>
-              <ChevronLeft aria-hidden="true" size={16} />
-              {prev && <span aria-hidden="true">{prev.number}</span>}
-            </Link>
-          )}
-          {at >= 0 && (
-            <span className="label-muted hidden px-2 sm:inline">
-              {p.number} of {all.length}
+    <div className="flex flex-col gap-3 pb-10">
+      <Link href="/student/practice/problems" className="self-start text-xs text-brand-accent hover:underline">
+        ← Problem set
+      </Link>
+      <PageSection headingLevel={1} eyebrow="Step 2 · Practise · Problem set" title={`Problem ${p.number}`} intro={p.topic ?? undefined}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <DifficultyTag difficulty={p.difficulty} />
+          {p.tags.map((t) => (
+            <span key={t} className="text-[13px] text-ink-secondary">
+              {tagLabel(t)}
             </span>
-          )}
-          {p.nextKey && (
-            <Link href={`/student/practice/problems/${p.nextKey}`} className={STEP_CLASS} aria-label={next ? `Next problem, ${next.number}` : "Next problem"}>
-              {next && <span aria-hidden="true">{next.number}</span>}
-              <ChevronRight aria-hidden="true" size={16} />
-            </Link>
-          )}
+          ))}
+          {p.status && <StatusTag label={STATUS_LABEL[p.status]} tone={p.status === "tried" ? "warning" : "success"} />}
         </div>
-      </nav>
-      <ProblemSolver problem={p} acceptance={acc} />
+        <p className="text-[17px] leading-relaxed text-ink">{p.prompt}</p>
+        <ProblemSolver problem={p} />
+        <p className="text-[12px] text-ink-secondary">EliteCadet practice question, written to the OIR format — not an official SSB item.</p>
+      </PageSection>
     </div>
   );
 }

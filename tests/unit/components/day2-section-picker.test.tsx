@@ -32,18 +32,9 @@ describe("Day2SectionPicker", () => {
 
   it("links each section into the category page via a `do` query, not straight to a resource", () => {
     render(<Day2SectionPicker category="tat" resources={TAT_RESOURCES} basePath="/student/resources/day-2/tat" />);
-    const links = screen.getAllByRole("link");
-    expect(links.length).toBe(6);
+    const links = screen.getAllByRole("link", { name: /explore/i });
     for (const link of links) {
       expect(link.getAttribute("href")).toMatch(/^\/student\/resources\/day-2\/tat\?do=/);
     }
-  });
-
-  it("keeps every focus visible and marks the one already picked as current", () => {
-    render(<Day2SectionPicker category="tat" resources={TAT_RESOURCES} basePath="/student/resources/day-2/tat" selectedKey="practice" />);
-    const current = screen.getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "true");
-    expect(current).toHaveLength(1);
-    expect(current[0]).toHaveAttribute("href", "/student/resources/day-2/tat?do=practice");
-    expect(screen.getAllByRole("link")).toHaveLength(6);
   });
 });

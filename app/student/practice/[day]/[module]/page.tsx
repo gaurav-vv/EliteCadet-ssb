@@ -1,21 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowRight } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { BankPracticeRunner } from "@/components/practice/bank-practice-runner";
 import { JourneyFinalSummary } from "@/components/practice/journey-final-summary";
 import { SsbBankTestSession } from "@/components/practice/ssb-bank-test-session";
 import { SelfAssessmentChecklist } from "@/components/student/self-assessment-checklist";
-import { Button } from "@/components/ui/button";
-import { StepCircle } from "@/components/ui/step-circle";
 import { getSessionUser } from "@/lib/auth/session";
-import { ITEM_NOUN, nextStep, partOf } from "@/lib/practice/day-parts";
-import { getDay, getModuleDetail, isDayId } from "@/lib/practice/journey";
+import { SSB_DAYS, getDay, getModuleDetail, getModulesForDay, isDayId } from "@/lib/practice/journey";
 import { getMyJourneyProgress } from "@/lib/server/practice/journey-progress";
 import { getBank, getMyAnswers } from "@/lib/server/practice/service";
-import type { GuidedPracticeItem, McqItem } from "@/types/ssb-journey";
-import "@/styles/t123-practice.css";
+import type { GuidedPracticeItem, McqItem, SsbDayId } from "@/types/ssb-journey";
+
+// What one item of a bank is called on screen ("Word 3 of 60"); anything else is a question.
+const ITEM_NOUN: Record<string, string> = { wat: "word", tat: "picture", srt: "situation", ppdt: "picture" };
+
+// The step after this module: the next module of the same day, else the next day, else Practice.
+function nextStep(dayId: SsbDayId, moduleId: string): { href: string; label: string } {
+  const modules = getModulesForDay(dayId);
+  const following = modules[modules.findIndex((m) => m.id === moduleId) + 1];
+  if (following) return { href: following.href ?? `/student/practice/${dayId}/${following.id}`, label: `Next: ${following.title}` };
+  const day = getDay(dayId);
+  const nextDay = SSB_DAYS.find((d) => d.dayNumber === (day?.dayNumber ?? 0) + 1);
+  return nextDay ? { href: `/student/practice/${nextDay.id}`, label: `Go to Day ${nextDay.dayNumber}` } : { href: "/student/practice", label: "Back to Practice" };
+}
 
 export async function generateMetadata({
   params,
@@ -24,38 +32,6 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { day, module: moduleId } = await params;
   return { title: (isDayId(day) && getModuleDetail(day, moduleId)?.title) || "Practice" };
-}
-
-function BackLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold text-brand-accent no-underline hover:underline">
-      ← {label}
-    </Link>
-  );
-}
-
-function Header({ eyebrow, title, intro, context }: { eyebrow: string; title: string; intro?: string; context?: string }) {
-  return (
-    <div className="flex max-w-3xl flex-col gap-2.5">
-      <p className="eyebrow">{eyebrow}</p>
-      <h1 className="text-[26px] leading-tight font-bold text-ink sm:text-[36px]">{title}</h1>
-      {intro && <p className="text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]">{intro}</p>}
-      {context && <p className="text-[15px] leading-relaxed text-ink-secondary">{context}</p>}
-    </div>
-  );
-}
-
-function NextLink({ next }: { next: { href: string; label: string } }) {
-  return (
-    <div className="flex border-t border-hairline pt-5">
-      <Button asChild size="primary" className="w-full no-underline sm:w-fit">
-        <Link href={next.href}>
-          {next.label}
-          <ArrowRight aria-hidden="true" size={16} />
-        </Link>
-      </Button>
-    </div>
-  );
 }
 
 export default async function SsbModulePage({
@@ -76,57 +52,47 @@ export default async function SsbModulePage({
 
   const backHref = `/student/practice/${dayId}`;
   const backLabel = `Day ${dayMeta.dayNumber}`;
-  const part = partOf(dayId, mod.id);
-  const partLabel = part ? `Day ${dayMeta.dayNumber} · Part ${part.n} of ${part.of}` : `Day ${dayMeta.dayNumber}`;
-  const eyebrow = `Step 2 · Practise · ${partLabel}`;
-  const next = nextStep(dayId, mod.id);
 
   if (mod.kind === "reading" && mod.reading) {
     return (
-      <div className="flex max-w-3xl flex-col gap-6 pb-10">
-        <BackLink href={backHref} label={backLabel} />
-        <Header eyebrow={eyebrow} title={mod.title} intro={mod.description} />
-        <article className="flex flex-col rounded-panel border border-hairline bg-white px-5 py-6 sm:px-8 sm:py-8">
-          <p className="text-[16px] leading-relaxed text-ink">{mod.reading.body}</p>
-          {mod.reading.articles?.map((article) => (
-            <section key={article.title} className="mt-6 flex flex-col gap-2 border-t border-(--rule) pt-6">
-              <h2 className="text-[20px] font-bold text-ink">{article.title}</h2>
-              <p className="text-[15px] leading-relaxed text-ink-secondary">{article.body}</p>
-            </section>
-          ))}
-        </article>
-        <NextLink next={next} />
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-10">
+        <Link href={backHref} className="text-xs text-brand-accent hover:underline">
+          ← {backLabel}
+        </Link>
+        <p className="eyebrow">Practice · {backLabel}</p>
+        <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
+        <div className="glass-regular px-6 py-6 text-sm leading-relaxed text-ink">{mod.reading.body}</div>
+        {mod.reading.articles?.map((article) => (
+          <div key={article.title} className="glass-regular flex flex-col gap-2 px-6 py-5">
+            <h2 className="text-[16px] font-semibold text-ink">{article.title}</h2>
+            <p className="text-sm leading-relaxed text-ink-secondary">{article.body}</p>
+          </div>
+        ))}
       </div>
     );
   }
 
   if (mod.kind === "info" && mod.info) {
     return (
-      <div className="flex max-w-3xl flex-col gap-6 pb-10">
-        <BackLink href={backHref} label={backLabel} />
-        <Header eyebrow={eyebrow} title={mod.title} intro={mod.description} />
-        <section aria-labelledby="info-overview" className="flex flex-col gap-2.5 rounded-panel border border-hairline bg-white px-5 py-6 sm:px-8 sm:py-8">
-          {mod.info.durationLabel && <p className="label-muted">{mod.info.durationLabel}</p>}
-          <h2 id="info-overview" className="text-[20px] font-bold text-ink sm:text-[22px]">
-            How it works
-          </h2>
-          <p className="text-[16px] leading-relaxed text-ink">{mod.info.overview}</p>
-        </section>
-        <section aria-labelledby="info-tips" className="flex flex-col gap-3 rounded-panel border border-hairline bg-white px-5 py-6 sm:px-8 sm:py-8">
-          <p className="label-muted">Tips</p>
-          <h2 id="info-tips" className="text-[20px] font-bold text-ink sm:text-[22px]">
-            What assessors look for
-          </h2>
-          <ol className="ruled flex flex-col">
-            {mod.info.tips.map((tip, i) => (
-              <li key={tip} className="flex gap-4 py-3.5 text-[15px] leading-relaxed text-ink">
-                <StepCircle n={i + 1} size="sm" />
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-10">
+        <Link href={backHref} className="text-xs text-brand-accent hover:underline">
+          ← {backLabel}
+        </Link>
+        <p className="eyebrow">Practice · {backLabel}</p>
+        <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
+        {mod.info.durationLabel && <p className="text-[13px] text-ink-secondary">{mod.info.durationLabel}</p>}
+        <div className="glass-regular px-6 py-6 text-sm leading-relaxed text-ink">{mod.info.overview}</div>
+        <div className="glass-regular flex flex-col gap-2 px-6 py-5">
+          <h2 className="text-[16px] font-semibold text-ink">What assessors look for</h2>
+          <ul className="flex flex-col gap-2 text-sm text-ink-secondary">
+            {mod.info.tips.map((tip) => (
+              <li key={tip} className="flex gap-2">
+                <span aria-hidden="true">•</span>
                 <span>{tip}</span>
               </li>
             ))}
-          </ol>
-        </section>
-        <NextLink next={next} />
+          </ul>
+        </div>
       </div>
     );
   }
@@ -138,7 +104,9 @@ export default async function SsbModulePage({
     if (!bank.ok || !bank.data || (answers && (!answers.ok || !answers.data))) {
       return (
         <div className="flex flex-col gap-4 pb-10">
-          <BackLink href={backHref} label={backLabel} />
+          <Link href={backHref} className="text-xs text-brand-accent hover:underline">
+            ← {backLabel}
+          </Link>
           <RetryErrorState message={bank.error?.message ?? answers?.error?.message ?? "We couldn't load these questions. Please try again."} />
         </div>
       );
@@ -153,12 +121,11 @@ export default async function SsbModulePage({
           slug={mod.bank.slug}
           backHref={backHref}
           backLabel={backLabel}
-          eyebrow={eyebrow}
-          partLabel={partLabel}
+          eyebrow={`Practice · ${backLabel}`}
           title={mod.title}
           description={mod.description}
           itemNoun={ITEM_NOUN[mod.bank.slug] ?? "question"}
-          next={next}
+          next={nextStep(dayId, mod.id)}
           context={mod.context}
           mcqItems={mcqItems}
           responseItems={responseItems}
@@ -186,9 +153,16 @@ export default async function SsbModulePage({
 
   if (mod.kind === "checklist") {
     return (
-      <div className="flex max-w-3xl flex-col gap-6 pb-10">
-        <BackLink href={backHref} label={backLabel} />
-        <Header eyebrow={eyebrow} title={mod.title} intro={mod.description} context={mod.context} />
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-10">
+        <Link href={backHref} className="text-xs text-brand-accent hover:underline">
+          ← {backLabel}
+        </Link>
+        <div>
+          <p className="eyebrow">Practice · {backLabel}</p>
+          <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
+          <p className="text-[14px] text-ink-secondary">{mod.description}</p>
+          {mod.context && <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">{mod.context}</p>}
+        </div>
         <SelfAssessmentChecklist />
       </div>
     );
@@ -197,9 +171,16 @@ export default async function SsbModulePage({
   if (mod.kind === "summary") {
     const progress = await getMyJourneyProgress();
     return (
-      <div className="flex max-w-3xl flex-col gap-6 pb-10">
-        <BackLink href={backHref} label={backLabel} />
-        <Header eyebrow={eyebrow} title={mod.title} intro={mod.description} context={mod.context} />
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-10">
+        <Link href={backHref} className="text-xs text-brand-accent hover:underline">
+          ← {backLabel}
+        </Link>
+        <div>
+          <p className="eyebrow">Practice · {backLabel}</p>
+          <h1 className="text-[28px] font-bold text-ink">{mod.title}</h1>
+          <p className="text-[14px] text-ink-secondary">{mod.description}</p>
+          {mod.context && <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">{mod.context}</p>}
+        </div>
         {progress.ok && progress.data ? (
           <JourneyFinalSummary overall={progress.data.overall} days={progress.data.days} />
         ) : (

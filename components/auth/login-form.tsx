@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AuthCard, AuthHeader, Rule } from "@/components/auth/auth-shell";
 import { logIn } from "@/lib/api/auth";
 import { validateLoginInput } from "@/lib/auth/validation";
 import { postLoginPath } from "@/lib/auth/redirect";
@@ -74,10 +73,12 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
   }
 
   return (
-    <AuthCard>
-      <AuthHeader eyebrow="Log in" title="Welcome back" id="login-title">
-        <p>Log in to continue your preparation.</p>
-      </AuthHeader>
+    <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
+      <div className="flex flex-col gap-1 text-center">
+        <p className="eyebrow">Log in</p>
+        <h1 className="text-[26px] font-bold text-ink">Welcome back</h1>
+        <p className="text-sm text-ink-secondary">Log in to continue your preparation.</p>
+      </div>
 
       {reason && REASON_MESSAGES[reason] && (
         <Alert>
@@ -91,14 +92,11 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} aria-labelledby="login-title" aria-describedby="login-required" className="flex flex-col gap-[18px]" noValidate>
-        <p id="login-required" className="text-[14px] text-ink-secondary">
-          Email and password are both required.
-        </p>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="email" className="text-[15px] font-semibold text-ink">
-            Email
-          </Label>
+      <p className="text-center text-[12px] text-ink-secondary">Email and password are both required.</p>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="email">Email</Label>
           <Input
             id="email"
             type="email"
@@ -107,7 +105,6 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
             aria-required="true"
             aria-invalid={fieldErrors.email ? true : undefined}
             aria-describedby={fieldErrors.email ? "email-error" : undefined}
-            className="field-input"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -116,17 +113,15 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
             disabled={status === "loading"}
           />
           {fieldErrors.email && (
-            <p id="email-error" role="alert" className="text-[14px] text-danger-text">
+            <p id="email-error" role="alert" className="text-[12px] text-danger">
               {fieldErrors.email}
             </p>
           )}
         </div>
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="password" className="text-[15px] font-semibold text-ink">
-              Password
-            </Label>
-            <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-brand-accent hover:underline">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link href="/forgot-password" className="text-xs text-ink-secondary hover:text-brand-accent">
               Forgot password?
             </Link>
           </div>
@@ -138,7 +133,6 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
             aria-required="true"
             aria-invalid={fieldErrors.password ? true : undefined}
             aria-describedby={fieldErrors.password ? "password-error" : undefined}
-            className="field-input"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
@@ -147,26 +141,22 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
             disabled={status === "loading"}
           />
           {fieldErrors.password && (
-            <p id="password-error" role="alert" className="text-[14px] text-danger-text">
+            <p id="password-error" role="alert" className="text-[12px] text-danger">
               {fieldErrors.password}
             </p>
           )}
         </div>
-        <Button type="submit" size="primary" className="mt-1 min-h-13 w-full text-[17px]" disabled={status === "loading"} aria-busy={status === "loading"}>
+        <Button type="submit" disabled={status === "loading"} aria-busy={status === "loading"}>
           {status === "loading" ? "Logging in…" : "Log in"}
         </Button>
       </form>
 
-      <Rule />
-      <div className="flex flex-col gap-2 text-[15px] leading-normal text-ink-secondary">
-        <p>
-          New to EliteCadet?{" "}
-          <Link href="/signup" className="font-semibold text-brand-accent hover:underline">
-            Create an account
-          </Link>
-        </p>
-        <p>Added by your academy? Open the invite link they sent you to set your password first.</p>
-      </div>
-    </AuthCard>
+      <p className="text-center text-sm text-ink-secondary">
+        Don&apos;t have an account?{" "}
+        <Link href="/signup" className="text-brand-accent hover:underline">
+          Sign up
+        </Link>
+      </p>
+    </div>
   );
 }

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Mic, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { StepCircle } from "@/components/ui/step-circle";
 import { StepIndicator } from "@/components/ui/step-indicator";
 import { Textarea } from "@/components/ui/textarea";
 import { TimeAnnouncer } from "@/components/ui/time-announcer";
@@ -16,7 +15,6 @@ import { LEAVE_PAGE_MESSAGE, UNSENT_MESSAGE, useLeavePageGuard } from "@/hooks/u
 import { submitAttemptAction } from "@/lib/actions/practice";
 import { PREP_SECONDS, SPEAK_LIMIT_SECONDS, SPEAK_TARGET_SECONDS, buildResponse, formatClock, levelOf, type Topic } from "@/lib/practice/lecturette";
 import { safeAction } from "@/lib/utils/safe-action";
-import "@/styles/t123-psych.css";
 
 type Phase = "choose" | "prepare" | "speak" | "recap";
 const LECTURETTE_STEPS = ["Pick a topic", "Prepare", "Speak", "Recap and submit"];
@@ -123,32 +121,21 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
     router.push(`/student/practice/lecturette/results/${r.data.id}`);
   }
 
-  // Step N of M (AGENTS.md §7.0): numbered circles on wide screens, the bar on phones.
-  const current = (["choose", "prepare", "speak", "recap"] as Phase[]).indexOf(phase) + 1;
-
+  // Step N of M (AGENTS.md §7.0).
   const view = (() => {
     if (phase === "choose") {
       const d = stored.draft;
       return (
-        <section aria-labelledby="chits" className="flex flex-col gap-3 sm:gap-4">
+        <section aria-labelledby="chits" className="flex flex-col gap-4">
           {d && <ResumeTestCard status="running" noun="Lecturette" onResume={resume} onDiscard={writer.clear} />}
-          <p className="label-muted hidden sm:block">
-            Step 1 of {LECTURETTE_STEPS.length} · {topics.length} {topics.length === 1 ? "chit" : "chits"}
-          </p>
-          <h2 id="chits" className="text-[21px] font-bold text-ink sm:text-[24px]">
-            Pick one topic
-          </h2>
-          <p className="text-[15px] leading-normal text-ink-secondary">Choose a topic you have real content for, not the most impressive-sounding one. Your three minutes of preparation start as soon as you pick.</p>
-          <ul className="grid gap-3 sm:grid-cols-2 sm:gap-3.5">
+          <h2 id="chits" className="text-[18px] font-semibold text-ink">Pick one topic</h2>
+          <p className="text-sm text-ink-secondary">Choose a topic you have real content for, not the most impressive-sounding one. Your three minutes of preparation start as soon as you pick.</p>
+          <ul className="grid gap-3 sm:grid-cols-2">
             {topics.map((t) => (
               <li key={t.key}>
-                <button
-                  type="button"
-                  onClick={() => pick(t)}
-                  className="lec-chit flex min-h-[88px] w-full flex-col items-start gap-2 rounded-card border border-hairline bg-white px-4 py-4 text-left sm:min-h-[108px] sm:px-5 sm:py-[18px]"
-                >
-                  <span className="label-muted">{levelOf(t.key)}</span>
-                  <span className="text-[16px] leading-snug font-semibold text-ink sm:text-[17px]">{t.prompt}</span>
+                <button type="button" onClick={() => pick(t)} className="glass-regular flex min-h-24 w-full flex-col items-start gap-2 rounded-card px-5 py-4 text-left hover:bg-black/[0.02]">
+                  <span className="text-[12px] text-ink-secondary capitalize">{levelOf(t.key)}</span>
+                  <span className="text-[15px] font-medium text-ink">{t.prompt}</span>
                 </button>
               </li>
             ))}
@@ -187,20 +174,19 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
     }
 
     return (
-      <section className="flex flex-col gap-3 sm:gap-4" aria-label="Recap">
-        <p className="label-muted hidden sm:block">Step 4 of 4 · Recap</p>
-        <h2 className="text-[21px] leading-snug font-bold text-ink sm:text-[24px]">{topic?.prompt}</h2>
-        <p className="text-[15px] leading-normal text-ink-secondary">You spoke for {formatClock(spoken ?? 0)}. In a few lines, write what you actually said — the feedback is based on this and your notes.</p>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="lec-recap" className="text-[15px] font-semibold text-ink">
-            What I said
-          </Label>
+      <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Recap">
+        <div>
+          <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">Recap</p>
+          <h2 className="text-[20px] font-semibold text-ink">{topic?.prompt}</h2>
+          <p className="text-sm text-ink-secondary">You spoke for {formatClock(spoken ?? 0)}. In a few lines, write what you actually said — the feedback is based on this and your notes.</p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="lec-recap">What I said</Label>
           <Textarea
             id="lec-recap"
             rows={6}
             maxLength={2500}
             value={recap}
-            className="text-[16px] leading-relaxed"
             onChange={(e) => {
               setRecap(e.target.value);
               persist({ recap: e.target.value });
@@ -208,11 +194,11 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
           />
         </div>
         {error && (
-          <p role="alert" className="text-[14px] text-danger-text">
+          <p role="alert" className="text-[13px] text-danger-text">
             {error}
           </p>
         )}
-        <Button type="button" size="primary" className="w-full sm:w-fit" disabled={pending} onClick={() => void submit()}>
+        <Button type="button" className="min-h-11 w-fit" disabled={pending} onClick={() => void submit()}>
           {pending ? "Submitting…" : "Submit for feedback"}
         </Button>
       </section>
@@ -220,39 +206,23 @@ export function LecturetteRunner({ topics }: { topics: Topic[] }) {
   })();
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
-      <StepIndicator current={current} steps={LECTURETTE_STEPS} className="sm:hidden" />
-      <ol aria-label="Lecturette steps" className="hidden grid-cols-4 gap-3 border-b border-(--rule) pb-5 sm:grid">
-        {LECTURETTE_STEPS.map((label, i) => {
-          const n = i + 1;
-          const state = n < current ? "done" : n === current ? "current" : "upcoming";
-          return (
-            <li key={label} className="lec-step flex items-center gap-2.5 text-[14px]" data-state={state} aria-current={state === "current" ? "step" : undefined}>
-              <StepCircle n={n} size="sm" tone={state === "done" ? "done" : state === "upcoming" ? "muted" : "default"} />
-              <span className={state === "current" ? "font-semibold text-ink" : state === "done" ? "text-ink" : "text-ink-secondary"}>
-                {label}
-                {state === "done" && <span className="sr-only"> (done)</span>}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+    <div className="flex flex-col gap-5">
+      <StepIndicator current={(["choose", "prepare", "speak", "recap"] as Phase[]).indexOf(phase) + 1} steps={LECTURETTE_STEPS} />
       {view}
     </div>
   );
 }
 
-function PhaseHeader({ label, topic, secondsLeft, totalSeconds, note }: { label: string; topic: Topic | null; secondsLeft: number; totalSeconds: number; note: string }) {
+function PhaseHeader({ label, topic, secondsLeft, totalSeconds }: { label: string; topic: Topic | null; secondsLeft: number; totalSeconds: number }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="label-muted">{label}</p>
-        <h2 className="text-[21px] leading-snug font-bold text-ink sm:text-[24px]">{topic?.prompt}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p className="text-[12px] font-semibold tracking-[0.04em] text-ink-secondary uppercase">{label}</p>
+        <h2 className="text-[20px] font-semibold text-ink">{topic?.prompt}</h2>
       </div>
-      <p className="flex min-h-[52px] w-fit shrink-0 items-center gap-2.5 rounded-control border border-ink px-4 text-ink" aria-live="off">
-        <Timer aria-hidden="true" size={20} />
-        <span className="font-[family-name:var(--font-label)] text-[24px] font-medium tabular-nums sm:text-[26px]">{formatClock(secondsLeft)}</span>
-        <span className="text-[14px] text-ink-secondary">{note}</span>
+      <p className="flex items-center gap-2 text-[28px] font-bold text-ink tabular-nums" aria-live="off">
+        <Timer aria-hidden="true" size={22} className="text-ink-secondary" />
+        {formatClock(secondsLeft)}
       </p>
       {/* Speaks only at 1 minute and 10 seconds; the phase's own messages cover the end. */}
       <TimeAnnouncer secondsLeft={secondsLeft} totalSeconds={totalSeconds} announceEnd={false} />
@@ -264,15 +234,13 @@ function PhaseHeader({ label, topic, secondsLeft, totalSeconds, note }: { label:
 function PreparePhase({ topic, notes, initialLeft, setNotes, onDone }: { topic: Topic | null; notes: string; initialLeft: number; setNotes: (v: string) => void; onDone: () => void }) {
   const left = useCountdown(initialLeft, onDone);
   return (
-    <section className="flex flex-col gap-4 sm:gap-[18px]" aria-label="Preparation">
-      <PhaseHeader label="Step 2 of 4 · Preparation" topic={topic} secondsLeft={left} totalSeconds={PREP_SECONDS} note="to prepare" />
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="lec-notes" className="text-[15px] font-semibold text-ink">
-          Your notes — keywords, not full sentences
-        </Label>
-        <Textarea id="lec-notes" rows={8} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} className="text-[16px] leading-relaxed" placeholder={"Intro: …\n1. …\n2. …\n3. …\nConclusion: …"} />
+    <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Preparation">
+      <PhaseHeader label="Preparation" topic={topic} secondsLeft={left} totalSeconds={PREP_SECONDS} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="lec-notes">Your notes (keywords, not full sentences)</Label>
+        <Textarea id="lec-notes" rows={10} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={"Intro: …\n1. …\n2. …\n3. …\nConclusion: …"} />
       </div>
-      <Button type="button" size="primary" className="w-full sm:w-fit" onClick={onDone}>
+      <Button type="button" className="min-h-11 w-fit" onClick={onDone}>
         I&apos;m ready to speak
       </Button>
     </section>
@@ -285,27 +253,27 @@ function SpeakPhase({ topic, notes, initialToLimit, onDone }: { topic: Topic | n
   const talked = SPEAK_LIMIT_SECONDS - toLimit;
   const left = SPEAK_TARGET_SECONDS - talked;
   return (
-    <section className="flex flex-col gap-4 sm:gap-[18px]" aria-label="Speaking">
-      <PhaseHeader label="Step 3 of 4 · Speak aloud now" topic={topic} secondsLeft={left} totalSeconds={SPEAK_TARGET_SECONDS} note="to 3 minutes" />
-      <p className="flex items-center gap-2.5 text-[16px] text-ink">
-        <Mic aria-hidden="true" size={18} className="shrink-0 text-ink-secondary" />
+    <section className="glass-regular flex flex-col gap-4 rounded-card p-6" aria-label="Speaking">
+      <PhaseHeader label="Speak aloud now" topic={topic} secondsLeft={left} totalSeconds={SPEAK_TARGET_SECONDS} />
+      <p className="flex items-center gap-2 text-sm text-ink">
+        <Mic aria-hidden="true" size={16} className="text-ink-secondary" />
         Stand up and speak to an imaginary group. Nothing is recorded.
       </p>
       {left <= 30 && left > 0 && (
-        <p role="status" className="border-l-[3px] border-ink bg-surface-base px-4 py-3 text-[15px] font-semibold text-ink">
+        <p role="status" className="text-sm font-medium text-warning-text">
           About 30 seconds left — start concluding.
         </p>
       )}
       {left <= 0 && (
-        <p role="status" className="border-l-[3px] border-ink bg-surface-base px-4 py-3 text-[15px] font-semibold text-ink">
+        <p role="status" className="text-sm font-medium text-warning-text">
           Time&apos;s up — finish your sentence.
         </p>
       )}
-      <div className="flex flex-col gap-1.5 rounded-card border border-hairline px-4 py-4 sm:px-[18px]">
-        <span className="label-muted">Your notes</span>
-        <span className="text-[15px] leading-relaxed whitespace-pre-wrap text-ink-secondary">{notes.trim() || "You didn't write any notes."}</span>
-      </div>
-      <Button type="button" size="primary" className="w-full sm:w-fit" onClick={() => onDone(talked)}>
+      <details className="text-sm text-ink-secondary">
+        <summary className="cursor-pointer">Your notes</summary>
+        <p className="mt-2 whitespace-pre-wrap">{notes || "(none)"}</p>
+      </details>
+      <Button type="button" className="min-h-11 w-fit" onClick={() => onDone(talked)}>
         I&apos;ve finished
       </Button>
     </section>

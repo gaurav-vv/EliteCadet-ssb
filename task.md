@@ -1353,16 +1353,13 @@ real pages rebuilt to match, with no made-up numbers in production code, §7.0 r
 typecheck, lint, unit tests and build passing.
 **Status:**
 - `[x]` Three directions designed (Home, Practice centre, timed OIR test, weekly contest); A chosen
-- `[x]` All student and public pages designed in A (143 screens) and approved by the owner (2026-12-24)
-- `[x]` Shared foundation: Field Manual tokens, step circles, ruled lists, taller tab bar (bc28eb2)
-- `[x]` 62 of 64 routes built to the approved designs (575fb86..6376cb0), one commit per group
-- `[ ]` Conference mock and interview mock (`components/practice/mock-session.tsx`, shared by both)
-  still have the old layout
-- `[ ]` Follow-ups: the in-call screen of the live room (`components/meetings/*`, shared with mentor
-  and academy); full-screen task bars on phones (the shell stays visible during timed tests); one
-  shared page-header component instead of the per-group ones; mentor/academy Library and Current
-  affairs still use the older shared list components; legal text still says "sign in"
-- `[ ]` Click through the signed-in pages in a browser once the hosted project is restored
+- `[x]` All student and public pages designed in A (143 screens on the canvas)
+- `[-]` Page by page (owner, 2026-12-24): a bulk build of 62 pages (bc28eb2..24226f1) was rolled back
+  at the owner's request. For each page in turn: a fresh, improved design shown as images (desktop
+  and phone) → owner approves or comments → only then that page is built. Order: student Home,
+  then Practice, Learn, Sessions, Me, then the public site
+- `[ ]` Student Home: design approved
+- `[ ]` Student Home: built
 
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in

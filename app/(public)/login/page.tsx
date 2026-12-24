@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { AuthPage } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
 
-export const metadata: Metadata = { title: "Log in" };
+export const metadata: Metadata = { title: "Login" };
 
 export default async function LoginPage({
   searchParams,
@@ -11,8 +10,8 @@ export default async function LoginPage({
 }) {
   const { next, reason } = await searchParams;
   return (
-    <AuthPage>
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-20 sm:px-6">
       <LoginForm redirectTo={next} reason={reason} />
-    </AuthPage>
+    </div>
   );
 }

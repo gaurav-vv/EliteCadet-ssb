@@ -49,13 +49,13 @@ describe("where the academy section lives", () => {
 });
 
 describe("the academy Resources page", () => {
-  it("shows the same layout as students: search, topic chips, featured resources, the full list and shortcuts", async () => {
+  it("shows the same layout as students: search, category tabs, featured resources, the full list and shortcuts", async () => {
     await home();
     expect(screen.getByRole("heading", { level: 1, name: "Resources" })).toBeInTheDocument();
     expect(screen.getByRole("search", { name: "Search resources" })).toHaveAttribute("action", "/academy/resources");
-    expect(screen.getByRole("navigation", { name: "Filter by topic" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "The four written tests" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "All guides" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Resource categories" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Featured Resources" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "All Resources" })).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: "Resource shortcuts" })).toBeInTheDocument();
   });
 
