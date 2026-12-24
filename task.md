@@ -1374,7 +1374,7 @@ typecheck, lint, unit tests and build passing.
 - `[x]` Reset-password page built in the approved design (owner, 2026-12-24, v1): "where you are" column, restyled form with a show/hide password button and an 8-character hint, restyled expired-link state. Reset logic unchanged. tsc, lint, 1141 unit tests and build pass
 - `[x]` Accept-invite page built in the approved design (owner, 2026-12-24, v1): "what happens next" column and a restyled card for the valid and incomplete-link states. Token check, plain-link button and redirect unchanged. tsc, lint, 1141 unit tests and build pass
 - `[x]` Guardian consent (the 18+ step) removed on the owner's instruction, 2026-12-24: onboarding no longer asks for a date of birth or waits for consent; migration 0051 makes the DB gate inert (data kept); consent pages, panels, actions, service, types and tests deleted; privacy and terms copy updated. tsc, lint, 1129 unit tests and build pass
-- `[ ]` T124 `supabase/tests/workflow-check.sql` sections 20 and 30 (and the under-18 assertions near the problem and contest checks) still test the old consent gate and must be rewritten against 0051, then run on local Supabase
+- `[x]` T124 `supabase/tests/workflow-check.sql` rewritten for 0051 (sections 20, 30, 31, the problem, contest and retry assertions): students are never paused, no consent notifications. Ran against all 51 migrations on a throwaway local Postgres 17: ALL CHECKS PASSED (557)
 - `[ ]` Owner to confirm the privacy notice and terms (DPDP s.9, under-18s) with whoever advises on compliance before launch
 - `[ ]` Public site: privacy/terms and onboarding still to design and approve one at a time
 
