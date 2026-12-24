@@ -85,7 +85,8 @@ describe("/student/news/[id] reader", () => {
     expect(screen.getByText("Excerpt from the official release")).toBeInTheDocument();
     expect(screen.getByText(pib.excerpt![0])).toBeInTheDocument();
     expect(screen.getByText(/24 Oct 2026/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /back to dashboard/i })).toHaveAttribute("href", "/student");
+    expect(screen.getByRole("link", { name: "All news" })).toHaveAttribute("href", "/student/news");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/student");
     const official = screen.getByRole("link", { name: /read the full release on pib\.gov\.in/i });
     expect(official).toHaveAttribute("href", pib.url);
     expect(official).toHaveAttribute("rel", "noopener noreferrer");
@@ -105,7 +106,7 @@ describe("/student/news/[id] reader", () => {
     vi.mocked(getNewsArticle).mockResolvedValue(null);
     render(await StudentNewsPage({ params: Promise.resolve({ id: "0000000000000000" }) }));
     expect(screen.getByText("This news item isn't available")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /back to dashboard/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All news" })).toHaveAttribute("href", "/student/news");
   });
 });
 
