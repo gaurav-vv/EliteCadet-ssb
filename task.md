@@ -1621,3 +1621,4 @@ If building more features conflicts with making the core workflow reliable:
 - `[x]` Academy student detail built in the approved design (owner, 2026-12-25, v1). Remaining Academy: Progress/Sessions/Content pages, settings, notifications; then Super Admin
 - `[x]` Academy Progress tab built in the approved design (owner, 2026-12-25, v1): Performance, Assessments, Reports. Remaining Academy: Sessions pages, Content pages, settings, notifications; then Super Admin
 - `[x]` Academy Sessions pages built in the approved design (owner, 2026-12-25, v1): list, schedule a meeting, session detail. Live room unchanged. Remaining Academy: Content pages, settings, notifications; then Super Admin
+- `[x]` Academy Content tab built in the approved design (owner, 2026-12-25, v1): Library, library item, Documents, document detail (Resources already redone). Remaining Academy: settings, notifications; then Super Admin
