@@ -1,7 +1,10 @@
 // /accept-invite: opening the page uses nothing (chat-app previews open
 // links); only the button goes to the one-time token check.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+// The aside holds a static photo import that jsdom cannot resolve; it is not what this test is about.
+vi.mock("@/components/auth/accept-invite-aside", () => ({ AcceptInviteAside: () => null }));
+
 import AcceptInvitePage from "@/app/(public)/accept-invite/page";
 
 const page = async (token_hash?: string) => render(await AcceptInvitePage({ searchParams: Promise.resolve({ token_hash }) }));
