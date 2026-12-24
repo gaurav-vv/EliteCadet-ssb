@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { AuthPage } from "@/components/auth/auth-shell";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 
-export const metadata: Metadata = { title: "Reset Password" };
+export const metadata: Metadata = { title: "Reset password" };
 
 export default async function ForgotPasswordPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
   const { reason } = await searchParams;
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-20 sm:px-6">
+    <AuthPage>
       <ForgotPasswordForm reason={reason} />
-    </div>
+    </AuthPage>
   );
 }

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LocalMailboxNote } from "@/components/auth/local-mailbox-note";
+import { AuthCard, AuthHeader, ManualSteps, Rule } from "@/components/auth/auth-shell";
 import { requestPasswordReset } from "@/lib/api/auth";
 
 const REASON_MESSAGES: Record<string, string> = {
@@ -36,26 +37,34 @@ export function ForgotPasswordForm({ reason }: { reason?: string }) {
 
   if (status === "sent") {
     return (
-      <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
-        <h1 className="text-[26px] font-bold text-ink">Check your email</h1>
-        <p className="text-sm text-ink-secondary">
-          If an account exists for {email}, we&apos;ve sent a link to reset your password.
-        </p>
+      <AuthCard>
+        <AuthHeader eyebrow="Link sent" title="Check your email">
+          <p>
+            If an account exists for <span className="font-semibold text-ink">{email}</span>, we&apos;ve sent a link to reset your password.
+          </p>
+        </AuthHeader>
+        <ManualSteps
+          label="What to do now"
+          steps={[
+            { title: "Open the newest email from EliteCadet", detail: "Not there? Check your spam folder." },
+            { title: "Choose a new password" },
+            { title: "Log in with it" },
+          ]}
+        />
+        <p className="text-[15px] leading-relaxed text-ink-secondary">The link works once and expires after an hour. Open it in this same browser.</p>
         <LocalMailboxNote />
-        <Button asChild variant="outline" size="sm">
-          <Link href="/login">Back to login</Link>
+        <Button asChild size="primary" variant="outline" className="w-full">
+          <Link href="/login">Back to log in</Link>
         </Button>
-      </div>
+      </AuthCard>
     );
   }
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
-      <div className="flex flex-col gap-1 text-center">
-        <p className="eyebrow">Forgot password</p>
-        <h1 className="text-[26px] font-bold text-ink">Reset your password</h1>
-        <p className="text-sm text-ink-secondary">Enter your email and we&apos;ll send you a reset link.</p>
-      </div>
+    <AuthCard>
+      <AuthHeader eyebrow="Forgot password" title="Reset your password" id="forgot-title">
+        <p>Enter the email you signed up with. We&apos;ll send you a link to choose a new password.</p>
+      </AuthHeader>
 
       {reason && REASON_MESSAGES[reason] && status !== "error" && (
         <Alert>
@@ -69,23 +78,35 @@ export function ForgotPasswordForm({ reason }: { reason?: string }) {
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">Email</Label>
+      <form onSubmit={handleSubmit} aria-labelledby="forgot-title" className="flex flex-col gap-[18px]" noValidate>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email" className="text-[15px] font-semibold text-ink">
+            Email
+          </Label>
           <Input
             id="email"
             type="email"
             autoComplete="email"
             required
+            aria-required="true"
+            className="field-input"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={status === "loading"}
           />
         </div>
-        <Button type="submit" disabled={status === "loading"}>
+        <Button type="submit" size="primary" className="min-h-13 w-full text-[17px]" disabled={status === "loading"} aria-busy={status === "loading"}>
           {status === "loading" ? "Sending…" : "Send reset link"}
         </Button>
       </form>
-    </div>
+
+      <Rule />
+      <p className="text-[15px] text-ink-secondary">
+        Remembered it?{" "}
+        <Link href="/login" className="font-semibold text-brand-accent hover:underline">
+          Log in
+        </Link>
+      </p>
+    </AuthCard>
   );
 }

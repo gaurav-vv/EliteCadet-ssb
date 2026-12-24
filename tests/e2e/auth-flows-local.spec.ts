@@ -30,7 +30,7 @@ async function emailLink(to: string): Promise<string> {
 
 async function signUp(page: Page, email: string, opts: { academy?: string } = {}) {
   await page.goto("/signup");
-  if (opts.academy) await page.getByRole("button", { name: /i run an academy/i }).click();
+  if (opts.academy) await page.getByRole("radio", { name: /running an academy/i }).check();
   await page.getByLabel("Full name").fill("E2E Cadet");
   if (opts.academy) await page.getByLabel("Academy name").fill(opts.academy);
   await page.getByLabel("Email").fill(email);
