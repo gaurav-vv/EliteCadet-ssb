@@ -91,10 +91,6 @@ describe("contest service", () => {
     expect(mapContestError({ code: "EC408" }, "x").error?.message).toMatch(/Time's up/);
     expect(mapContestError({ code: "EC425" }, "x").error?.message).toMatch(/isn't open/);
     expect(mapContestError({ code: "P0002" }, "x").error?.code).toBe("not_found");
-    const consent = mapContestError({ code: "42501", message: "guardian consent is needed" }, "x");
-    expect(consent.error).toEqual({ code: "consent_required", message: "Your parent or guardian's consent needs to be recorded first." });
-    expect(consent.error?.message).not.toMatch(/academy/i);
-    // Any other refusal is not a consent problem.
     expect(mapContestError({ code: "42501", message: "permission denied" }, "x").error?.code).toBe("unauthorized");
   });
 

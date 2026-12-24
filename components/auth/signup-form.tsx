@@ -248,7 +248,7 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
           <Link href="/privacy" className="text-brand-accent hover:underline">
             privacy notice
           </Link>
-          . Under 18? We&apos;ll need your parent&apos;s or guardian&apos;s consent before you start practising, and we&apos;ll tell you how after you sign up.
+          .
         </p>
         <Button type="submit" disabled={loading} aria-busy={loading} className="h-12 w-full text-base">
           {loading ? "Creating account…" : "Create account"}

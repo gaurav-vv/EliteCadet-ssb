@@ -165,8 +165,8 @@ describe("service", () => {
     expect((await service.submitProblem("pr-001", "pr-001-a", KEY)).error?.message).toMatch(/a lot of answers/);
     db.rpc.mockResolvedValueOnce({ data: null, error: { code: "EC428", message: "try first" } });
     expect((await service.revealSolution("pr-001")).error?.message).toMatch(/Try the problem once/);
-    db.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "guardian consent is needed before you can continue" } });
-    expect((await service.submitProblem("pr-001", "pr-001-a", KEY)).error?.message).toMatch(/guardian/);
+    db.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "permission denied" } });
+    expect((await service.submitProblem("pr-001", "pr-001-a", KEY)).error?.code).toBe("unauthorized");
     db.rpc.mockResolvedValueOnce({ data: null, error: { code: "P0002", message: "no such problem" } });
     expect((await service.getProblem("pr-999")).error?.code).toBe("not_found");
     db.rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "internal detail" } });

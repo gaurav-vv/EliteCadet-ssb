@@ -10,12 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ContestEntry, ContestQuestion, ContestRankingRow, ContestSheet, ContestState, ContestSummary } from "@/types/contests";
 import type { ProblemOption } from "@/types/problems";
 
-/**
- * The shared codes plus one of the contest's own: "consent_required", when the database refuses an
- * under-18 student whose guardian's consent isn't recorded, so the page can say exactly that
- * instead of treating every refusal as a consent problem (audit item 9).
- */
-export type ContestErrorCode = ServiceErrorCode | "consent_required";
+export type ContestErrorCode = ServiceErrorCode;
 export interface ContestResult<T> {
   ok: boolean;
   data?: T;
@@ -27,8 +22,6 @@ type Row = Record<string, unknown>;
 type DbError = { code?: string; message?: string };
 
 const NO_CONTEST = "That contest isn't available.";
-/** Said to an under-18 student until a parent's or guardian's consent is recorded (no academy is promised). */
-export const CONSENT_MESSAGE = "Your parent or guardian's consent needs to be recorded first.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const obj = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
@@ -118,7 +111,7 @@ export function mapContestError<T>(error: DbError, fallback: string): ServiceRes
     case "23514":
       return fail("validation_error", "Pick one of the options shown.");
     case "42501":
-      return error.message?.includes("consent") ? fail("consent_required", CONSENT_MESSAGE) : fail("unauthorized", "Only a student can take part in a contest.");
+      return fail("unauthorized", "Only a student can take part in a contest.");
     default:
       return mapDbError(error, fallback);
   }

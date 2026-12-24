@@ -15,7 +15,6 @@ export default function PrivacyPage() {
       <LegalSection title="What we collect">
         <ul className={ul}>
           <li>Account details: name, email, role, academy and batch.</li>
-          <li>Your date of birth, to know whether a parent&apos;s or guardian&apos;s consent is needed.</li>
           <li>Preparation details you choose to give: entry scheme, target SSB date, preparation stage, language and daily study time.</li>
           <li>Your practice: answers, tests, interview responses, lessons completed, session attendance, and feedback from your mentors.</li>
           <li>Questions you ask the AI Mentor and its replies.</li>
@@ -30,13 +29,6 @@ export default function PrivacyPage() {
           <li>To keep the platform secure and working, and to improve it.</li>
         </ul>
         <p>We don&apos;t sell your information, and we don&apos;t use it for advertising.</p>
-      </LegalSection>
-      <LegalSection title="Students under 18">
-        <p>
-          If you are under 18, we need verifiable consent from your parent or legal guardian before we store your preparation. Your academy collects a signed consent form and
-          records it on the platform. Until then you can sign in, but you can&apos;t practise or use AI features. A parent or guardian can withdraw consent at any time through
-          the academy.
-        </p>
       </LegalSection>
       <LegalSection title="AI processing">
         <p>
@@ -62,7 +54,7 @@ export default function PrivacyPage() {
       </LegalSection>
       <LegalSection title="Your rights">
         <p>
-          You (or your parent or guardian, if you are under 18) can ask to access, correct or erase your information, withdraw consent, or nominate someone to act for you.
+          You can ask to access, correct or erase your information, withdraw consent, or nominate someone to act for you.
           Contact our Grievance Officer, [name], at [email]. We reply within [number] days. If you are not satisfied, you can complain to the Data Protection Board of India.
         </p>
       </LegalSection>

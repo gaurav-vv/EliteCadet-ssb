@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Weekly contest" };
 // The weekly contest (T121, specs.md §8a.4j): this week's contest, its ranking, past contests.
 export default async function ContestsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const startError = sp.error === "consent" ? "consent" : sp.error === "start" ? "start" : undefined;
+  const startError = sp.error === "start" ? "start" : undefined;
   const [current, list] = await Promise.all([getCurrentContest(), getContestList()]);
   const c = current.ok ? (current.data ?? null) : null;
   const ranking = c && c.state !== "upcoming" ? await getContestRanking(c.id) : null;

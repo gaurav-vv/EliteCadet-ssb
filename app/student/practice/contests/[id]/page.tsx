@@ -15,7 +15,6 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
   if (!result.ok || !result.data) {
     if (result.error?.code === "not_found") notFound();
     if (result.error?.code === "validation_error") redirect("/student/practice/contests");
-    if (result.error?.code === "consent_required") redirect("/student/practice/contests?error=consent");
     return <RetryErrorState message={result.error?.message ?? "We couldn't load the contest. Please try again."} />;
   }
   const sheet = result.data;

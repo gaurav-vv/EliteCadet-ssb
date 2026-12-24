@@ -1,5 +1,4 @@
 // @vitest-environment node
-// Audit item 9: only a consent refusal sends the student to the consent message.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const nav = vi.hoisted(() => ({ redirect: vi.fn((url: string) => { throw new Error(`REDIRECT ${url}`); }) }));
@@ -25,12 +24,7 @@ describe("startContestAction", () => {
     await expect(startContestAction(form())).rejects.toThrow(`REDIRECT /student/practice/contests/${ID}`);
   });
 
-  it("shows the consent message only for a consent refusal", async () => {
-    vi.mocked(startContest).mockResolvedValue({ ok: false, error: { code: "consent_required", message: "c" } });
-    await expect(startContestAction(form())).rejects.toThrow("REDIRECT /student/practice/contests?error=consent");
-  });
-
-  it("treats any other refusal as a failed start, not a consent problem", async () => {
+  it("treats any refusal as a failed start", async () => {
     for (const code of ["unauthorized", "validation_error", "not_found", "server_error"] as const) {
       vi.mocked(startContest).mockResolvedValueOnce({ ok: false, error: { code, message: "x" } });
       await expect(startContestAction(form())).rejects.toThrow("REDIRECT /student/practice/contests?error=start");

@@ -21,7 +21,7 @@ export interface ContestHomeData {
   past: ContestSummary[];
   nowMs: number;
   /** From ?error= after a failed start. */
-  startError?: "consent" | "start";
+  startError?: "start";
 }
 
 export function ContestHome({ current, currentError, ranking, past, nowMs, startError }: ContestHomeData) {
@@ -39,16 +39,7 @@ export function ContestHome({ current, currentError, ranking, past, nowMs, start
       >
         {startError && (
           <div role="alert" className="flex flex-col gap-1 rounded-card border border-hairline bg-surface-base px-4 py-3 text-[14px]">
-            {startError === "consent" ? (
-              <>
-                <p className="text-danger-text">Your parent or guardian&apos;s consent needs to be recorded before you can take part.</p>
-                <Link href="/onboarding/consent" className="inline-flex min-h-11 w-fit items-center font-medium text-brand-accent hover:underline">
-                  See what&apos;s needed
-                </Link>
-              </>
-            ) : (
-              <p className="text-danger-text">We couldn&apos;t start the contest. It may have just closed — please try again.</p>
-            )}
+            <p className="text-danger-text">We couldn&apos;t start the contest. It may have just closed — please try again.</p>
           </div>
         )}
         {currentError ? <p className="text-[14px] text-ink-secondary">{currentError}</p> : <NowCard c={current} nowMs={nowMs} />}

@@ -25,7 +25,7 @@ export async function saveMockReviewAction(attemptId: string, review: unknown) {
   return service.saveMyMockReview(attemptId, review);
 }
 
-// AI feedback that failed for good: queue it again (ownership, consent and the
+// AI feedback that failed for good: queue it again (ownership and the
 // 3-tries cap are checked in the database, 0050). The page re-reads on success.
 export async function retryFeedbackAction(jobId: string) {
   return retryMyFeedback(jobId);

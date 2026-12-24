@@ -9,17 +9,13 @@ import * as service from "@/lib/server/contests/service";
 
 const BASE = "/student/practice/contests";
 
-/** Form action: start (or resume) and go to the attempt. Only a consent refusal says "consent". */
+/** Form action: start (or resume) and go to the attempt. */
 export async function startContestAction(formData: FormData) {
   const id = String(formData.get("contestId") ?? "");
   const result = await service.startContest(id);
-  if (!result.ok) redirect(`${BASE}?error=${startErrorParam(result.error?.code)}`);
+  if (!result.ok) redirect(`${BASE}?error=start`);
   revalidatePath(BASE);
   redirect(`${BASE}/${id}`);
-}
-
-function startErrorParam(code: string | undefined): "consent" | "start" {
-  return code === "consent_required" ? "consent" : "start";
 }
 
 export async function answerContestAction(id: string, key: string, optionId: string) {

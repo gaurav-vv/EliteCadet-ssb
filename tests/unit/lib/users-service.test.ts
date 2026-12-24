@@ -22,7 +22,7 @@ vi.mock("@/lib/server/users/repository", () => ({
 
 import { authorize } from "@/lib/server/auth/guard";
 import * as repo from "@/lib/server/users/repository";
-import { changeUserRole, changeUserStatus, CONSENT_NEEDED_MESSAGE, getUserDetail, getUserList, mapDbError, USERS_NOT_SET_UP_MESSAGE } from "@/lib/server/users/service";
+import { changeUserRole, changeUserStatus, getUserDetail, getUserList, mapDbError, USERS_NOT_SET_UP_MESSAGE } from "@/lib/server/users/service";
 import type { UserRecord } from "@/types/users";
 
 const SUPER = "11111111-1111-4111-8111-111111111111";
@@ -182,13 +182,6 @@ describe("mapDbError", () => {
 
   it("treats a malformed value (22P02) as not found", () => {
     expect(mapDbError({ code: "22P02", message: "invalid input syntax for type uuid" }, "x").error?.code).toBe("not_found");
-  });
-
-  it("explains a consent refusal in one plain sentence pointing to the consent page", () => {
-    const res = mapDbError({ code: "42501", message: "guardian consent is needed before you can continue" }, "x");
-    expect(res.error).toEqual({ code: "unauthorized", message: CONSENT_NEEDED_MESSAGE });
-    expect(CONSENT_NEEDED_MESSAGE).toContain("/onboarding/consent");
-    expect(mapDbError({ code: "42501", message: "not allowed" }, "x").error?.message).toBe("You don't have permission to do that.");
   });
 
   it("falls back to the caller's message for anything else", () => {

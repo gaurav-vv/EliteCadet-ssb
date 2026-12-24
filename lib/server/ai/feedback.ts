@@ -145,7 +145,7 @@ const RETRY_NOT_FOUND = "That feedback isn't available.";
 
 /**
  * The student asks for feedback that failed to be prepared again. The database
- * checks they own it, that consent is in place and that they have tries left.
+ * checks they own it and that they have tries left.
  * Their answers were stored before the job existed, so nothing is lost either way.
  */
 export async function retryMyFeedback(jobId: string): Promise<ServiceResult<{ status: "queued" | "pending" }>> {
@@ -157,8 +157,8 @@ export async function retryMyFeedback(jobId: string): Promise<ServiceResult<{ st
   if (error) {
     if (error.code === "54000") return fail("validation_error", `You've already tried ${MAX_FEEDBACK_RETRIES} times for this attempt. Your answers are saved.`);
     if (error.code === "23514") return fail("validation_error", "This feedback can't be prepared again. Your answers are saved.");
-    // Not theirs / unknown job: one plain answer. A consent refusal gets the shared consent message.
-    if (error.code === "42501" && !/consent/i.test(error.message ?? "")) return fail("not_found", RETRY_NOT_FOUND);
+    // Not theirs / unknown job: one plain answer.
+    if (error.code === "42501") return fail("not_found", RETRY_NOT_FOUND);
     return mapDbError(error, "We couldn't try again just now. Please check your connection and tap Try again.");
   }
   return { ok: true, data: { status: data === "pending" ? "pending" : "queued" } };

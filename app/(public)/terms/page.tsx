@@ -18,7 +18,6 @@ export default function TermsPage() {
       <LegalSection title="Your account">
         <ul className={ul}>
           <li>Give accurate details, including your date of birth, and keep your password private.</li>
-          <li>If you are under 18, you need a parent&apos;s or guardian&apos;s consent, recorded by your academy, before you start.</li>
           <li>Your academy can manage your batch and access, and can pause your account.</li>
         </ul>
       </LegalSection>

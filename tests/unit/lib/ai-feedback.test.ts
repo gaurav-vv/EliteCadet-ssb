@@ -128,7 +128,6 @@ describe("trying failed feedback again", () => {
       [{ code: "54000", message: "you've already tried 3 times for this attempt" }, "validation_error", /already tried 3 times.*answers are saved/],
       [{ code: "23514", message: "this feedback can't be prepared again" }, "validation_error", /can't be prepared again/],
       [{ code: "42501", message: "not your feedback" }, "not_found", /isn't available/],
-      [{ code: "42501", message: "guardian consent is needed before you can continue" }, "unauthorized", /guardian's consent/],
       [{ code: "XX000", message: "connection reset by peer at 10.0.0.3" }, "server_error", /couldn't try again just now/],
     ];
     for (const [error, code, text] of cases) {

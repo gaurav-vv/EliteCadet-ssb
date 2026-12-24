@@ -43,7 +43,7 @@ function mapProblemError<T>(error: DbError, fallback: string): ServiceResult<T> 
     case "22023":
       return fail("validation_error", "Please try that again.");
     case "42501":
-      return fail("unauthorized", error.message?.includes("consent") ? "Your academy needs to record your parent or guardian's consent first." : "You don't have permission to do that.");
+      return fail("unauthorized", "You don't have permission to do that.");
     default:
       return mapDbError(error, fallback);
   }

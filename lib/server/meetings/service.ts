@@ -8,7 +8,7 @@ import { getActor, type Actor } from "@/lib/server/auth/guard";
 import * as livekit from "@/lib/server/meetings/livekit";
 import { meetingDbError } from "@/lib/server/meetings/errors";
 import { SESSION_COLUMNS, toSession, withHostNames } from "@/lib/server/sessions/service";
-import { CONSENT_NEEDED_MESSAGE, mapDbError, type ServiceResult } from "@/lib/server/users/service";
+import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { isUuid } from "@/lib/server/users/validation";
 import { createClient } from "@/lib/supabase/server";
 import { MEETING_BATCH_MAX_STUDENTS, MEETING_OPENS_MINUTES_BEFORE, type SessionRecord } from "@/types/sessions";
@@ -118,20 +118,6 @@ async function isRemoved(sessionId: string, userId: string): Promise<boolean> {
   return Boolean(data);
 }
 
-// A student under 18 without recorded guardian consent can't take part (0037).
-// The database refuses them too (can_join_live_meeting, 0049); this check stops
-// the server from minting a media token or broadcasting for them. Fails closed.
-async function consentRefusal(role: livekit.ParticipantRole, userId: string): Promise<ServiceResult<never> | null> {
-  if (role !== "student") return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("consent_status", { p_student: userId });
-  if (error) {
-    console.error(`[meetings] consent check failed: code=${error.code ?? "none"}`);
-    return fail("server_error", "We couldn't check your account just now. Please try again.");
-  }
-  return data === "ok" ? null : fail("unauthorized", CONSENT_NEEDED_MESSAGE);
-}
-
 // ---- Joining -----------------------------------------------------------------
 
 export interface JoinGrant {
@@ -161,8 +147,6 @@ export async function joinMeeting(id: string): Promise<ServiceResult<JoinGrant>>
   if (!view.ok || !view.data) return view as ServiceResult<never>;
   const { session: s, viewer, join } = view.data;
   if (join !== "open") return fail(join === "not_configured" ? "not_set_up" : "validation_error", JOIN_REFUSED[join]);
-  const refused = await consentRefusal(viewer.role, viewer.id);
-  if (refused) return refused;
   const cfg = livekit.liveKitConfig();
   if (!cfg) return fail("not_set_up", NOT_CONFIGURED);
 
@@ -347,8 +331,6 @@ async function liveParticipant(id: string): Promise<ServiceResult<{ actor: Actor
   const s = found.data;
   if (s.status !== "scheduled" || !s.actualStartedAt || s.actualEndedAt || Date.now() >= Date.parse(s.endsAt)) return fail("validation_error", "This meeting isn't live.");
   if (actor.profile.role === "student" && (await isRemoved(s.id, actor.id))) return fail("not_found", NOT_FOUND);
-  const refused = await consentRefusal(participantRole(actor), actor.id);
-  if (refused) return refused;
   const cfg = livekit.liveKitConfig();
   if (!cfg) return fail("not_set_up", NOT_CONFIGURED);
   return { ok: true, data: { actor, session: s, cfg } };

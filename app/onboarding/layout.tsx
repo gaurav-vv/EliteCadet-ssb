@@ -18,7 +18,7 @@ export default function OnboardingLayout({ children }: { children: React.ReactNo
           </span>
           <form action={logoutAction}>
             <Button type="submit" variant="outline" className="min-h-11 px-4">
-              {t("consent.signOut")}
+              {t("onboarding.signOut")}
             </Button>
           </form>
         </div>

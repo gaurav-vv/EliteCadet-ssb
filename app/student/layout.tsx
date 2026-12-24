@@ -1,7 +1,5 @@
 import { WorkspaceLayout } from "@/components/layout/workspace/workspace-layout";
-import { redirect } from "next/navigation";
 import { getCurrentUserAndProfile } from "@/lib/auth/session";
-import { getMyConsentStatus } from "@/lib/server/consent/service";
 import { getMyUnreadCount } from "@/lib/server/notifications/service";
 import type { WorkspaceNavItem } from "@/lib/navigation/workspace";
 import { pageLang, toLocale, translator, type MessageKey } from "@/lib/i18n/messages";
@@ -17,9 +15,7 @@ const NAV: (Omit<WorkspaceNavItem, "label"> & { key: MessageKey })[] = [
 ];
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
-  const [{ profile }, unreadCount, consent, prefs] = await Promise.all([getCurrentUserAndProfile(), getMyUnreadCount(), getMyConsentStatus(), getMyPreferences()]);
-  // Date of birth first; under-18s wait for guardian consent (the database also refuses their writes).
-  if (consent && consent !== "ok") redirect("/onboarding/consent");
+  const [{ profile }, unreadCount, prefs] = await Promise.all([getCurrentUserAndProfile(), getMyUnreadCount(), getMyPreferences()]);
   const locale = toLocale(prefs.ok ? prefs.data?.preferredLanguage : "en");
   const t = translator(locale);
   const name = profile?.fullName || "Student";

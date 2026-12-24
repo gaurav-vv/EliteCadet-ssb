@@ -9,8 +9,6 @@ import { ReadinessProfileView } from "@/components/progress/readiness-profile";
 import { getAcademyBatchOptions } from "@/lib/api/batches";
 import { getAcademyStudent } from "@/lib/server/academy-people/service";
 import { getStudentReadiness } from "@/lib/server/readiness/service";
-import { getStudentConsent } from "@/lib/server/consent/service";
-import { ConsentPanel } from "@/components/consent/consent-panel";
 import { formatDay } from "@/lib/utils/format-date";
 
 export const metadata: Metadata = { title: "Student" };
@@ -28,7 +26,7 @@ function InfoCard({ label, children }: { label: string; children: React.ReactNod
 // "not found" (server-side scope + RLS), never partial data.
 export default async function StudentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, batches, readiness, consent] = await Promise.all([getAcademyStudent(id), getAcademyBatchOptions(), getStudentReadiness(id, new Date().toISOString()), getStudentConsent(id)]);
+  const [result, batches, readiness] = await Promise.all([getAcademyStudent(id), getAcademyBatchOptions(), getStudentReadiness(id, new Date().toISOString())]);
   if (!result.ok && result.error?.code === "not_found") notFound();
 
   if (!result.ok || !result.data) {
@@ -69,7 +67,6 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
         <InfoCard label="Last login">{formatDay(student.lastLoginAt) ?? <span className="text-ink-secondary">Never</span>}</InfoCard>
       </section>
 
-      {consent.ok && consent.data && <ConsentPanel studentId={student.id} record={consent.data} formattedDob={consent.data.dateOfBirth ? formatDay(`${consent.data.dateOfBirth}T06:00:00Z`) : null} />}
 
       {readiness.ok && readiness.data ? (
         <ReadinessProfileView profile={readiness.data} />

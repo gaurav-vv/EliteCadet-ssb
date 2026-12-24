@@ -762,38 +762,21 @@ batches, content or analytics.
 - A mentor sees only their assigned batches' students; changing an id in the URL yields not-found.
 - Removing a student from an academy also removes them from its batches; their account is kept.
 
-### 8a.3d Guardian consent for students under 18 (T109; revised 2026-12-24)
+### 8a.3d Guardian consent for students under 18 (T109; REMOVED 2026-12-24)
 
-India's DPDP Act 2023 (s.9) needs verifiable consent from a parent or legal guardian before a
-child's personal data is processed. The rule is enforced in the database (0037, 0048, 0049).
+**Decision (owner, 2026-12-24): "no guardian consent is required, remove that 18+ consent thing."**
+Students are no longer asked for a date of birth and nobody waits for a parent's or guardian's
+consent. The onboarding flow is the preferences step, then the diagnostic.
 
-- **Date of birth first.** Every student gives their date of birth once, before anything else
-  (`/onboarding/consent`). They can't change it themselves, so a typo can't be used to skip consent.
-- **Under 18 → paused until consent is recorded.** The student can sign in and sign out, but can't
-  save preparation, use AI features, take part in live meetings or their chat, add Group Discussion
-  or AI interview turns, enter contests or join leaderboards. Consent is a signed form (paper or
-  digital) from a mother, father or legal guardian; recording, withdrawing and date-of-birth
-  corrections are audited.
-- **Who records it (decision 2026-12-24, owner: "it is for all").** EliteCadet is for every
-  aspirant, including those who sign up on their own with no academy.
-  - **Student in an academy:** that academy's admins are notified and record consent (or correct
-    the date of birth) on the student's page (`/academy/students/[id]`).
-  - **Student with no academy:** every active Super Admin is notified, and a Super Admin records
-    consent (or corrects the date of birth) on the user's page (`/admin/users/[id]`). This resolves
-    the earlier assumption that only an academy collects consent.
-  - **A waiting student who later joins an academy:** that academy's admins are notified too;
-    either side may record it.
-- **What the waiting student sees:** who was told (their academy, or "the EliteCadet team"), that
-  they'll get a notification when it's recorded, a "Check again" button, "Wrong date of birth?"
-  (who can correct it), and Sign out. No contact details are shown that the platform doesn't have.
-- **Errors:** any database refusal for missing consent is shown as one plain sentence pointing to
-  `/onboarding/consent`, never as "You don't have permission".
-
-**Acceptance:**
-- An under-18 student with no academy can get consent recorded by a Super Admin and then start.
-- An academy admin can't record consent for a student outside their academy.
-- Without consent, the database refuses the student's live-meeting join, chat, GD and AI interview
-  turns, however the request is made, and the server never mints a meeting token for them.
+- Migration `0051_remove_guardian_consent_gate.sql` makes the database gate inert: `consent_status_of`
+  answers `'ok'`, and the consent-gate trigger/check functions and the "consent needed" notification
+  do nothing. The `student_consents` table, its data and the record/withdraw/correct functions are
+  kept, so nothing is lost and the gate can be restored from 0037/0048/0049.
+- The consent pages, panels, actions and service were deleted from the app; the privacy notice and
+  terms no longer describe a consent step.
+- **Open for the owner:** India's DPDP Act 2023 (s.9) asks for verifiable parental consent before
+  processing a child's (under-18) data. Removing the step is a product decision with a legal
+  dimension; have the privacy notice and terms reviewed before launch.
 
 ### 8a.4 Content Management (Phase 4–5)
 
