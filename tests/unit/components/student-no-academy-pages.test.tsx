@@ -10,7 +10,6 @@ vi.mock("@/lib/server/sessions/service", () => ({ getMyStudentSessions: vi.fn() 
 vi.mock("@/lib/server/assessments/service", () => ({ getStudentAssessments: vi.fn() }));
 vi.mock("@/lib/server/progress/service", () => ({ getMyProgress: vi.fn() }));
 vi.mock("@/lib/server/readiness/service", () => ({ getMyReadiness: vi.fn() }));
-vi.mock("@/components/progress/readiness-profile", () => ({ ReadinessProfileView: () => <section aria-label="Readiness profile" /> }));
 
 import StudentSessionsPage from "@/app/student/sessions/page";
 import StudentAssessmentsPage from "@/app/student/assessments/page";
@@ -96,7 +95,7 @@ describe("/student/progress", () => {
   it("shows the readiness profile when it loads", async () => {
     vi.mocked(getActor).mockResolvedValue(actor("a1"));
     render(await ProgressPage());
-    expect(screen.getByRole("region", { name: "Readiness profile" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Where your preparation stands" })).toBeInTheDocument();
     expect(screen.queryByText(/couldn't load your readiness profile/i)).not.toBeInTheDocument();
     expect(screen.getByText(/your trend starts once your mentor reviews it/i)).toBeInTheDocument();
   });

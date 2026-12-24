@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { deleteConversationAction } from "@/lib/actions/ai-mentor";
@@ -22,8 +23,9 @@ export function DeleteConversation({ id }: { id: string }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !pending && setOpen(o)}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-11">
-          Delete conversation
+        <Button type="button" size="primary" variant="outline" className="shrink-0 border-ink px-0 text-ink max-sm:size-11 sm:px-4" aria-label="Delete conversation">
+          <Trash2 aria-hidden="true" size={18} className="sm:hidden" />
+          <span className="hidden sm:inline">Delete conversation</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="rounded-panel sm:max-w-[480px]">
@@ -37,10 +39,10 @@ export function DeleteConversation({ id }: { id: string }) {
           </p>
         )}
         <DialogFooter>
-          <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOpen(false)} disabled={pending}>
+          <Button type="button" size="primary" variant="ghost" className="text-brand-accent" onClick={() => setOpen(false)} disabled={pending}>
             Keep it
           </Button>
-          <Button type="button" className="min-h-11" onClick={() => void remove()} disabled={pending}>
+          <Button type="button" size="primary" variant="outline" className="border-ink text-ink" onClick={() => void remove()} disabled={pending}>
             {pending ? "Deleting…" : "Delete"}
           </Button>
         </DialogFooter>

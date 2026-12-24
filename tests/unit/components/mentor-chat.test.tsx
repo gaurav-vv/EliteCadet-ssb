@@ -32,7 +32,7 @@ describe("MentorChat", () => {
     render(<MentorChat conversation={conv({ status: "pending", body: "" })} />);
     expect(screen.getByRole("status")).toHaveTextContent(/approved lessons/);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "And WAT?" } });
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Waiting for the reply" })).toBeDisabled();
   });
 
   it("a failed reply keeps the question and offers to try again", () => {

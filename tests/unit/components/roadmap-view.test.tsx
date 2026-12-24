@@ -17,10 +17,11 @@ describe("RoadmapView", () => {
   it("shows the suggested stage next to the student's own, with every action's reason", () => {
     render(<RoadmapView roadmap={roadmap} />);
     expect(screen.getByRole("heading", { name: "Core preparation" })).toBeInTheDocument();
-    expect(screen.getByText("You said: Just starting")).toBeInTheDocument();
-    expect(screen.getByText("40 days to your SSB date")).toBeInTheDocument();
+    expect(screen.getByText("You said")).toBeInTheDocument();
+    expect(screen.getByText("Just starting")).toBeInTheDocument();
+    expect(screen.getByText("In 40 days")).toBeInTheDocument();
     expect(screen.getByText("Why: Psychology is your weakest area.")).toBeInTheDocument();
     expect(screen.getByText(/says nothing about selection/)).toBeInTheDocument();
-    expect(screen.getByText("Core preparation", { selector: "li" })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Core preparation");
   });
 });
