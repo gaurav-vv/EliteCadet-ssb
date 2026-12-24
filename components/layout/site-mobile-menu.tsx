@@ -36,13 +36,13 @@ export function SiteMobileMenu() {
           </nav>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Link href="/request-demo" onClick={close} className="site-btn site-btn-secondary">
-              Request Demo
+              Request a demo
             </Link>
             <Link href="/login" onClick={close} className="site-btn site-btn-secondary">
-              Login
+              Log in
             </Link>
             <Link href="/signup" onClick={close} className="site-btn site-btn-primary">
-              Sign Up
+              Get started
             </Link>
           </div>
         </div>

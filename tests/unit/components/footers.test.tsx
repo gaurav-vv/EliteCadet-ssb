@@ -8,9 +8,9 @@ describe("footers", () => {
   it("public footer links to the account routes and keeps the #about anchor", () => {
     const { container } = render(<SiteFooter />);
     expect(container.querySelector("footer#about")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Login" }).getAttribute("href")).toBe("/login");
-    expect(screen.getByRole("link", { name: "Sign Up" }).getAttribute("href")).toBe("/signup");
-    expect(screen.getByRole("link", { name: "Request Demo" }).getAttribute("href")).toBe("/request-demo");
+    expect(screen.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/login");
+    expect(screen.getByRole("link", { name: "Get started" }).getAttribute("href")).toBe("/signup");
+    expect(screen.getByRole("link", { name: "Request a demo" }).getAttribute("href")).toBe("/request-demo");
   });
 
   it("workspace footer names the workspace", () => {
