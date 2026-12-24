@@ -610,7 +610,8 @@
 .role-card:hover {
   border-color: color-mix(in srgb, var(--brand-accent) 35%, var(--hairline));
 }
-.role-card:focus-visible {
+.role-card:focus-visible,
+.role-card:has(input:focus-visible) {
   outline: 2px solid var(--brand-accent);
   outline-offset: 2px;
 }
