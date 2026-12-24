@@ -9,6 +9,8 @@ export interface NextStep {
   href: string;
   /** Button text; defaults to "Start step 1" for the first step and "Open" for the rest. */
   action?: string;
+  /** Step 1's small label; defaults to "Step 1 · Do this first" (e.g. "Do this first · Practise"). */
+  label?: string;
 }
 
 // "1 → 2 → 3": what to do next, in order, as a numbered manual list (AGENTS.md
@@ -30,7 +32,7 @@ export function NextSteps({ steps, doneText }: { steps: NextStep[]; doneText: st
           <li key={s.href} className="do-first flex gap-4 p-5 sm:gap-5 sm:p-6">
             <StepCircle n={1} tone="first" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="do-first-label label-muted">Step 1 · Do this first</p>
+              <p className="eyebrow" data-tone="warm">{s.label ?? "Step 1 · Do this first"}</p>
               <p className="text-[18px] font-semibold text-ink">{s.title}</p>
               <p className="text-[15px] text-ink-secondary">{s.why}</p>
               <Button asChild size="primary" className="mt-2 w-fit no-underline">

@@ -11,6 +11,9 @@ import type { CarouselTiming } from "@/lib/practice/config";
 
 export type CarouselPhase = "view" | "respond";
 
+/** 9 → "0:09". */
+const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.max(0, seconds) % 60).padStart(2, "0")}`;
+
 /** Where a carousel test is, saved as a draft so a reload can resume it. */
 export interface CarouselProgress {
   index: number;
@@ -61,9 +64,15 @@ interface CarouselRunnerProps {
   resume?: { progress: CarouselProgress; secondsLeft: number };
   /** Called after every change, so the session can keep a draft on the device. */
   onProgress?: (progress: CarouselProgress) => void;
+  /**
+   * What one item is called, singular and lower case ("word", "picture"). When given, the step uses the
+   * Field Manual test layout (T123): "Word 13 of 30", a "0:09 left for this word" timer box and the prompt
+   * in large serif type between two ink rules. Without it the step keeps the plain "Item N of M" layout.
+   */
+  noun?: string;
 }
 
-export function CarouselRunner({ items, timing, onDone, allowEarlyAdvance = false, startedAt, resume, onProgress }: CarouselRunnerProps) {
+export function CarouselRunner({ items, timing, onDone, allowEarlyAdvance = false, startedAt, resume, onProgress, noun }: CarouselRunnerProps) {
   const firstPhase: CarouselPhase = timing.stimulusSeconds ? "view" : "respond";
   const [index, setIndex] = useState(resume?.progress.index ?? 0);
   const [phase, setPhase] = useState<CarouselPhase>(resume?.progress.phase ?? firstPhase);
@@ -127,6 +136,7 @@ export function CarouselRunner({ items, timing, onDone, allowEarlyAdvance = fals
       draft={draft}
       onDraftChange={handleDraftChange}
       onAdvance={allowEarlyAdvance && phase === "respond" ? () => commitAndAdvance("finished") : undefined}
+      noun={noun}
     />
   );
 }
@@ -142,6 +152,7 @@ interface CarouselStepProps {
   draft: string;
   onDraftChange: (value: string) => void;
   onAdvance?: () => void;
+  noun?: string;
 }
 
 function CarouselStep({
@@ -155,22 +166,39 @@ function CarouselStep({
   draft,
   onDraftChange,
   onAdvance,
+  noun,
 }: CarouselStepProps) {
   const secondsLeft = useCountdown(seconds, onExpire);
   const isLast = index + 1 >= total;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between text-sm text-ink-secondary">
-        <span>
-          Item {index + 1} of {total}
-        </span>
-        <span aria-live="off" className="tabular-nums">
-          {secondsLeft}s left
-        </span>
-        <TimeAnnouncer secondsLeft={secondsLeft} totalSeconds={fullSeconds} announceEnd={phase === "respond" && isLast} />
-      </div>
-      <div className="glass-regular px-6 py-8 text-center text-ink">{prompt}</div>
+      {noun ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="label-muted">
+            {noun.charAt(0).toUpperCase() + noun.slice(1)} {index + 1} of {total}
+          </span>
+          <span aria-live="off" className="rounded-control border border-hairline px-3 py-1.5 text-[15px] font-semibold text-ink tabular-nums">
+            {mmss(secondsLeft)} left for this {noun}
+          </span>
+          <TimeAnnouncer secondsLeft={secondsLeft} totalSeconds={fullSeconds} announceEnd={phase === "respond" && isLast} />
+        </div>
+      ) : (
+        <div className="flex items-center justify-between text-sm text-ink-secondary">
+          <span>
+            Item {index + 1} of {total}
+          </span>
+          <span aria-live="off" className="tabular-nums">
+            {secondsLeft}s left
+          </span>
+          <TimeAnnouncer secondsLeft={secondsLeft} totalSeconds={fullSeconds} announceEnd={phase === "respond" && isLast} />
+        </div>
+      )}
+      {noun ? (
+        <p className={`border-y-2 border-ink px-2 py-8 text-center font-[family-name:var(--font-serif)] font-bold text-ink ${prompt.length <= 24 ? "text-[32px] sm:text-[44px]" : "text-[19px] leading-relaxed sm:text-[22px]"}`}>{prompt}</p>
+      ) : (
+        <div className="glass-regular px-6 py-8 text-center text-ink">{prompt}</div>
+      )}
       {phase === "respond" ? (
         <Textarea
           autoFocus

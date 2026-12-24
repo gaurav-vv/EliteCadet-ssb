@@ -1,10 +1,11 @@
 // The submitted answers, collapsed by default so feedback stays first.
-export function AttemptAnswers({ items }: { items: { prompt: string; response: string }[] }) {
+// `label` names what was submitted ("Your plan" → "Your plan · 1 of 1 answered").
+export function AttemptAnswers({ items, label }: { items: { prompt: string; response: string }[]; label?: string }) {
   const answered = items.filter((i) => i.response.trim() !== "").length;
   return (
     <details className="glass-regular rounded-card px-6 py-4">
       <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink">
-        Answers ({answered} of {items.length} answered)
+        {label ? `${label} · ${answered} of ${items.length} answered` : `Answers (${answered} of ${items.length} answered)`}
       </summary>
       <ol className="mt-3 flex flex-col gap-4">
         {items.map((it, i) => (
