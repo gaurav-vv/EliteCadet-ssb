@@ -1,99 +1,165 @@
-import { Building2, CalendarRange, FileText } from "lucide-react";
-import { ChartCard } from "@/components/academy/shared/chart-card";
-import { DataTable } from "@/components/academy/shared/data-table";
-import { StatusBadge } from "@/components/academy/shared/status-badge";
-import { EmptyState } from "@/components/ui/empty-state";
-import { StatCard } from "@/components/ui/stat-card";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import {
+  Fact,
+  Row,
+  Rows,
+  StatsPanel,
+} from "@/components/academy/progress/progress-parts";
+import { StatusDot } from "@/components/admin/people/people-parts";
+import { Section } from "@/components/mentor/mentee/mentee-sections";
 import { CONTENT_CATEGORIES, type ContentCategory } from "@/types/content";
 import type { PlatformAnalytics } from "@/types/analytics";
 
-const pct = (v: number | null) => (v === null ? <span className="text-ink-secondary">—</span> : `${v}%`);
-export const WINDOW_LABEL: Record<number, string> = { 30: "Last 30 days", 90: "Last 90 days", 365: "Last 12 months" };
-const MONTH = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+const pct = (v: number | null) => (v === null ? "—" : `${v}%`);
+export const WINDOW_LABEL: Record<number, string> = {
+  30: "Last 30 days",
+  90: "Last 90 days",
+  365: "Last 12 months",
+};
+const MONTH = new Intl.DateTimeFormat("en-IN", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const more =
+  "inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold text-brand-accent no-underline hover:underline";
 
+// Platform Analytics (Field Manual, T123): same data as before, as number panels and ruled lists.
 export function AnalyticsView({ d }: { d: PlatformAnalytics }) {
   const window = d.window;
+  const maxPublished = Math.max(1, ...d.content.map((c) => c.published));
   return (
     <>
-      <section aria-labelledby="platform-heading" className="flex flex-col gap-3">
-        <h2 id="platform-heading" className="text-[18px] font-semibold text-ink">Platform</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard icon="academy" label="Academies" value={d.totals.academies} delta={d.totals.academies > d.totals.academiesActive ? `${d.totals.academies - d.totals.academiesActive} suspended` : undefined} deltaTone="warning" />
-          <StatCard icon="students" label="Students" value={d.totals.students} />
-          <StatCard icon="mentors" label="Mentors" value={d.totals.mentors} />
-          <StatCard icon="batches" label="Active batches" value={d.totals.batchesActive} />
-        </div>
-      </section>
+      <StatsPanel
+        label="Platform"
+        items={[
+          {
+            value: String(d.totals.academies),
+            label:
+              d.totals.academies > d.totals.academiesActive
+                ? `Academies (${d.totals.academies - d.totals.academiesActive} suspended)`
+                : "Academies",
+          },
+          { value: String(d.totals.students), label: "Students" },
+          { value: String(d.totals.mentors), label: "Mentors" },
+          { value: String(d.totals.batchesActive), label: "Active batches" },
+        ]}
+      />
+      <StatsPanel
+        label={WINDOW_LABEL[window]}
+        items={[
+          { value: String(d.totals.newUsers), label: "New accounts" },
+          { value: String(d.activity.sessionsHeld), label: "Sessions held" },
+          { value: String(d.activity.submissions), label: "Submissions" },
+          { value: String(d.activity.reviews), label: "Reviews" },
+          { value: pct(d.activity.avgScorePct), label: "Average score" },
+          { value: pct(d.activity.attendancePct), label: "Attendance" },
+          {
+            value: String(d.activity.libraryCompletions),
+            label: "Library reads",
+          },
+        ]}
+      />
 
-      <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
-        <h2 id="activity-heading" className="text-[18px] font-semibold text-ink">{WINDOW_LABEL[window]}</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard icon="users" label="New accounts" value={d.totals.newUsers} />
-          <StatCard icon="sessions" label="Sessions held" value={d.activity.sessionsHeld} />
-          <StatCard icon="evaluations" label="Submissions" value={d.activity.submissions} />
-          <StatCard icon="checklist" label="Reviews" value={d.activity.reviews} />
-          <StatCard icon="performance" label="Average score" value={d.activity.avgScorePct === null ? "—" : `${d.activity.avgScorePct}%`} />
-          <StatCard icon="activities" label="Attendance" value={d.activity.attendancePct === null ? "—" : `${d.activity.attendancePct}%`} />
-          <StatCard icon="content" label="Library reads" value={d.activity.libraryCompletions} />
-        </div>
-      </section>
-
-      <ChartCard title="By Academy" description={`Activity figures cover the ${WINDOW_LABEL[window].toLowerCase()}.`} action={{ label: "Academies", href: "/admin/academies" }}>
+      <Section
+        id="academies"
+        eyebrow="Academies"
+        title="By academy"
+        sub={`Activity figures cover the ${WINDOW_LABEL[window].toLowerCase()}.`}
+      >
         {d.academies.length === 0 ? (
-          <EmptyState icon={<Building2 aria-hidden="true" size={22} />} title="No academies yet" description="Create one from Academies." />
+          <p className="text-[15px] text-ink-secondary">
+            No academies yet. Create one from Academies.
+          </p>
         ) : (
-          <DataTable
-            caption="Activity by academy"
-            rows={d.academies}
-            getRowKey={(a) => a.id}
-            getRowHref={(a) => `/admin/academies/${a.id}`}
-            columns={[
-              { key: "name", header: "Academy", cell: (a) => a.name },
-              { key: "status", header: "Status", cell: (a) => <StatusBadge label={a.status === "active" ? "Active" : "Suspended"} tone={a.status === "active" ? "success" : "danger"} /> },
-              { key: "students", header: "Students", cell: (a) => a.students },
-              { key: "mentors", header: "Mentors", cell: (a) => a.mentors },
-              { key: "sessions", header: "Sessions", cell: (a) => a.sessionsHeld },
-              { key: "submissions", header: "Submissions", cell: (a) => a.submissions },
-              { key: "score", header: "Avg Score", cell: (a) => pct(a.avgScorePct) },
-              { key: "attendance", header: "Attendance", cell: (a) => pct(a.attendancePct) },
-            ]}
-          />
+          <Rows>
+            {d.academies.map((a) => (
+              <Row key={a.id} title={a.name} href={`/admin/academies/${a.id}`}>
+                <StatusDot active={a.status === "active"} />
+                <Fact label="Students" value={a.students} />
+                <Fact label="Mentors" value={a.mentors} />
+                <Fact label="Sessions" value={a.sessionsHeld} />
+                <Fact label="Submissions" value={a.submissions} />
+                <Fact label="Avg score" value={pct(a.avgScorePct)} />
+                <Fact label="Attendance" value={pct(a.attendancePct)} />
+              </Row>
+            ))}
+          </Rows>
         )}
-      </ChartCard>
+        <Link href="/admin/academies" className={more}>
+          Academies <ArrowRight aria-hidden="true" size={16} />
+        </Link>
+      </Section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ChartCard title="By Month" description="Last six months, IST.">
-          {d.monthly.every((m) => m.newUsers + m.submissions + m.reviews === 0) ? (
-            <EmptyState icon={<CalendarRange aria-hidden="true" size={22} />} title="No activity yet" description="Accounts, submissions and reviews appear here month by month." />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Section
+          id="months"
+          eyebrow="Months"
+          title="By month"
+          sub="Last six months, IST."
+        >
+          {d.monthly.every(
+            (m) => m.newUsers + m.submissions + m.reviews === 0,
+          ) ? (
+            <p className="text-[15px] text-ink-secondary">
+              No activity yet. Accounts, submissions and reviews appear here
+              month by month.
+            </p>
           ) : (
-            <DataTable
-              caption="Activity by month"
-              rows={d.monthly}
-              getRowKey={(m) => m.month}
-              columns={[
-                { key: "month", header: "Month", cell: (m) => MONTH.format(new Date(`${m.month}-15T00:00:00Z`)) },
-                { key: "users", header: "New accounts", cell: (m) => m.newUsers },
-                { key: "submissions", header: "Submissions", cell: (m) => m.submissions },
-                { key: "reviews", header: "Reviews", cell: (m) => m.reviews },
-              ]}
-            />
+            <Rows>
+              {d.monthly.map((m) => (
+                <Row
+                  key={m.month}
+                  title={MONTH.format(new Date(`${m.month}-15T00:00:00Z`))}
+                >
+                  <Fact label="New accounts" value={m.newUsers} />
+                  <Fact label="Submissions" value={m.submissions} />
+                  <Fact label="Reviews" value={m.reviews} />
+                </Row>
+              ))}
+            </Rows>
           )}
-        </ChartCard>
+        </Section>
 
-        <ChartCard title="Published Content" action={{ label: "Content Library", href: "/admin/content" }}>
+        <Section id="content" eyebrow="Content" title="Published content">
           {d.content.length === 0 ? (
-            <EmptyState icon={<FileText aria-hidden="true" size={22} />} title="Nothing published yet" description="Publish items from the Content Library." />
+            <p className="text-[15px] text-ink-secondary">
+              Nothing published yet. Publish items from the Library.
+            </p>
           ) : (
-            <ul className="flex flex-col divide-y divide-hairline">
+            <ul className="flex flex-col gap-3">
               {d.content.map((c) => (
-                <li key={c.category} className="flex min-h-11 items-center justify-between text-[14px]">
-                  <span className="text-ink">{CONTENT_CATEGORIES[c.category as ContentCategory] ?? c.category}</span>
-                  <span className="text-ink">{c.published}</span>
+                <li
+                  key={c.category}
+                  className="grid grid-cols-[130px_1fr_36px] items-center gap-3 text-[14.5px]"
+                >
+                  <span className="text-ink">
+                    {CONTENT_CATEGORIES[c.category as ContentCategory] ??
+                      c.category}
+                  </span>
+                  <span
+                    className="h-2 overflow-hidden rounded-full bg-(--rule)"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="block h-full rounded-full bg-brand-accent"
+                      style={{
+                        width: `${(c.published / maxPublished) * 100}%`,
+                      }}
+                    />
+                  </span>
+                  <span className="text-right font-bold text-ink">
+                    {c.published}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
-        </ChartCard>
+          <Link href="/admin/content" className={more}>
+            Library <ArrowRight aria-hidden="true" size={16} />
+          </Link>
+        </Section>
       </div>
     </>
   );
