@@ -30,8 +30,8 @@ function initialsOf(name: string): string {
 // One white top bar: brand + tabs on the left, notifications and account on the right.
 export function WorkspaceHeader({ displayName, userName, roleLabel, profileHref, profileLabel, unreadCount, notificationsHref, start }: WorkspaceHeaderProps) {
   return (
-    <header className="sticky top-0 z-20 border-b border-hairline bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-20 border-b border-hairline bg-white">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-4 sm:px-6 md:h-[72px] md:gap-10 lg:px-8">
         {start}
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <NotificationBell unreadCount={unreadCount} allHref={notificationsHref} />

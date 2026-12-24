@@ -64,7 +64,7 @@ export function WorkspaceLayout({ workspaceLabel, roleLabel, items, userName, di
         {children}
       </main>
       {/* On phones the bottom tab bar is fixed; the padding keeps the footer above it. */}
-      <div className="pb-16 md:pb-0">
+      <div className="pb-[72px] md:pb-0">
         <WorkspaceFooter workspaceLabel={workspaceLabel} />
       </div>
       <BottomTabs items={items} label={`${workspaceLabel} menu`} />
