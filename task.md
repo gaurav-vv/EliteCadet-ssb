@@ -1344,6 +1344,18 @@ build pass.
 text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
 mentee's problem stats; weekly contests.
 
+## T123 — Redesign every student and public page in direction A (owner request 2026-12-24) — P1 — `[-]`
+**Spec:** `AGENTS.md` §7.0 (Field Manual refinement). Owner chose direction A from three on the
+"EliteCadet redesign directions" design canvas.
+**Acceptance:** (1) clickable desktop and phone designs, with sample data, for every student page
+and the public site, landing, sign-up, login and onboarding, approved by the owner; (2) only then the
+real pages rebuilt to match, with no made-up numbers in production code, §7.0 rules kept, and
+typecheck, lint, unit tests and build passing.
+**Status:**
+- `[x]` Three directions designed (Home, Practice centre, timed OIR test, weekly contest); A chosen
+- `[ ]` All student and public pages designed in A and approved
+- `[ ]` Pages built to the approved designs
+
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in
 2d772b2). Owner decisions: an under-18 with no academy stays in the product and a Super Admin records

@@ -196,6 +196,13 @@ below: one token set, no per-section colours, status = colour + text, accessibil
   6px controls/buttons, 10px cards, 12px panels; no glows or gradients.
 - **Type:** Merriweather for h1/h2 (`--font-serif`), Inter for text (`--font-inter`), IBM Plex Mono
   for labels (`--font-label`).
+- **Field Manual refinement (2026-12-24, owner-chosen from three directions, T123):** the redesign
+  keeps everything above and refines it to read like a printed training manual: a warm paper page
+  ground `#f7f5ef` with white cards on a warm hairline `#e3dfd3`, numbered step circles, thin ruled
+  dividers between list rows, generous whitespace. The warm highlight stays reserved for "do this
+  first" (never for in-between states such as "Attempted" or flagged). Reference designs: the
+  "EliteCadet redesign directions" canvas, row A. These tokens land in `app/globals.css` only when the
+  approved page designs are built; until then the values above are what ships.
 
 ### 7.1 Visual direction
 
