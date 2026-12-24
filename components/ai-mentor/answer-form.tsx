@@ -16,21 +16,45 @@ export function AnswerForm({ id }: { id: string }) {
     e.preventDefault();
     setPending(true);
     setError(null);
-    const r = await answerEscalationAction(id, text).catch(() => ({ ok: false as const, error: { message: "We couldn't reach the server. Your answer is still here — please try again." } }));
+    const r = await answerEscalationAction(id, text).catch(() => ({
+      ok: false as const,
+      error: {
+        message:
+          "We couldn't reach the server. Your answer is still here — please try again.",
+      },
+    }));
     setPending(false);
-    if (!r.ok) return setError(r.error?.message ?? "We couldn't send your answer. Please try again.");
+    if (!r.ok)
+      return setError(
+        r.error?.message ?? "We couldn't send your answer. Please try again.",
+      );
     router.refresh();
   }
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-3 border-t border-(--rule) pt-4"
+    >
       <Label htmlFor={`ans-${id}`}>Your answer</Label>
-      <Textarea id={`ans-${id}`} rows={3} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} disabled={pending} />
+      <Textarea
+        id={`ans-${id}`}
+        rows={4}
+        value={text}
+        maxLength={4000}
+        onChange={(e) => setText(e.target.value)}
+        disabled={pending}
+      />
       {error && (
         <p role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}
-      <Button type="submit" className="min-h-11 w-fit" disabled={pending || text.trim().length < 3}>
+      <Button
+        type="submit"
+        size="primary"
+        className="w-full sm:ml-auto sm:w-fit"
+        disabled={pending || text.trim().length < 3}
+      >
         {pending ? "Sending…" : "Send answer"}
       </Button>
     </form>
