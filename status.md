@@ -2724,6 +2724,32 @@ Blocker:
 Next task:
 - Restore the hosted project, apply the catch-up SQL, then the T122 follow-ups
 
+```text
+Date: 2026-12-24 (T123 build)
+Task: T123 — rebuild the student and public pages in the approved Field Manual design
+Status: PARTIAL — 62 of 64 routes built; VERIFIED offline (typecheck, lint, full unit suite, production build) and in the browser for the public pages (desktop and 375px, no horizontal overflow). Signed-in pages NOT seen in a browser: the hosted project is paused and local Docker is not running
+
+What changed:
+- Foundation (bc28eb2): paper ground #f7f5ef, warm hairline #e3dfd3, --rule, --tint-selected; .step-circle, .ruled, .do-first, .label-muted, .workspace-tab; StepCircle; NextSteps is now a numbered list with one warm step 1 (also on mentor and academy Home); 72px header with full-height tab underline
+- Nine groups rebuilt (one commit each): Home, practice centre and contests; public site, auth, onboarding, consent, errors; Me, profile, progress, plan, AI Mentor, notifications; Learn, courses, lessons, Library, News; Resources and Day 2; SSB days, modules, problem set, leaderboard, diagnostic; psychology tests and Lecturette; GTO, GD, GPE, interview, AI interview, PIQ; Sessions and Assessments
+- Owner wording: "Log in", "Get started"; Assessments and Diagnostic stay under Practice; AI output labelled "AI-assisted feedback"
+- Public header: links only to landing sections that exist (How it works, Who it's for), Request a demo as a text link, Log in and Get started as outline buttons
+- Removed five components the rebuild left unused (today-mission, Day 2 flip card, illustration, journey, visual)
+- Design values with no data behind them were left out, not faked (per-group list in the build report)
+
+Tests:
+- tsc clean; eslint clean; vitest 1,211 tests passed, 1 skipped (135 files, 1 skipped); production build passes
+
+What remains:
+- Conference mock and interview mock pages (shared mock-session.tsx); the live room's in-call screen; full-screen phone task bars; see T123 in task.md
+
+Blocker:
+- Hosted Supabase project paused, so signed-in pages can't be clicked through
+
+Next task:
+- Finish the two mock pages, then click through every signed-in page once the hosted project is restored
+```
+
 ## 14. North Star
 
 > **Build the smallest reliable web product that proves students prepare better with structured
