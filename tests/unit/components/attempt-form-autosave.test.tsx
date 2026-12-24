@@ -88,4 +88,19 @@ describe("AttemptForm autosave", () => {
       false,
     );
   });
+
+  it("shows one question at a time with Step N of M, and the last step opens the submit dialog", async () => {
+    render(<AttemptForm assessmentId="as1" questions={QUESTIONS} initial={[]} />);
+    expect(screen.getByText("Step 1 of 2")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Why do you want to join/)).toBeVisible();
+    expect(screen.getByLabelText(/Describe a time/)).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Step 2 of 2")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Describe a time/)).toBeVisible();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Review and submit" }));
+    });
+    expect(screen.getByText(/2 questions are still unanswered/)).toBeInTheDocument();
+    expect(h.save).not.toHaveBeenCalled();
+  });
 });

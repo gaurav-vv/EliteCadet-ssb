@@ -1,0 +1,130 @@
+/*
+ * Field Manual states for the student's Sessions and Assessments pages (T123).
+ * Selected / current / answered / status looks live here as data attributes on
+ * plain classes, never as conditional Tailwind on the component (AGENTS.md §7.12).
+ * Every state also carries words ("Live now", "Answered", aria-current), so it
+ * never depends on colour alone (§7.10).
+ */
+
+/* Status dot beside a status word. */
+.sess-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ink-secondary);
+}
+.sess-dot[data-state="live"],
+.sess-dot[data-state="completed"],
+.sess-dot[data-state="open"],
+.sess-dot[data-state="reviewed"] {
+  background: var(--brand-accent);
+}
+.sess-dot[data-state="cancelled"],
+.sess-dot[data-state="in_review"] {
+  background: var(--ink);
+}
+
+/* Upcoming / Past / Cancelled filter: the current view is outlined in green, tinted and bold. */
+.sess-filter {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  color: var(--ink-secondary);
+  font-size: 15px;
+  text-decoration: none;
+  transition: border-color var(--motion-duration) var(--motion-easing);
+}
+.sess-filter:hover {
+  border-color: var(--ink-secondary);
+  color: var(--ink);
+}
+.sess-filter[aria-current="page"] {
+  border-color: var(--brand-accent);
+  background: var(--tint-selected);
+  color: var(--brand-accent);
+  font-weight: 600;
+}
+
+/* Agenda day heading: a mono label on a dark rule. */
+.workspace-app .label-muted.sess-day {
+  color: var(--ink);
+  margin-top: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ink);
+}
+
+/* The calendar block on the "Next up" card. */
+.sess-date {
+  border: 1px solid var(--accent-warm);
+  border-radius: var(--radius-card);
+  background: #ffffff;
+}
+
+/* A rule inside a card: light on white, warm inside the "do this now" card. */
+.sess-rule {
+  border-color: var(--rule);
+}
+.do-first .sess-rule {
+  border-color: color-mix(in srgb, var(--accent-warm) 22%, #ffffff);
+}
+
+/* Assessment question list (desktop): the current question is tinted. */
+.assess-q {
+  background: #ffffff;
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+.assess-q:hover {
+  background: var(--surface-base);
+}
+.assess-q[aria-current="step"] {
+  background: var(--tint-selected);
+}
+
+/* Assessment question numbers (phone): green = answered, ring = you are here. */
+.assess-num {
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  color: var(--ink);
+}
+.assess-num[data-answered="true"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+.assess-num[aria-current="step"] {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+/* Answer progress bar (filled part). */
+.assess-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--rule);
+}
+.assess-bar[data-size="thin"] {
+  height: 4px;
+}
+.do-first .assess-bar {
+  background: color-mix(in srgb, var(--accent-warm) 22%, #ffffff);
+}
+.assess-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--brand-accent);
+}
+
+/* The score row in reviewed feedback: a dark rule above, a light one below. */
+.assess-score {
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}

@@ -162,7 +162,8 @@ test.describe("Option B — Preview Academy live sync", () => {
     await studentPage.getByText(new RegExp(assessmentTitle, "i")).first().click();
     await expect(studentPage).toHaveURL(/\/student\/assessments\/[0-9a-f-]+/, { timeout: 15_000 });
     await studentPage.locator("textarea[id^='ans-']").first().fill(studentAnswer);
-    await studentPage.getByRole("button", { name: /^submit$/i }).click();
+    // One question: its step-by-step form ends in "Review and submit", which opens the confirm dialog.
+    await studentPage.getByRole("button", { name: /review and submit/i }).click();
     await studentPage.getByRole("button", { name: /^submit$/i }).last().click();
     await expect(studentPage.getByText(/submitted\./i).first()).toBeVisible({ timeout: 15_000 });
 
