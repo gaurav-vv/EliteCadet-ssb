@@ -1,0 +1,56 @@
+/*
+ * Field Manual styles for the Resources pages (T123): Resources, articles,
+ * topics, PDFs / videos / reading, Daily current affairs and the Day 2 study
+ * library. States are data attributes here, never conditional Tailwind on the
+ * component (AGENTS.md §7.12). Each state also changes the words or weight
+ * next to it, so none depends on colour alone (§7.10).
+ */
+
+/* A chip, sort option, list tab or focus card the student has chosen. */
+.res-choice {
+  border: 1px solid var(--hairline);
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 400;
+}
+.res-choice:hover {
+  border-color: color-mix(in srgb, var(--brand-accent) 35%, var(--hairline));
+}
+/* The same choice as a full-width row in a side panel: no outline until chosen. */
+.res-choice.res-choice-row {
+  border-color: transparent;
+}
+.res-choice[data-active="true"] {
+  border: 1.5px solid var(--brand-accent);
+  background: var(--tint-selected);
+  font-weight: 600;
+}
+
+/* Segmented list tabs (Downloads / Videos / Reading): the current one is
+   tinted, bold and underlined. */
+.res-tab {
+  color: var(--ink);
+  background: #ffffff;
+  font-weight: 400;
+}
+.res-tab[aria-current="page"] {
+  background: var(--tint-selected);
+  font-weight: 600;
+  box-shadow: inset 0 -3px 0 var(--brand-accent);
+}
+
+/* A row in a "Browse by topic" list: the open topic is tinted and bold. */
+.res-topic[aria-current="page"] {
+  background: var(--tint-selected);
+  font-weight: 600;
+}
+
+/* "Mark as read" once done: a pale green outline button. */
+.res-read-done {
+  border-color: var(--brand-accent);
+  background: var(--tint-selected);
+  color: var(--brand-accent);
+}
+.res-read-done:hover {
+  background: var(--tint-selected);
+}

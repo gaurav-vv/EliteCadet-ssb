@@ -1,51 +1,55 @@
-import { DAY2_CATEGORY_ACCENT } from "@/lib/day2/categories";
-import { getAvailableSections } from "@/lib/day2/sections";
-import { Day2FlipCard } from "@/components/student/day2/day2-flip-card";
+import Link from "next/link";
+import { PanelLabel } from "@/components/student/resources/resource-ui";
+import { getAvailableSections, type Day2SectionKey } from "@/lib/day2/sections";
 import type { Day2Resource, Day2TestCategory } from "@/types/day2-resources";
+import "@/styles/t123-resources.css";
 
 interface Day2SectionPickerProps {
   category: Day2TestCategory;
   resources: Day2Resource[];
   /** e.g. "/student/resources/day-2/tat" — sections link here with a `?do=` query. */
   basePath: string;
+  /** The focus already picked, shown as chosen (tinted, outlined, "current"). */
+  selectedKey?: Day2SectionKey;
 }
 
-// Second-level navigation (redesign brief §9–§11): only after picking a test
-// does the student choose what they want to do with it, and only sections
-// that actually have a matching resource are ever shown — never an invented
-// or empty one.
-export function Day2SectionPicker({ category, resources, basePath }: Day2SectionPickerProps) {
+// Step 1 of 2 on a Day 2 test page (Field Manual, T123): what the student
+// wants to do with this test. Only sections that actually have a matching
+// resource are ever shown — never an invented or empty one — and the picked one
+// stays visible and marked so changing focus is one tap.
+export function Day2SectionPicker({ resources, basePath, selectedKey }: Day2SectionPickerProps) {
   const sections = getAvailableSections(resources);
-  const accent = DAY2_CATEGORY_ACCENT[category];
 
   return (
-    <section aria-labelledby="day2-section-picker-heading" className="flex flex-col gap-4">
-      <h2 id="day2-section-picker-heading" className="text-[18px] font-semibold text-ink">
-        What do you want to do?
-      </h2>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {sections.map((section, i) => (
-          <Day2FlipCard
-            key={section.key}
-            href={`${basePath}?do=${section.key}`}
-            accent={accent}
-            size="section"
-            animationDelay={i * 90}
-            visual={
-              <span className="day2-cat-icon flex size-11 items-center justify-center">
-                <section.icon aria-hidden="true" size={22} />
-              </span>
-            }
-            eyebrow={`${section.count} resource${section.count === 1 ? "" : "s"}`}
-            title={section.label}
-            subtitle={section.oneLiner}
-            backLabel={section.label}
-            backText={section.backText}
-            cta={`Explore ${section.label}`}
-          />
-        ))}
+    <section aria-labelledby="day2-section-picker-heading" className="flex flex-col gap-2.5 sm:gap-3.5">
+      <div className="flex flex-col gap-1.5">
+        <PanelLabel as="p">Step 1 of 2</PanelLabel>
+        <h2 id="day2-section-picker-heading" className="text-[20px] font-bold text-ink sm:text-[24px]">
+          What do you want to do?
+        </h2>
       </div>
+
+      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
+        {sections.map((section) => {
+          const active = section.key === selectedKey;
+          return (
+            <li key={section.key}>
+              <Link
+                href={`${basePath}?do=${section.key}`}
+                aria-current={active ? "true" : undefined}
+                data-active={active}
+                className="res-choice flex h-full min-h-[76px] flex-col items-start gap-0.5 rounded-card px-3.5 py-3 text-ink no-underline sm:min-h-24 sm:gap-1 sm:p-4"
+              >
+                <span className="text-[15px] font-semibold sm:text-[16px]">{section.label}</span>
+                <span className="text-[13px] font-normal text-ink-secondary sm:text-[14px]">{section.oneLiner}</span>
+                <span className="mt-auto pt-1 text-[13px] font-normal text-ink-secondary">
+                  {section.count} {section.count === 1 ? "resource" : "resources"}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

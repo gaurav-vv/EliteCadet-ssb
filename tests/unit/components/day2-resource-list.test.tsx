@@ -20,7 +20,6 @@ describe("Day2ResourceList", () => {
         category="tat"
         sectionKey={LEARN_SECTION.key}
         resources={learnResources}
-        backHref="/student/resources/day-2/tat"
       />,
     );
     for (const resource of learnResources) {
@@ -28,18 +27,12 @@ describe("Day2ResourceList", () => {
     }
   });
 
-  it("provides a way back to choosing a different focus", () => {
+  it("labels itself as step 2 of 2 and says the resources open outside sites", () => {
     const learnResources = TAT_RESOURCES.filter(LEARN_SECTION.match);
-    render(
-      <Day2ResourceList
-        category="tat"
-        sectionKey={LEARN_SECTION.key}
-        resources={learnResources}
-        backHref="/student/resources/day-2/tat"
-      />,
-    );
-    const backLink = screen.getByRole("link", { name: /choose a different focus/i });
-    expect(backLink).toHaveAttribute("href", "/student/resources/day-2/tat");
+    render(<Day2ResourceList category="tat" sectionKey={LEARN_SECTION.key} resources={learnResources} />);
+    expect(screen.getByRole("heading", { level: 2, name: LEARN_SECTION.label })).toBeInTheDocument();
+    expect(screen.getByText(/^Step 2 of 2 ·/)).toBeInTheDocument();
+    expect(screen.getByText(/Each one opens an outside site in a new tab\./)).toBeInTheDocument();
   });
 
   it("narrows results with the search box and shows an empty state for no matches", async () => {
@@ -50,11 +43,10 @@ describe("Day2ResourceList", () => {
         category="tat"
         sectionKey={PRACTICE_SECTION.key}
         resources={practiceResources}
-        backHref="/student/resources/day-2/tat"
       />,
     );
 
-    await user.type(screen.getByRole("searchbox", { name: /search resources/i }), "zzzznotarealresourcenamezzzz");
+    await user.type(screen.getByRole("searchbox", { name: /search these resources/i }), "zzzznotarealresourcenamezzzz");
 
     expect(await screen.findByText("No resources match this search")).toBeInTheDocument();
   });
@@ -66,7 +58,6 @@ describe("Day2ResourceList", () => {
         category="tat"
         sectionKey={PRACTICE_SECTION.key}
         resources={practiceResources}
-        backHref="/student/resources/day-2/tat"
       />,
     );
     // Exact-match only: resource descriptions legitimately use the word
@@ -86,7 +77,6 @@ describe("Day2ResourceList", () => {
         category="tat"
         sectionKey={PRACTICE_SECTION.key}
         resources={practiceResources}
-        backHref="/student/resources/day-2/tat"
       />,
     );
     const links = screen.getAllByRole("link").filter((el) => el.getAttribute("href")?.startsWith("http"));

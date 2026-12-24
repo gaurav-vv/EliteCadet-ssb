@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Search, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { CategoryProgress } from "@/components/student/resources/category-progress";
 import {
-  CATEGORY_ICON,
-  CATEGORY_ICON_TONE,
-  ResourceListCard,
+  BackLink,
+  PageIntro,
+  PanelLabel,
+  PanelLinkRow,
+  ResourceRows,
+  SearchField,
+  SidePanel,
+  outlineActionClass,
+  panelClass,
 } from "@/components/student/resources/resource-ui";
-import { ResourcesSidebar } from "@/components/student/resources/resources-sidebar";
-import {
-  CATEGORY_DESCRIPTIONS,
-  CATEGORY_SLUGS,
-  categoryFromSlug,
-  queryResources,
-} from "@/lib/api/resources";
+import { TopicsPanel } from "@/components/student/resources/resources-sidebar";
+import { CATEGORY_DESCRIPTIONS, CATEGORY_SLUGS, categoryFromSlug, queryResources } from "@/lib/api/resources";
 import { resourcesBase, type ResourceAudience } from "@/lib/resources/paths";
 
 type Props = {
@@ -21,118 +23,107 @@ type Props = {
   searchParams: Promise<{ q?: string; page?: string }>;
 };
 
-// One page per Resource Category: description, search within the category,
-// every article in it, and the same shortcuts panel as the main page.
-export async function ResourceCategoryView({
-  audience = "student",
-  params,
-  searchParams,
-}: Props & { audience?: ResourceAudience }) {
+// One page per topic (Field Manual, T123): what the topic covers, the one
+// "Next unread guide" action, every guide in it on a ruled list with search and
+// Load more, and the other topics beside it.
+export async function ResourceCategoryView({ audience = "student", params, searchParams }: Props & { audience?: ResourceAudience }) {
   const home = resourcesBase(audience);
   const category = categoryFromSlug((await params).category);
   if (!category) notFound();
   const raw = await searchParams;
   const q = (raw.q ?? "").trim().slice(0, 80);
-  const { items, total, hasMore, page } = queryResources({
-    q,
-    category,
-    page: Number(raw.page ?? 1),
-  });
+  const { items, total, hasMore, page } = queryResources({ q, category, page: Number(raw.page ?? 1) });
+  // Every guide in the topic, newest first (the list's own order), for "Next unread guide".
+  const allInTopic = queryResources({ category, page: 20 }).items.map((r) => r.slug);
   const base = `${home}/category/${CATEGORY_SLUGS[category]}`;
-  const Icon = CATEGORY_ICON[category];
+  const moreWays =
+    audience === "student"
+      ? [
+          { href: `${home}/downloads`, label: "PDFs, videos and reading" },
+          { href: `${home}/current-affairs`, label: "Daily current affairs" },
+          { href: `${home}/day-2`, label: "Day 2 study library" },
+        ]
+      : [
+          { href: `${home}/downloads`, label: "Downloadable PDFs" },
+          { href: `${home}/videos`, label: "SSB preparation videos" },
+          { href: `${home}/reading`, label: "Recommended reading" },
+        ];
 
   return (
-    <div className="grid grid-cols-1 gap-6 pb-10 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <Link
-          href={home}
-          className="inline-flex min-h-11 w-fit items-center gap-1 text-[13px] text-ink-secondary no-underline hover:text-ink"
-        >
-          <ChevronLeft aria-hidden="true" size={16} />
-          All resources
-        </Link>
+    <div className="grid grid-cols-1 items-start gap-5 pb-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8">
+      <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+        <BackLink href={home} label="All resources" />
 
-        <header className="flex items-start gap-4">
-          <span
-            className={`flex size-14 shrink-0 items-center justify-center rounded-2xl ${CATEGORY_ICON_TONE[category]}`}
-          >
-            <Icon aria-hidden="true" size={26} />
-          </span>
-          <div>
-            <h1 className="text-[28px] leading-tight font-bold text-ink sm:text-[32px]">
-              {category}
-            </h1>
-            <p className="mt-1 max-w-2xl text-[15px] text-ink-secondary">
-              {CATEGORY_DESCRIPTIONS[category]}
-            </p>
+        <PageIntro eyebrow={`${audience === "academy" ? "Content" : "Learn"} · Resources · Topic`} title={category} intro={CATEGORY_DESCRIPTIONS[category]}>
+          <CategoryProgress base={home} slugs={allInTopic} showProgress={audience === "student"} />
+        </PageIntro>
+
+        <section aria-labelledby="topic-list-title" className={`${panelClass} flex flex-col gap-4 p-4 sm:gap-5 sm:px-8 sm:py-7`}>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-1.5">
+              <PanelLabel as="p">
+                <span aria-live="polite">
+                  {q
+                    ? `${total} ${total === 1 ? "match" : "matches"} for “${q}”`
+                    : `All ${total} ${total === 1 ? "guide" : "guides"} · newest first`}
+                </span>
+              </PanelLabel>
+              <h2 id="topic-list-title" className="text-[20px] font-bold text-ink sm:text-[24px]">
+                Guides in this topic
+              </h2>
+              {q && (
+                <Link href={base} className="w-fit text-[14px] font-semibold text-brand-accent">
+                  Clear search
+                </Link>
+              )}
+            </div>
+            <form action={base} method="get" role="search" aria-label={`Search ${category}`} className="flex w-full sm:w-[320px]">
+              <SearchField label={`Search ${category}`} defaultValue={q} placeholder={`Search ${category.toLowerCase()}…`} />
+            </form>
           </div>
-        </header>
 
-        <form action={base} method="get" role="search">
-          <label className="relative block max-w-md">
-            <span className="sr-only">Search {category}</span>
-            <Search
-              aria-hidden="true"
-              size={16}
-              className="absolute top-1/2 left-4 -translate-y-1/2 text-ink-secondary"
-            />
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              maxLength={80}
-              placeholder={`Search ${category.toLowerCase()}…`}
-              className="glass-thin h-11 w-full rounded-pill pr-4 pl-11 text-[14px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
-            />
-          </label>
-        </form>
-
-        <p className="text-[13px] text-ink-secondary" aria-live="polite">
-          {q
-            ? `${total} ${total === 1 ? "match" : "matches"} for “${q}” · `
-            : `${total} ${total === 1 ? "article" : "articles"}`}
-          {q && (
-            <Link href={base} className="text-brand-accent">
-              Clear search
-            </Link>
-          )}
-        </p>
-
-        {items.length === 0 ? (
-          <div className="glass-regular rounded-card">
+          {items.length === 0 ? (
             <EmptyState
               icon={<SearchX aria-hidden="true" size={22} />}
-              title={`No ${category} resources match “${q}”`}
-              description="Try a different word, or browse the whole category."
+              title={`No ${category} guides match “${q}”`}
+              description="Try a different word, or browse the whole topic."
               action={
-                <Link href={base} className="text-[14px] text-brand-accent">
+                <Link href={base} className="text-[14px] font-semibold text-brand-accent">
                   Show all {category}
                 </Link>
               }
             />
-          </div>
-        ) : (
-          <>
-            <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {items.map((r) => (
-                <li key={r.slug}>
-                  <ResourceListCard resource={r} audience={audience} />
-                </li>
-              ))}
-            </ul>
-            {hasMore && (
-              <Link
-                href={`${base}?${new URLSearchParams({ ...(q ? { q } : {}), page: String(page + 1) })}`}
-                scroll={false}
-                className="glass-regular inline-flex min-h-11 w-fit items-center self-center rounded-button px-5 text-[14px] font-medium text-ink no-underline"
-              >
-                Load more
-              </Link>
-            )}
-          </>
-        )}
+          ) : (
+            <>
+              <ResourceRows resources={items} audience={audience} showCategory={false} />
+              {hasMore && (
+                <Link
+                  href={`${base}?${new URLSearchParams({ ...(q ? { q } : {}), page: String(page + 1) })}`}
+                  scroll={false}
+                  className={`${outlineActionClass} self-stretch sm:self-center`}
+                >
+                  Load more
+                </Link>
+              )}
+            </>
+          )}
+        </section>
+
+        <TopicsPanel audience={audience} current={category} title="Other topics" titleId="topics-title-phone" className="lg:hidden" />
       </div>
-      <ResourcesSidebar audience={audience} />
+
+      <aside aria-label="Resource shortcuts" className="hidden flex-col gap-6 lg:flex lg:pt-[68px]">
+        <TopicsPanel audience={audience} current={category} />
+        <SidePanel title="More ways to study" titleId="more-ways-title">
+          <ul className="ruled">
+            {moreWays.map((m) => (
+              <li key={m.href}>
+                <PanelLinkRow href={m.href} label={m.label} bold />
+              </li>
+            ))}
+          </ul>
+        </SidePanel>
+      </aside>
     </div>
   );
 }
