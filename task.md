@@ -1614,3 +1614,4 @@ If building more features conflicts with making the core workflow reliable:
 - `[x]` Mentor questions page built in the approved design (owner, 2026-12-25, v1): tabs with waiting count, white question cards, restyled answer form. Remaining mentor pages: library item, the live room
 - `[x]` Mentor library item built in the approved design (owner, 2026-12-25, v1): opt-in `fieldManual` prop on the shared `LibraryItem`; Student and Academy unchanged. Remaining mentor page: the live room
 - `[x]` Academy Home built in the approved design (owner, 2026-12-25, v1): steps, six numbers, flagged list. Sessions/activity lists and score charts removed from Home (their own pages remain). Remaining: all other Academy pages and Super Admin
+- `[x]` Academy Students list built in the approved design (owner, 2026-12-25, v1). Remaining Academy: batches, batch detail, mentors, student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
