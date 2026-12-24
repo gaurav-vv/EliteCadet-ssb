@@ -110,7 +110,7 @@ export function History({
   empty,
 }: {
   entries: {
-    id: string;
+    id: string | number;
     action: string;
     details: Record<string, unknown>;
     createdAt: string;
