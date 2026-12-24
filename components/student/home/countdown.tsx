@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WeeksBar } from "@/components/charts/small-visuals";
 import { dateWithYear } from "@/lib/student/home-format";
 
 // The SSB countdown beside the greeting. It only counts down to a date the student saved in their
@@ -6,18 +7,21 @@ import { dateWithYear } from "@/lib/student/home-format";
 export function Countdown({ targetSsbDate, daysToTarget }: { targetSsbDate: string | null; daysToTarget: number | null }) {
   if (targetSsbDate && daysToTarget !== null && daysToTarget >= 0) {
     return (
-      <div className="flex items-center gap-5 rounded-panel border border-l-4 border-hairline border-l-ink bg-white px-6 py-5">
-        <div className="flex flex-col">
-          <span className="font-[family-name:var(--font-serif)] text-[44px] leading-none font-bold text-ink">{daysToTarget === 0 ? "Today" : daysToTarget}</span>
-          <span className="text-[13px] text-ink-secondary">{daysToTarget === 0 ? "is your SSB" : daysToTarget === 1 ? "day to go" : "days to go"}</span>
+      <div className="rounded-panel border border-l-4 border-hairline border-l-ink bg-white px-6 py-5">
+        <div className="flex items-center gap-5">
+          <div className="flex flex-col">
+            <span className="font-[family-name:var(--font-serif)] text-[44px] leading-none font-bold text-ink">{daysToTarget === 0 ? "Today" : daysToTarget}</span>
+            <span className="text-[13px] text-ink-secondary">{daysToTarget === 0 ? "is your SSB" : daysToTarget === 1 ? "day to go" : "days to go"}</span>
+          </div>
+          <div className="flex flex-col gap-1 border-l border-(--rule) pl-5">
+            <span className="label-muted">Your SSB</span>
+            <span className="text-[16px] font-semibold text-ink">{dateWithYear(targetSsbDate)}</span>
+            <Link href="/student/profile" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-accent no-underline hover:underline">
+              Change date
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-1 border-l border-(--rule) pl-5">
-          <span className="label-muted">Your SSB</span>
-          <span className="text-[16px] font-semibold text-ink">{dateWithYear(targetSsbDate)}</span>
-          <Link href="/student/profile" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-accent no-underline hover:underline">
-            Change date
-          </Link>
-        </div>
+        <WeeksBar daysToTarget={daysToTarget} />
       </div>
     );
   }

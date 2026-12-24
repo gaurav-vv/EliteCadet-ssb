@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, MessagesSquare, Route } from "lucide-react";
+import { CalendarLeaf, SegmentBar, WeekDots } from "@/components/charts/small-visuals";
 import { RetryLink } from "@/components/student/retry-link";
 import { Button } from "@/components/ui/button";
+import { istDay } from "@/lib/problems/catalog";
 import { ago, inDays, sessionWhen } from "@/lib/student/home-format";
 import type { ActivityEntry, StudentDashboard } from "@/types/dashboards";
 import type { SessionRecord } from "@/types/sessions";
@@ -19,13 +21,18 @@ export function NextSessionCard({ session, nowIso }: { session: SessionRecord; n
         </h2>
         {when && <span className="text-[13px] font-semibold text-brand-accent">{when}</span>}
       </div>
-      <p className="font-[family-name:var(--font-serif)] text-[20px] leading-snug font-bold text-ink">{session.title}</p>
-      <p className="text-[14px] leading-relaxed text-ink-secondary">
-        {sessionWhen(session.startsAt, session.endsAt)}
-        <br />
-        {session.mentorName ? `With ${session.mentorName} · ` : ""}
-        {where}
-      </p>
+      <div className="flex gap-4">
+        <CalendarLeaf iso={session.startsAt} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="font-[family-name:var(--font-serif)] text-[19px] leading-snug font-bold text-ink">{session.title}</p>
+          <p className="text-[14px] leading-relaxed text-ink-secondary">
+            {sessionWhen(session.startsAt, session.endsAt)}
+            <br />
+            {session.mentorName ? `With ${session.mentorName} · ` : ""}
+            {where}
+          </p>
+        </div>
+      </div>
       <Button asChild size="primary" variant="outline" className="w-fit no-underline border-brand-accent bg-white text-brand-accent hover:bg-(--tint-selected) hover:text-brand-accent">
         <Link href={`/student/sessions/${session.id}`}>See details</Link>
       </Button>
@@ -41,15 +48,17 @@ interface Row {
   value: string | null;
   note?: string;
   failed?: boolean;
+  /** A small visual under the number, drawn from the same value. */
+  extra?: React.ReactNode;
 }
 
-function rows(d: StudentDashboard): Row[] {
+function rows(d: StudentDashboard, nowIso: string): Row[] {
   const streak: Row =
     d.streakDays === null
       ? { label: "Practice streak", value: null, failed: true }
       : d.streakDays === 0
         ? { label: "Practice streak", value: null, note: "Answer one question to start a streak." }
-        : { label: "Practice streak", value: d.streakDays === 1 ? "1 day" : `${d.streakDays} days` };
+        : { label: "Practice streak", value: d.streakDays === 1 ? "1 day" : `${d.streakDays} days`, extra: <WeekDots streak={d.streakDays} today={istDay(nowIso)} /> };
   let second: Row;
   if (d.hasAcademy) {
     const n = d.summary.reviewedCount;
@@ -66,36 +75,40 @@ function rows(d: StudentDashboard): Row[] {
   else {
     const dims = d.readiness.dimensions;
     if (dims.length === 0 || dims.every((x) => x.state === "not_enough_evidence")) third = { label, value: null, note: "Finish your starting-point check and some practice to see this." };
-    else third = { label, value: `${dims.filter((x) => x.state === "strong" || x.state === "improving").length} of ${dims.length}` };
+    else {
+      const on = dims.filter((x) => x.state === "strong" || x.state === "improving").length;
+      third = { label, value: `${on} of ${dims.length}`, extra: <SegmentBar on={on} total={dims.length} label={`${on} of ${dims.length} areas strong or improving`} /> };
+    }
   }
   return [streak, second, third];
 }
 
 // Three numbers. A number that failed to load says so with a retry; one with nothing behind it yet
 // says what starts it, never a 0 that reads like a score.
-export function NumbersCard({ d }: { d: StudentDashboard }) {
-  const list = rows(d);
-  const allSet = list.every((r) => r.value !== null);
+export function NumbersCard({ d, nowIso }: { d: StudentDashboard; nowIso: string }) {
+  const list = rows(d, nowIso);
   return (
     <section aria-labelledby="numbers-title" className={card}>
       <h2 id="numbers-title" className="label-muted">
         Your numbers
       </h2>
-      <dl className={allSet ? "grid grid-cols-3 lg:grid-cols-1" : "grid grid-cols-1"}>
+      <dl className="flex flex-col">
         {list.map((r) => (
-          <div key={r.label} className="flex flex-col gap-1 border-(--rule) px-2 py-3 first:pl-0 max-lg:not-first:border-l lg:flex-row lg:items-baseline lg:justify-between lg:gap-4 lg:px-0 lg:py-3.5 lg:not-first:border-t">
-            <dt className={`min-w-0 text-[13px] leading-snug text-ink-secondary lg:order-1 lg:text-[15px] ${r.value !== null ? "order-2" : ""}`}>{r.label}</dt>
-            <dd className={`m-0 lg:order-2 lg:text-right ${r.value !== null ? "order-1 shrink-0" : "order-2"}`}>
-              {r.value !== null ? (
-                <span className="font-[family-name:var(--font-serif)] text-[22px] font-bold whitespace-nowrap text-ink lg:text-[24px]">{r.value}</span>
-              ) : r.failed ? (
-                <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-secondary lg:justify-end">
-                  {NOT_LOADED} Couldn&apos;t load. <RetryLink />
-                </span>
-              ) : (
-                <span className="text-[13px] text-ink-secondary lg:text-[14px]">{r.note}</span>
-              )}
-            </dd>
+          <div key={r.label} className="flex flex-col gap-3 border-(--rule) py-3.5 not-first:border-t first:pt-0">
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="min-w-0 text-[15px] leading-snug text-ink-secondary">{r.label}</dt>
+              <dd className="m-0 text-right">
+                {r.value !== null ? (
+                  <span className="font-[family-name:var(--font-serif)] text-[24px] font-bold whitespace-nowrap text-ink">{r.value}</span>
+                ) : r.failed ? (
+                  <span className="flex flex-wrap items-center justify-end gap-x-2 text-[13px] text-ink-secondary">
+                    {NOT_LOADED} Couldn&apos;t load. <RetryLink />
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+            {r.value === null && !r.failed && <p className="-mt-1 text-[13px] text-ink-secondary">{r.note}</p>}
+            {r.extra}
           </div>
         ))}
       </dl>

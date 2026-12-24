@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { RetryLink } from "@/components/student/retry-link";
-import { StepCircle, type StepCircleTone } from "@/components/ui/step-circle";
+import { ProgressRing } from "@/components/charts/progress-ring";
 import type { JourneyDayProgress, JourneyMission } from "@/types/practice";
 
 type DayState = "done" | "here" | "todo" | "guides";
@@ -25,7 +25,24 @@ function countText(d: JourneyDayProgress, state: DayState): string {
   return `${d.done} of ${d.total} questions`;
 }
 
-const TONE: Record<DayState, StepCircleTone> = { done: "done", here: "here", todo: "muted", guides: "muted" };
+// One day as a ring that fills as the day's questions are answered; a finished day is solid with a tick.
+function DayRing({ d, state, size, stroke }: { d: JourneyDayProgress; state: DayState; size: number; stroke: number }) {
+  if (state === "done") {
+    return (
+      <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full bg-brand-accent text-white" style={{ width: size, height: size }}>
+        <Check size={size * 0.42} strokeWidth={3} />
+      </span>
+    );
+  }
+  const pct = d.total > 0 ? Math.round((d.done / d.total) * 100) : 0;
+  return (
+    <ProgressRing pct={pct} size={size} stroke={stroke} label={`Day ${d.dayNumber}: ${pct}% done`}>
+      <span className={state === "here" ? "text-brand-accent" : ""} style={{ fontSize: size * 0.3 }}>
+        {d.dayNumber}
+      </span>
+    </ProgressRing>
+  );
+}
 
 // The five SSB days as a track, with how much of each day's self-paced practice is done.
 // A rail on desktop, a vertical list on phones. Only counts what the app really records.
@@ -44,7 +61,7 @@ export function JourneyTrack({ days, mission }: { days: JourneyDayProgress[] | n
   }
   const here = currentDay(days, mission);
   const allDone = days.some((d) => d.total > 0) && days.every((d) => d.total === 0 || d.done >= d.total);
-  const intro = here ? `Each day of the SSB, in order. You're on Day ${here}.` : allDone ? "Every self-paced part is done. Open any day from Practice to go over it again." : "Each day of the SSB, in order. Start at Day 1.";
+  const intro = here ? `Each ring fills as you answer. You're on Day ${here}.` : allDone ? "Every self-paced part is done. Open any day from Practice to go over it again." : "Each day of the SSB, in order. Start at Day 1.";
   return (
     <section aria-labelledby="journey-title" className="flex flex-col gap-5 rounded-panel border border-hairline bg-white p-5 sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -63,24 +80,19 @@ export function JourneyTrack({ days, mission }: { days: JourneyDayProgress[] | n
         {days.map((d) => {
           const state = stateOf(d, here);
           const count = countText(d, state);
-          const pct = d.total > 0 ? Math.round((d.done / d.total) * 100) : 0;
           return (
             <li key={d.dayId}>
               <Link
                 href={`/student/practice/${d.dayId}`}
                 aria-label={`Day ${d.dayNumber}: ${d.title}. ${count}${state === "here" ? ". You are here" : ""}`}
                 aria-current={state === "here" ? "step" : undefined}
-                className="grid min-h-11 grid-cols-[32px_1fr_auto] items-center gap-3 py-2.5 no-underline md:flex md:flex-col md:items-center md:gap-2.5 md:px-2 md:text-center"
+                className="grid min-h-11 grid-cols-[44px_1fr_auto] items-center gap-3 py-2.5 no-underline md:flex md:flex-col md:items-center md:gap-2.5 md:px-2 md:text-center"
               >
                 <span className="md:hidden">
-                  <StepCircle tone={TONE[state]} size="sm">
-                    {state === "done" ? <Check aria-hidden="true" size={16} /> : d.dayNumber}
-                  </StepCircle>
+                  <DayRing d={d} state={state} size={44} stroke={5} />
                 </span>
-                <span className="hidden md:block">
-                  <StepCircle tone={TONE[state]} size="lg">
-                    {state === "done" ? <Check aria-hidden="true" size={20} /> : d.dayNumber}
-                  </StepCircle>
+                <span className="hidden bg-white px-1.5 md:block">
+                  <DayRing d={d} state={state} size={72} stroke={8} />
                 </span>
                 <span className="flex flex-col gap-0.5 md:items-center md:gap-2">
                   <span className="hidden label-muted md:block" data-here={state === "here"}>
@@ -90,12 +102,7 @@ export function JourneyTrack({ days, mission }: { days: JourneyDayProgress[] | n
                   <span className={state === "here" || state === "done" ? "text-[15px] font-semibold text-ink" : "text-[15px] text-ink"}>{d.title}</span>
                   {state === "here" && <span className="label-muted text-brand-accent! md:hidden">You&apos;re here</span>}
                 </span>
-                <span className="hidden w-full flex-col items-center gap-2 md:flex">
-                  <span className="journey-meter">
-                    <i style={{ width: `${pct}%` }} />
-                  </span>
-                  <span className="text-[13px] text-ink-secondary">{count}</span>
-                </span>
+                <span className="hidden text-[13px] text-ink-secondary md:block">{count}</span>
                 <span className="text-[13px] text-ink-secondary md:hidden">{state === "here" ? `${d.done} of ${d.total}` : count}</span>
               </Link>
             </li>

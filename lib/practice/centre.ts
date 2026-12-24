@@ -55,3 +55,34 @@ export function openAssessments(list: { status: string; dueAt: string | null; at
   const due = open.map((a) => a.dueAt).filter((d): d is string => d !== null).sort();
   return { count: open.length, nextDueAt: due[0] ?? null };
 }
+
+const DAY_MS = 86_400_000;
+const dayNum = (d: string) => Math.floor(Date.parse(`${d}T00:00:00Z`) / DAY_MS);
+const dayStr = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * Calendar weeks (Monday first) ending with today's week, for the activity grid: `weeks` columns of
+ * seven days. Days after today are marked `future` so the grid stays rectangular without inventing data.
+ */
+export function activityWeeks(days: { day: string; count: number }[], today: string, weeks = 5): { day: string; count: number; future: boolean }[][] {
+  const counts = new Map(days.map((d) => [d.day, d.count]));
+  const t = dayNum(today);
+  const mondayOffset = (new Date(t * DAY_MS).getUTCDay() + 6) % 7; // Monday = 0
+  const start = t - mondayOffset - (weeks - 1) * 7;
+  return Array.from({ length: weeks }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const n = start + w * 7 + d;
+      const day = dayStr(n);
+      return { day, count: counts.get(day) ?? 0, future: n > t };
+    }),
+  );
+}
+
+/** The last seven IST days ending today, oldest first, each marked on or off by a streak of `streak` days. */
+export function streakWeek(streak: number, today: string): { day: string; initial: string; on: boolean }[] {
+  const t = dayNum(today);
+  return Array.from({ length: 7 }, (_, i) => {
+    const n = t - 6 + i;
+    return { day: dayStr(n), initial: "SMTWTFS"[new Date(n * DAY_MS).getUTCDay()], on: t - n < streak };
+  });
+}

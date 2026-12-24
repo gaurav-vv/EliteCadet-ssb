@@ -81,3 +81,9 @@ export function dayMonth(iso: string): string {
   const p = parts(iso, { day: "numeric", month: "short" });
   return `${p.day} ${p.month}`;
 }
+
+/** The pieces of a calendar leaf: "DEC", "26", "Sat" (IST). */
+export function leafParts(iso: string): { month: string; day: string; weekday: string } {
+  const p = parts(iso, { weekday: "short", day: "numeric", month: "short" });
+  return { month: p.month.toUpperCase(), day: p.day, weekday: p.weekday };
+}

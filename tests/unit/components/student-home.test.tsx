@@ -76,9 +76,9 @@ describe("StudentHome", () => {
     expect(screen.getByText("Reviews from your mentor")).toBeInTheDocument();
     expect(screen.getByText("2 of 3")).toBeInTheDocument();
     // Each area shows its state in words, not by colour alone.
-    expect(screen.getByText("Strong")).toBeInTheDocument();
-    expect(screen.getByText("Improving")).toBeInTheDocument();
-    expect(screen.getByText("Developing")).toBeInTheDocument();
+    for (const word of ["Strong", "Improving", "Developing"]) expect(screen.getAllByText(word).length).toBeGreaterThanOrEqual(2); // in the legend and beside the area
+    expect(screen.getByRole("img", { name: /Readiness by area: Psychology, strong/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "2 of 3 areas strong or improving" })).toBeInTheDocument();
   });
 
   it("shows problems solved instead of mentor reviews for a student with no academy", () => {
@@ -101,14 +101,14 @@ describe("StudentHome", () => {
     render(<StudentHome d={dash({ mission, today: [{ title: "Continue Day 2: Psychology", reason: "12 of 30 done in this practice set.", href: mission.href }] as StudentDashboard["today"] })} nowIso={NOW} />);
     const steps = screen.getByRole("region", { name: "What to do next" });
     expect(within(steps).getByText(/Do this first · Day 2 · Psychology/)).toBeInTheDocument();
-    expect(within(steps).getByRole("progressbar", { name: "Progress in this practice set" })).toHaveAttribute("aria-valuenow", "12");
-    expect(within(steps).getByText("12 of 30")).toBeInTheDocument();
-    expect(within(steps).getByRole("link", { name: /Continue/ })).toHaveAttribute("href", mission.href);
+    expect(within(steps).getByRole("img", { name: "12 of 30 done in this practice set" })).toBeInTheDocument();
+    expect(within(steps).getByRole("link", { name: /Continue at question 13/ })).toHaveAttribute("href", mission.href);
   });
 
   it("counts down to the saved SSB date, and asks for one when there is none", () => {
     const { unmount } = render(<StudentHome d={dash({ targetSsbDate: "2027-02-05", daysToTarget: 41 })} nowIso={NOW} />);
     expect(screen.getByText("41")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "6 weeks to go" })).toBeInTheDocument();
     expect(screen.getByText("days to go")).toBeInTheDocument();
     expect(screen.getByText("Fri 5 February 2027")).toBeInTheDocument();
     unmount();
@@ -212,7 +212,9 @@ describe("PracticeCentre", () => {
   it("resumes at the next unanswered question and says what is saved", () => {
     render(<PracticeCentre {...base} contest={null} />);
     expect(screen.getByText(/You stopped at question 4\. Your 3 answers are saved\./)).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: /3 of 10 done/ })).toHaveAttribute("aria-valuenow", "3");
+    expect(screen.getAllByRole("img", { name: /3 of 10 done/ }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("img", { name: "30% of the five days done" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Practised on each of the last 2 days" })).toBeInTheDocument();
   });
 
   it("shows open assessments with the next due date, and the diagnostic state", () => {
@@ -225,6 +227,14 @@ describe("PracticeCentre", () => {
     expect(screen.getByText(/Nothing open/)).toBeInTheDocument();
     expect(screen.getByText("Not taken yet. About 15 minutes.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Start the diagnostic/ })).toBeInTheDocument();
+  });
+
+  it("draws solved problems as a donut with the numbers beside it, and the activity grid from real days", () => {
+    const stats = { solved: { easy: 9, medium: 6, hard: 2 }, total: { easy: 20, medium: 25, hard: 15 }, days: [{ day: "2026-12-26", count: 2 }] };
+    render(<PracticeCentre {...base} contest={null} stats={stats} problems={[]} />);
+    expect(screen.getByRole("img", { name: "17 of 60 problems solved" })).toBeInTheDocument();
+    expect(screen.getByText("9 of 20")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /You answered problems on 1 of the last 5 weeks' days/ })).toBeInTheDocument();
   });
 
   it("shows assessments and diagnostic that couldn't load with a retry, not as empty", () => {

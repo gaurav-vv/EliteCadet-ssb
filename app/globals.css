@@ -676,8 +676,8 @@
 .journey-track::before {
   content: "";
   position: absolute;
-  left: 15px;
-  top: 26px;
+  left: 21px;
+  top: 30px;
   bottom: 26px;
   width: 2px;
   background: var(--hairline);
@@ -692,7 +692,7 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .journey-track::before {
-    top: 21px;
+    top: 36px;
     left: 10%;
     right: 10%;
     bottom: auto;

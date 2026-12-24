@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { RetryLink } from "@/components/student/retry-link";
 import { Button } from "@/components/ui/button";
+import { ProgressRing } from "@/components/charts/progress-ring";
 import { StepCircle } from "@/components/ui/step-circle";
 import { STEP_VERB, type StepKind, type TodayStep } from "@/lib/student/today";
 
@@ -41,35 +42,34 @@ export function TodayPanel({ steps, failed, incomplete }: { steps: TodayStep[]; 
 const isSetup = (s: TodayStep) => s.href === "/student/diagnostic" || s.href === "/onboarding";
 
 function FirstStep({ step }: { step: TodayStep }) {
-  const pct = step.progress && step.progress.total > 0 ? Math.round((step.progress.done / step.progress.total) * 100) : null;
+  const p = step.progress && step.progress.total > 0 ? step.progress : null;
+  const pct = p ? Math.round((p.done / p.total) * 100) : 0;
   return (
-    <li className="do-first flex gap-4 p-5 sm:gap-5 sm:p-7">
-      <StepCircle tone="first" size="lg">
-        1
-      </StepCircle>
+    <li className="do-first flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-7">
+      {p ? (
+        <ProgressRing pct={pct} size={112} stroke={12} tone="warm" label={`${p.done} of ${p.total} done in this practice set`}>
+          <span className="flex flex-col items-center leading-tight">
+            <span className="text-[24px]">{p.done}</span>
+            <span className="text-[11px] font-semibold text-ink-secondary">of {p.total}</span>
+          </span>
+        </ProgressRing>
+      ) : (
+        <StepCircle tone="first" size="lg">
+          1
+        </StepCircle>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-        <p className="label-warm">Do this first · {step.where ?? (isSetup(step) ? "Set up" : STEP_VERB[step.kind])}</p>
+        <p className="label-warm">
+          1 · Do this first · {step.where ?? (isSetup(step) ? "Set up" : STEP_VERB[step.kind])}
+        </p>
         <p className="font-[family-name:var(--font-serif)] text-[20px] leading-snug font-bold text-ink sm:text-[24px]">{step.title}</p>
         <p className="text-[15px] leading-relaxed text-ink-secondary">{step.why}</p>
-        {pct !== null && step.progress && (
-          <div className="flex items-center gap-3.5">
-            <div className="progress-warm max-w-[360px] flex-1" role="progressbar" aria-label="Progress in this practice set" aria-valuemin={0} aria-valuemax={step.progress.total} aria-valuenow={step.progress.done}>
-              <i style={{ width: `${pct}%` }} />
-            </div>
-            <span className="text-sm font-semibold text-ink">
-              {step.progress.done} of {step.progress.total}
-            </span>
-          </div>
-        )}
-        <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Button asChild size="primary" className="w-full no-underline sm:w-fit">
-            <Link href={step.href}>
-              {step.progress ? "Continue" : FIRST_ACTION[step.kind]}
-              <ArrowRight aria-hidden="true" size={16} />
-            </Link>
-          </Button>
-          {step.progress && <span className="text-sm text-ink-secondary">Opens at your first unanswered question</span>}
-        </div>
+        <Button asChild size="primary" className="mt-1 w-full no-underline sm:w-fit">
+          <Link href={step.href}>
+            {p ? `Continue at question ${p.done + 1}` : FIRST_ACTION[step.kind]}
+            <ArrowRight aria-hidden="true" size={16} />
+          </Link>
+        </Button>
       </div>
     </li>
   );

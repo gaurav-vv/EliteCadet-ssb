@@ -17,7 +17,7 @@ export function StudentHome({ d, nowIso }: { d: StudentDashboard; nowIso: string
   const intro = steps.length === 0 ? null : settingUp ? "Start with a short check of where you are today. Your plan builds on it." : `${steps.length === 1 ? "One step" : `${steps.length} steps`} for today, in order. Start with the first one.`;
   return (
     <div className="field-manual flex flex-col gap-6 sm:gap-8">
-      <div className="grid items-end gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8">
         <div className="flex flex-col gap-2.5">
           <p className="eyebrow">{longDay(nowIso)} · Home</p>
           <h1 className="text-[29px] leading-tight font-bold text-ink sm:text-[40px]">
@@ -28,7 +28,7 @@ export function StudentHome({ d, nowIso }: { d: StudentDashboard; nowIso: string
         <Countdown targetSsbDate={d.targetSsbDate} daysToTarget={d.daysToTarget} />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8">
         <TodayPanel steps={steps} failed={stepsFailed} incomplete={!stepsFailed && d.stepsIncomplete} />
         <div className="flex flex-col gap-6">
           {d.nextSession ? (
@@ -42,18 +42,17 @@ export function StudentHome({ d, nowIso }: { d: StudentDashboard; nowIso: string
               <p className="text-[14px] leading-relaxed text-ink-secondary">Your mentor&apos;s sessions will show here once they&apos;re booked.</p>
             </section>
           ) : null}
-          <NumbersCard d={d} />
+          <NumbersCard d={d} nowIso={nowIso} />
         </div>
       </div>
 
       <JourneyTrack days={d.journeyDays} mission={d.mission} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8">
-        <WhereYouStand readiness={d.readiness} focus={d.focus} />
-        <div className="flex flex-col gap-6">
-          <RecentCard items={d.recentActivity.slice(0, 3)} nowIso={nowIso} />
-          <HelpLinks />
-        </div>
+      <WhereYouStand readiness={d.readiness} focus={d.focus} />
+
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2 lg:gap-8">
+        <RecentCard items={d.recentActivity.slice(0, 3)} nowIso={nowIso} />
+        <HelpLinks />
       </div>
     </div>
   );

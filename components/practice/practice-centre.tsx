@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, Brain, Check, MessageSquare, Mic, Trophy, Users } from "lucide-react";
+import { DonutChart } from "@/components/charts/donut-chart";
+import { ProgressRing } from "@/components/charts/progress-ring";
+import { ActivityGrid, CalendarLeaf, WeekDots } from "@/components/charts/small-visuals";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { DifficultyTag, ProblemStatusIcon } from "@/components/problems/problem-badges";
 import { RetryLink } from "@/components/student/retry-link";
@@ -8,7 +11,7 @@ import { StepCircle } from "@/components/ui/step-circle";
 import { contestStep, istDateTime, ordinal, until, type ContestStep } from "@/lib/contests/format";
 import { dayState, days, isSolved, nextToTry, percent, type DayState } from "@/lib/practice/centre";
 import { SSB_DAYS } from "@/lib/practice/journey";
-import { dailyProblem, DIFFICULTIES, DIFFICULTY_LABEL, tagLabel } from "@/lib/problems/catalog";
+import { dailyProblem, DIFFICULTIES, tagLabel } from "@/lib/problems/catalog";
 import type { JourneyProgress } from "@/lib/server/practice/journey-progress";
 import { dayMonth, shortDay } from "@/lib/student/home-format";
 import type { ContestSummary } from "@/types/contests";
@@ -65,7 +68,7 @@ export function PracticeCentre(d: PracticeCentreData) {
       <JourneySection journey={d.journey} />
       <TimedSection />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8">
-        <ProblemSection problems={d.problems} problemsError={d.problemsError} today={d.today} />
+        <ProblemSection problems={d.problems} problemsError={d.problemsError} stats={d.stats} today={d.today} />
         <div className="flex flex-col gap-6">
           <SolvedByLevel problems={d.problems} stats={d.stats} />
           <MentorAndDiagnostic assessments={d.assessments} diagnostic={d.diagnostic} nowMs={d.nowMs} />
@@ -122,26 +125,16 @@ function UpNextCard({ journey, quiet }: { journey: JourneyProgress; quiet: boole
   const pct = percent(m.done, m.total);
   const dayTitle = SSB_DAYS.find((x) => x.dayNumber === m.dayNumber)?.title ?? "SSB";
   const started = m.done > 0;
-  const body = (
+  const text = (
     <>
       <p className={quiet ? "label-muted" : "label-warm"}>
-        {quiet ? "Up next" : "Do this first"} · Day {m.dayNumber}
+        {quiet ? "Up next" : "1 · Do this first"} · Day {m.dayNumber}
         {started ? ` · ${dayTitle}` : ""}
       </p>
       <p className="font-[family-name:var(--font-serif)] text-[20px] leading-snug font-bold text-ink sm:text-[24px]">{m.title}</p>
       <p className="text-[15px] leading-relaxed text-ink-secondary">
         {started ? `You stopped at question ${m.done + 1}. Your ${m.done} ${m.done === 1 ? "answer is" : "answers are"} saved.` : `Day ${m.dayNumber} · ${dayTitle}. Go at your own pace; there's no timer. Every answer is saved.`}
       </p>
-      {started && (
-        <div className="flex items-center gap-3.5">
-          <div className="progress-warm max-w-[360px] flex-1" role="progressbar" aria-label={`${m.title}: ${m.done} of ${m.total} done`} aria-valuemin={0} aria-valuemax={m.total} aria-valuenow={m.done}>
-            <i style={{ width: `${pct}%` }} />
-          </div>
-          <span className="text-sm font-semibold text-ink">
-            {m.done} of {m.total}
-          </span>
-        </div>
-      )}
       <Button asChild size="primary" variant={quiet ? "outline" : "default"} className={`mt-1 w-full no-underline sm:w-fit ${quiet ? outline : ""}`}>
         <Link href={m.href}>
           {started ? `Continue at question ${m.done + 1}` : "Start"}
@@ -150,58 +143,135 @@ function UpNextCard({ journey, quiet }: { journey: JourneyProgress; quiet: boole
       </Button>
     </>
   );
+  const ring = started ? (
+    <ProgressRing pct={pct} size={quiet ? 88 : 112} stroke={quiet ? 10 : 12} tone={quiet ? "green" : "warm"} label={`${m.title}: ${m.done} of ${m.total} done`}>
+      <span className="flex flex-col items-center leading-tight">
+        <span className="text-[22px]">{m.done}</span>
+        <span className="text-[11px] font-semibold text-ink-secondary">of {m.total}</span>
+      </span>
+    </ProgressRing>
+  ) : null;
   if (quiet) {
-    return <div className="flex flex-col gap-2.5 rounded-card border border-hairline p-5 sm:p-6">{body}</div>;
+    return (
+      <div className="flex flex-col gap-4 rounded-card border border-hairline p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
+        {ring}
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">{text}</div>
+      </div>
+    );
   }
   return (
-    <div className="do-first flex gap-4 p-5 sm:gap-5 sm:p-7">
-      <StepCircle tone="first" size="lg">
-        1
-      </StepCircle>
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">{body}</div>
+    <div className="do-first flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-7">
+      {ring ?? (
+        <StepCircle tone="first" size="lg">
+          1
+        </StepCircle>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">{text}</div>
     </div>
   );
 }
 
-function YourPractice({ journey, streak, stats, problems }: PracticeCentreData) {
+function YourPractice({ journey, streak, stats, problems, today }: PracticeCentreData) {
   const solved = stats ? stats.solved.easy + stats.solved.medium + stats.solved.hard : null;
   const pct = journey ? percent(journey.overall.done, journey.overall.total) : null;
-  const rows: { label: string; value: string | null; failed?: boolean }[] = [
-    { label: "Of the five days done", value: pct === null ? null : `${pct}%`, failed: pct === null },
-    { label: "Practice streak", value: streak === null ? null : streak === 0 ? "—" : days(streak), failed: streak === null },
-    { label: "Problems solved", value: solved === null ? null : `${solved}${problems ? ` of ${problems.length}` : ""}`, failed: solved === null },
-  ];
   return (
     <section aria-labelledby="your-practice-title" className={sideCard}>
       <h2 id="your-practice-title" className="label-muted">
         Your practice
       </h2>
-      <dl className="flex flex-col">
-        {rows.map((r) => (
-          <div key={r.label} className="flex items-baseline justify-between gap-4 border-(--rule) py-3.5 not-first:border-t first:pt-0">
-            <dt className="text-[15px] text-ink-secondary">{r.label}</dt>
-            <dd className="m-0 text-right">
-              {r.failed ? (
-                <span className="flex flex-wrap items-center justify-end gap-x-2 text-[13px] text-ink-secondary">
-                  — Couldn&apos;t load. <RetryLink />
-                </span>
-              ) : (
-                <span className="font-[family-name:var(--font-serif)] text-[24px] font-bold whitespace-nowrap text-ink">{r.value}</span>
-              )}
-            </dd>
+      {journey && pct !== null ? (
+        <>
+          <div className="flex items-center gap-4">
+            <ProgressRing pct={pct} size={104} stroke={12} label={`${pct}% of the five days done`}>
+              <span className="text-[22px]">{pct}%</span>
+            </ProgressRing>
+            <div className="flex flex-col gap-1">
+              <p className="text-[15px] font-semibold text-ink">Of the five days done</p>
+              <p className="text-[13px] text-ink-secondary">
+                {journey.overall.done} of {journey.overall.total} questions answered
+              </p>
+            </div>
           </div>
-        ))}
-      </dl>
-      {journey && (
-        <p className="border-t border-(--rule) pt-3.5 text-[13px] leading-relaxed text-ink-secondary">
-          {journey.overall.done} of {journey.overall.total} questions answered. {streak === 0 ? "Answer one question today to start a streak." : streak ? "Practise today to keep your streak going." : ""}
+          <div className="border-t border-(--rule) pt-4">
+            <p className="text-[13px] text-ink-secondary">Answered, by day</p>
+            <ol className="mt-3 flex items-end gap-2.5" aria-label="Share of each day answered">
+              {journey.days.map((dd) => {
+                const p = percent(dd.done, dd.total);
+                return (
+                  <li key={dd.dayId} className="flex flex-1 flex-col items-center gap-1.5" aria-label={`Day ${dd.dayNumber}: ${dd.total > 0 ? `${p}%` : "guides only"}`}>
+                    <span aria-hidden="true" className="flex h-24 w-full max-w-[34px] items-end overflow-hidden rounded-[5px] bg-(--rule)">
+                      <i className="block w-full bg-brand-accent" style={{ height: `${p}%` }} />
+                    </span>
+                    <span aria-hidden="true" className="label-muted text-[10px]!">
+                      D{dd.dayNumber}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </>
+      ) : (
+        <p className="flex flex-wrap items-center gap-x-2 text-[14px] text-ink-secondary">
+          Couldn&apos;t load your progress. <RetryLink />
         </p>
       )}
+      <div className="flex flex-col gap-3 border-t border-(--rule) pt-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <span className="text-[15px] text-ink-secondary">Practice streak</span>
+          {streak === null ? (
+            <span className="flex flex-wrap items-center justify-end gap-x-2 text-[13px] text-ink-secondary">
+              — Couldn&apos;t load. <RetryLink />
+            </span>
+          ) : (
+            <span className="font-[family-name:var(--font-serif)] text-[22px] font-bold text-ink">{streak === 0 ? "—" : days(streak)}</span>
+          )}
+        </div>
+        {streak !== null && (streak > 0 ? <WeekDots streak={streak} today={today} /> : <p className="text-[13px] text-ink-secondary">Answer one question today to start a streak.</p>)}
+        {streak !== null && streak > 0 && <p className="text-[13px] text-ink-secondary">Practise today to keep your streak going.</p>}
+      </div>
+      <div className="flex items-baseline justify-between gap-4 border-t border-(--rule) pt-4">
+        <span className="text-[15px] text-ink-secondary">Problems solved</span>
+        {solved === null ? (
+          <span className="flex flex-wrap items-center justify-end gap-x-2 text-[13px] text-ink-secondary">
+            — Couldn&apos;t load. <RetryLink />
+          </span>
+        ) : (
+          <span className="font-[family-name:var(--font-serif)] text-[22px] font-bold whitespace-nowrap text-ink">
+            {solved}
+            {problems ? ` of ${problems.length}` : ""}
+          </span>
+        )}
+      </div>
     </section>
   );
 }
 
 // ---- 2. The five days ----------------------------------------------------------------------
+
+function DayRing({ n, state, pct }: { n: number; state: DayState; pct: number }) {
+  if (state === "done") {
+    return (
+      <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-brand-accent text-white md:size-[72px]">
+        <Check size={24} strokeWidth={3} />
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="md:hidden">
+        <ProgressRing pct={pct} size={56} stroke={6} label={`Day ${n}: ${pct}% done`}>
+          <span className="text-[17px]">{n}</span>
+        </ProgressRing>
+      </span>
+      <span className="hidden md:block">
+        <ProgressRing pct={pct} size={72} stroke={8} label={`Day ${n}: ${pct}% done`}>
+          <span className="text-[20px]">{n}</span>
+        </ProgressRing>
+      </span>
+    </>
+  );
+}
 
 const DAY_BUTTON: Record<DayState, string> = { done: "Review", next: "Continue", "in-progress": "Continue", "not-started": "Start", guides: "Open" };
 
@@ -213,39 +283,33 @@ function JourneySection({ journey }: { journey?: JourneyProgress }) {
         <h2 id="journey-title" className="text-[22px] font-bold text-ink sm:text-[26px]">
           Your journey, day by day
         </h2>
-        <p className="text-[15px] text-ink-secondary">What happens on each day, with practice for every task. Go in order, or jump to any day.</p>
+        <p className="text-[15px] text-ink-secondary">Each ring fills as you answer. Go in order, or jump to any day.</p>
       </div>
       <ol className="flex flex-col">
         {SSB_DAYS.map((day) => {
           const p = journey?.days.find((x) => x.dayId === day.id);
           const state = p && journey ? dayState(p, journey.mission) : "guides";
           const here = state === "next" || (state === "in-progress" && journey?.mission && journey.mission !== "all-done" && journey.mission.dayNumber === day.dayNumber);
-          const tone = state === "done" ? "done" : state === "next" ? "here" : "muted";
           const word = state === "done" ? "All done" : state === "next" ? "You're here" : state === "in-progress" ? "In progress" : state === "not-started" ? "Not started" : "Guides and tasks";
           const count = p && p.total > 0 ? `${p.done} of ${p.total} questions` : "Read the guide";
           return (
             <li key={day.id} className="border-b border-(--rule) last:border-b-0">
-              <div className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-5 md:grid-cols-[44px_minmax(0,1fr)_200px_120px] md:gap-x-5">
-                <StepCircle tone={tone} size="lg">
-                  {state === "done" ? <Check aria-hidden="true" size={20} /> : day.dayNumber}
-                </StepCircle>
+              <div className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-4 md:grid-cols-[72px_minmax(0,1fr)_190px_120px] md:gap-x-5 md:py-5">
+                <DayRing n={day.dayNumber} state={state} pct={p && p.total > 0 ? percent(p.done, p.total) : 0} />
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="label-muted">Day {day.dayNumber}</span>
-                  <span className="text-[17px] font-semibold text-ink">{day.title}</span>
-                  <span className="text-[14px] leading-snug text-ink-secondary max-sm:hidden">{day.description}</span>
-                </div>
-                <div className="col-span-2 col-start-2 flex flex-col gap-1.5 md:col-span-1 md:col-start-auto">
-                  <span className={here ? "label-muted text-brand-accent!" : "state-tag"} data-state={state === "done" ? "strong" : state === "not-started" || state === "guides" ? "not_enough_evidence" : undefined}>
-                    {word}
+                  <span className={here ? "label-muted text-brand-accent!" : "label-muted"}>
+                    Day {day.dayNumber}
+                    {here ? " · You're here" : ""}
                   </span>
-                  {p && p.total > 0 && (
-                    <span className="journey-meter" style={{ maxWidth: 190 }}>
-                      <i style={{ width: `${percent(p.done, p.total)}%` }} />
-                    </span>
-                  )}
-                  <span className="text-[13px] text-ink-secondary">{count}</span>
+                  <span className="text-[17px] font-semibold text-ink">{day.title}</span>
+                  <span className="text-[14px] leading-snug text-ink-secondary max-md:hidden">{day.description}</span>
+                  <span className="text-[13px] text-ink-secondary md:hidden">{p && p.total > 0 ? count : word}</span>
                 </div>
-                <Button asChild size="primary" variant="outline" className={`col-start-3 row-start-1 w-fit justify-self-end no-underline md:col-start-auto md:row-start-auto ${outline}`}>
+                <div className="flex flex-col gap-0.5 max-md:hidden">
+                  <span className="font-[family-name:var(--font-serif)] text-[22px] font-bold text-ink">{p && p.total > 0 ? `${percent(p.done, p.total)}%` : "—"}</span>
+                  <span className="text-[13px] text-ink-secondary">{p && p.total > 0 ? (state === "done" ? "All done" : count) : "Guides and tasks"}</span>
+                </div>
+                <Button asChild size="primary" variant="outline" className={`w-fit justify-self-end no-underline max-md:min-h-10 max-md:px-3.5 max-md:text-[14px] ${outline}`}>
                   <Link href={`/student/practice/${day.id}`} aria-label={`${DAY_BUTTON[state]} Day ${day.dayNumber}: ${day.title}`}>
                     {DAY_BUTTON[state]}
                   </Link>
@@ -271,17 +335,17 @@ function TimedSection() {
         </h2>
         <p className="text-[15px] text-ink-secondary">Like the real tests, with AI feedback on how you did.</p>
       </div>
-      <ul className="grid gap-3.5 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {TIMED.map(({ href, title, note, meta, Icon }) => (
           <li key={href} className="min-w-0">
-            <Link href={href} className="practice-tile flex h-full items-start gap-4 rounded-card border border-hairline bg-white p-5 no-underline">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-base text-brand-accent">
+            <Link href={href} className="practice-tile flex h-full flex-col items-start gap-3 rounded-card border border-hairline bg-white p-5 no-underline">
+              <span className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-surface-base text-brand-accent">
                 <Icon aria-hidden="true" size={20} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-[16px] font-semibold text-ink">{title}</span>
                 <span className="text-[14px] leading-snug text-ink-secondary">{note}</span>
-                <span className="label-muted mt-1">{meta}</span>
+                <span className="label-muted mt-auto pt-1">{meta}</span>
               </span>
             </Link>
           </li>
@@ -293,7 +357,7 @@ function TimedSection() {
 
 // ---- 4. Problem set ------------------------------------------------------------------------
 
-function ProblemSection({ problems, problemsError, today }: Pick<PracticeCentreData, "problems" | "problemsError" | "today">) {
+function ProblemSection({ problems, problemsError, stats, today }: Pick<PracticeCentreData, "problems" | "problemsError" | "stats" | "today">) {
   const daily = problems ? dailyProblem(problems, today) : null;
   const dailySolved = isSolved(daily?.status);
   const nextUp = problems ? nextToTry(problems, daily?.key) : [];
@@ -365,34 +429,56 @@ function ProblemSection({ problems, problemsError, today }: Pick<PracticeCentreD
               </ul>
             </div>
           )}
+          {stats && (
+            <div className="flex flex-col gap-3">
+              <p className="label-muted">Your activity · last 5 weeks</p>
+              <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+                <ActivityGrid days={stats.days} today={today} />
+                <p className="text-[13px] leading-relaxed text-ink-secondary">
+                  A square is a day you answered
+                  <br />a problem. Darker means more.
+                </p>
+              </div>
+            </div>
+          )}
         </>
       )}
     </section>
   );
 }
 
+const LEVEL_COLOUR = { easy: "#167a35", medium: "#e0a02a", hard: "#a02828" } as const;
+
 function SolvedByLevel({ problems, stats }: { problems?: ProblemSummary[]; stats?: ProblemStats }) {
+  const solvedAll = stats ? DIFFICULTIES.reduce((n, l) => n + stats.solved[l], 0) : 0;
+  const totalAll = stats ? DIFFICULTIES.reduce((n, l) => n + stats.total[l], 0) : 0;
   return (
     <section aria-labelledby="level-title" className={sideCard}>
       <h2 id="level-title" className="label-muted">
         Solved by level
       </h2>
       {stats ? (
-        <ul className="flex flex-col gap-4">
-          {DIFFICULTIES.map((lvl) => (
-            <li key={lvl} className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
+        <div className="flex items-center gap-5">
+          <DonutChart
+            size={132}
+            stroke={16}
+            parts={DIFFICULTIES.map((lvl) => ({ value: totalAll > 0 ? stats.solved[lvl] / totalAll : 0, color: LEVEL_COLOUR[lvl] }))}
+            label={`${solvedAll} of ${totalAll} problems solved`}
+          >
+            <span className="font-[family-name:var(--font-serif)] text-[24px] leading-none font-bold text-ink">{solvedAll}</span>
+            <span className="text-[11px] text-ink-secondary">of {totalAll}</span>
+          </DonutChart>
+          <ul className="flex flex-1 flex-col gap-3">
+            {DIFFICULTIES.map((lvl) => (
+              <li key={lvl} className="flex items-center justify-between gap-3">
                 <DifficultyTag difficulty={lvl} />
                 <span className="text-[14px] font-semibold text-ink">
                   {stats.solved[lvl]} of {stats.total[lvl]}
                 </span>
-              </div>
-              <div className="journey-meter" style={{ maxWidth: "none", height: 8 }} role="progressbar" aria-label={`${DIFFICULTY_LABEL[lvl]}: ${stats.solved[lvl]} of ${stats.total[lvl]} solved`} aria-valuemin={0} aria-valuemax={stats.total[lvl]} aria-valuenow={stats.solved[lvl]}>
-                <i style={{ width: `${percent(stats.solved[lvl], stats.total[lvl])}%` }} />
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : (
         <p className="flex flex-wrap items-center gap-x-2 text-[14px] text-ink-secondary">
           We couldn&apos;t load your stats. <RetryLink />
@@ -467,9 +553,7 @@ function ContestRow({ c, nowMs }: { c: ContestSummary; nowMs: number }) {
   return (
     <div className="flex flex-col gap-3 border-t border-(--rule) px-1 pt-5 sm:flex-row sm:items-center sm:gap-4 sm:px-2">
       <div className="flex min-w-0 flex-1 items-center gap-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-base text-brand-accent">
-          <Trophy aria-hidden="true" size={20} />
-        </span>
+        <CalendarLeaf iso={c.state === "upcoming" ? c.startsAt : c.endsAt} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[16px] font-semibold text-ink">Weekly contest #{c.number}</span>
           <span className="text-[14px] text-ink-secondary">{CONTEST_LINE[step](c, nowMs)}</span>
