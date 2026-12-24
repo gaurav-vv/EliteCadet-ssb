@@ -590,7 +590,8 @@
    via :has(), so the header, page ground and cards change together. Pages not yet approved are
    untouched. When every page is approved, these move up into the base token block. */
 .workspace-app:has(.field-manual),
-.site-public:has(.field-manual) {
+.site-public:has(.field-manual),
+.flow-page:has(.field-manual) {
   --surface-base: #f7f5ef;
   --hairline: #e3dfd3;
   --rule: #eeeae0;
@@ -600,6 +601,10 @@
 .site-public:has(.field-manual) {
   --site-bg-soft: #f7f5ef;
   --site-line: #e3dfd3;
+  background: #f7f5ef;
+}
+/* Onboarding and other standalone flow pages (T123): the same paper ground. */
+.flow-page:has(.field-manual) {
   background: #f7f5ef;
 }
 /* Account-type cards on the sign-up form (T123). Selected = 2px green border, tint and a filled check. */

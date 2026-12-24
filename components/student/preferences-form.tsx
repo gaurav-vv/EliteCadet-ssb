@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +33,8 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
   const set = (k: keyof typeof values) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
   const err = (k: keyof PreferencesInput) =>
     errors[k] ? (
-      <p id={`pref-${k}-error`} role="alert" className="text-[13px] text-danger-text">
+      <p id={`pref-${k}-error`} role="alert" className="flex items-center gap-1.5 text-[12.5px] font-semibold text-danger-text">
+        <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
         {errors[k]}
       </p>
     ) : null;
@@ -59,6 +61,12 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+      {message && !message.ok && (
+        <p role="alert" className="flex items-center gap-2.5 rounded-lg border border-[#f0b8b2] bg-[#fdecea] px-3.5 py-3 text-sm font-semibold text-danger-text">
+          <CircleAlert aria-hidden="true" className="size-[18px] shrink-0" />
+          {message.text}
+        </p>
+      )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="pref-name">Your name</Label>
         <Input id="pref-name" value={values.fullName} onChange={(e) => set("fullName")(e.target.value)} className="min-h-11" {...aria("fullName")} />
@@ -68,7 +76,7 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="pref-scheme">Entry you&apos;re preparing for</Label>
           <Select value={values.entryScheme} onValueChange={set("entryScheme")}>
-            <SelectTrigger id="pref-scheme" className="min-h-11" {...aria("entryScheme")}>
+            <SelectTrigger id="pref-scheme" className="min-h-11 w-full" {...aria("entryScheme")}>
               <SelectValue placeholder="Choose an entry" />
             </SelectTrigger>
             <SelectContent>
@@ -89,7 +97,7 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="pref-stage">Where you are now</Label>
           <Select value={values.preparationStage} onValueChange={set("preparationStage")}>
-            <SelectTrigger id="pref-stage" className="min-h-11" {...aria("preparationStage")}>
+            <SelectTrigger id="pref-stage" className="min-h-11 w-full" {...aria("preparationStage")}>
               <SelectValue placeholder="Choose one" />
             </SelectTrigger>
             <SelectContent>
@@ -105,7 +113,7 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="pref-minutes">Time you can give each day</Label>
           <Select value={values.dailyStudyMinutes} onValueChange={set("dailyStudyMinutes")}>
-            <SelectTrigger id="pref-minutes" className="min-h-11" {...aria("dailyStudyMinutes")}>
+            <SelectTrigger id="pref-minutes" className="min-h-11 w-full" {...aria("dailyStudyMinutes")}>
               <SelectValue placeholder="Choose a time" />
             </SelectTrigger>
             <SelectContent>
@@ -121,7 +129,7 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="pref-language">Preferred language</Label>
           <Select value={values.preferredLanguage} onValueChange={set("preferredLanguage")}>
-            <SelectTrigger id="pref-language" className="min-h-11">
+            <SelectTrigger id="pref-language" className="min-h-11 w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -137,11 +145,11 @@ export function PreferencesForm({ initial, mode, next }: { initial: StudentPrefe
         {err("goals")}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending} className="min-h-11">
+        <Button type="submit" disabled={pending} className={mode === "onboarding" ? "h-12 w-full px-8 text-base sm:w-auto" : "min-h-11"}>
           {pending ? "Saving…" : mode === "onboarding" ? "Continue" : "Save"}
         </Button>
-        {message && (
-          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>
+        {message?.ok && (
+          <p role="status" className="text-[13px] text-ink">
             {message.text}
           </p>
         )}
