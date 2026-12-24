@@ -7,8 +7,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { draftKey, useDraftWriter, useStoredDraft } from "@/hooks/use-draft";
 import { UNSENT_MESSAGE, useLeavePageGuard } from "@/hooks/use-leave-page-guard";
 import { submitDiagnosticAction } from "@/lib/actions/student";
-import type { DiagnosticFormItem } from "@/types/diagnostic";
+import type { DiagnosticFormItem, DiagnosticSection } from "@/types/diagnostic";
 import { safeAction } from "@/lib/utils/safe-action";
+import "@/styles/t123-practice.css";
 
 type Answer = { optionId?: string; response?: string };
 
@@ -21,6 +22,14 @@ interface DiagnosticDraft {
 }
 
 const DRAFT_KEY = draftKey("diagnostic");
+
+const SECTION_LABEL: Record<DiagnosticSection, string> = {
+  knowledge: "SSB knowledge · Choose one",
+  reasoning: "Reasoning · Choose one",
+  communication: "Written · A few sentences",
+  situational_reasoning: "Written · A few sentences",
+  self_awareness: "Written · A few sentences",
+};
 
 // Low-pressure on purpose (PRD §9.3): no timer, every question can be
 // skipped, and nothing is marked right or wrong while answering.
@@ -86,21 +95,23 @@ export function DiagnosticRunner({ items }: { items: DiagnosticFormItem[] }) {
   }
 
   return (
-    <section aria-labelledby="diag-q" className="glass-regular flex flex-col gap-5 rounded-card p-6">
-      <div className="flex items-center justify-between text-[13px] text-ink-secondary">
-        <span>
-          Question {index + 1} of {items.length}
-        </span>
-        <span>{item.options ? "Choose one" : "A few sentences is plenty"}</span>
+    <section aria-labelledby="diag-q" className="flex flex-col gap-5 rounded-panel border border-hairline bg-white px-4 py-5 sm:p-8">
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <span className="text-[15px] font-semibold text-ink">
+            Question {index + 1} of {items.length}
+          </span>
+          <span className="label-muted">{SECTION_LABEL[item.section]}</span>
+        </div>
+        <div className="fm-track" aria-hidden="true">
+          <div className="fm-track-fill" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
+        </div>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-hairline" aria-hidden="true">
-        <div className="h-full rounded-full bg-brand-accent" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
-      </div>
-      <h2 id="diag-q" className="text-[18px] font-semibold text-ink">
+      <h2 id="diag-q" className="text-[20px] leading-normal font-bold text-ink sm:text-[22px]">
         {item.prompt}
       </h2>
       {item.options ? (
-        <div role="radiogroup" aria-labelledby="diag-q" className="flex flex-col gap-2">
+        <div role="radiogroup" aria-labelledby="diag-q" className="flex flex-col gap-2.5">
           {item.options.map((o) => (
             <button
               key={o.id}
@@ -109,32 +120,48 @@ export function DiagnosticRunner({ items }: { items: DiagnosticFormItem[] }) {
               aria-checked={answer.optionId === o.id}
               onClick={() => setAnswer({ optionId: o.id })}
               data-selected={answer.optionId === o.id ? "true" : undefined}
-              className="mcq-option problem-option glass-thin row-hover-tint flex min-h-11 items-center justify-between gap-3 rounded-control px-4 py-2.5 text-left text-sm text-ink"
+              className="fm-option"
             >
-              <span>{o.label}</span>
-              {answer.optionId === o.id && <span className="shrink-0 text-[13px] font-medium text-brand-accent">Your answer</span>}
+              <span aria-hidden="true" className="fm-radio" />
+              <span className="flex-1">{o.label}</span>
+              {answer.optionId === o.id && <span className="fm-option-tag" data-tone="picked">Your answer</span>}
             </button>
           ))}
         </div>
       ) : (
-        <Textarea aria-label="Your answer" value={answer.response ?? ""} onChange={(e) => setAnswer({ response: e.target.value })} maxLength={2000} className="min-h-32" />
+        <div className="flex flex-col gap-2">
+          <label htmlFor="diag-answer" className="text-[15px] font-semibold text-ink">
+            Your answer
+          </label>
+          <Textarea
+            id="diag-answer"
+            value={answer.response ?? ""}
+            onChange={(e) => setAnswer({ response: e.target.value })}
+            maxLength={2000}
+            placeholder="A few sentences is plenty."
+            className="min-h-36 text-[16px] leading-relaxed"
+          />
+          <span className="text-[14px] text-ink-secondary">Leave it blank to skip.</span>
+        </div>
       )}
       {error && (
-        <p role="alert" className="text-[13px] text-danger-text">
+        <p role="alert" className="text-[14px] text-danger-text">
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="outline" disabled={index === 0 || pending} onClick={() => move(index - 1)} className="min-h-11">
+      <div className="flex items-center justify-between gap-3 border-t border-(--rule) pt-5">
+        <Button type="button" variant="outline" size="primary" disabled={index === 0 || pending} onClick={() => move(index - 1)}>
+          <span aria-hidden="true">←</span>
           Previous
         </Button>
         {last ? (
-          <Button type="button" disabled={pending} onClick={() => void submit()} className="min-h-11">
+          <Button type="button" size="primary" disabled={pending} onClick={() => void submit()}>
             {pending ? "Saving…" : "Finish"}
           </Button>
         ) : (
-          <Button type="button" onClick={() => move(index + 1)} className="min-h-11">
+          <Button type="button" size="primary" onClick={() => move(index + 1)}>
             {answer.optionId || answer.response?.trim() ? "Next" : "Skip"}
+            <span aria-hidden="true">→</span>
           </Button>
         )}
       </div>

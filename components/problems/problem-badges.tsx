@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { CheckCircle2, Circle, CircleDot } from "lucide-react";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DIFFICULTY_LABEL, STATUS_LABEL } from "@/lib/problems/catalog";
@@ -33,6 +34,37 @@ export function ProblemStatusIcon({ status }: { status: ProblemStatus }) {
     <span className="inline-flex text-hairline" title="Not tried">
       <Circle aria-hidden="true" size={18} />
       <span className="sr-only">Not tried</span>
+    </span>
+  );
+}
+
+const PIPS: Record<ProblemDifficulty, string> = { easy: "■□□", medium: "■■□", hard: "■■■" };
+
+/** Field Manual difficulty (T123): filled pips as a shape cue, always with the word. */
+export function DifficultyPips({ difficulty }: { difficulty: ProblemDifficulty | null }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {difficulty && (
+        <span aria-hidden="true" className="font-[family-name:var(--font-label)] tracking-[1px]">
+          {PIPS[difficulty]}
+        </span>
+      )}
+      {difficulty ? DIFFICULTY_LABEL[difficulty] : "Unrated"}
+    </span>
+  );
+}
+
+/**
+ * Field Manual status (T123): a dot whose shape says the state (filled = solved,
+ * thick ring = tried, thin ring = not tried) next to the word. Needs
+ * styles/t123-practice.css on the page.
+ */
+export function ProblemStatusLabel({ status, className }: { status: ProblemStatus; className?: string }) {
+  const tone = status === "solved" || status === "solved_after_solution" ? "done" : status === "tried" ? "between" : "todo";
+  return (
+    <span className={cn("fm-status", className)} data-tone={tone}>
+      <span aria-hidden="true" className="fm-dot" data-tone={tone} />
+      {status ? STATUS_LABEL[status] : "Not tried"}
     </span>
   );
 }

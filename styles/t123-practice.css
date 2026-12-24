@@ -1,0 +1,210 @@
+/*
+ * Field Manual states for the practice days, problem set and diagnostic (T123).
+ * Every selected / answered / correct look lives here as a data attribute on a
+ * plain class, never as conditional Tailwind on the component (AGENTS.md §7.12).
+ * Each state also changes shape or carries words, so it never depends on colour
+ * alone (§7.10): a filled letter, a dashed border, a filled or ringed dot.
+ */
+
+/* One answer option: lettered circle + label (+ a word tag once checked). */
+.fm-option {
+  display: flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-duration) var(--motion-easing),
+    background-color var(--motion-duration) var(--motion-easing);
+}
+.fm-option:hover:not(:disabled) {
+  border-color: var(--ink-secondary);
+}
+.fm-option:disabled {
+  cursor: default;
+}
+.fm-option:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+.fm-option[data-selected="true"],
+.fm-option[data-correct="true"] {
+  border: 2px solid var(--brand-accent);
+  padding-inline: 15px;
+  background: var(--tint-selected);
+}
+.fm-option[data-incorrect="true"] {
+  border: 2px dashed var(--ink);
+  padding-inline: 15px;
+  background: #ffffff;
+}
+.fm-option-letter {
+  display: inline-flex;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.fm-option[data-selected="true"] .fm-option-letter,
+.fm-option[data-correct="true"] .fm-option-letter {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+.fm-option[data-incorrect="true"] .fm-option-letter {
+  border-color: var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+}
+.fm-option-tag {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.fm-option[data-correct="true"] .fm-option-tag {
+  color: var(--brand-accent);
+}
+/* The diagnostic marks nothing right or wrong: its "Your answer" tag stays green. */
+.fm-option[data-selected="true"] .fm-option-tag[data-tone="picked"] {
+  color: var(--brand-accent);
+}
+/* A radio ring for the diagnostic (nothing is marked right or wrong there). */
+.fm-radio {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #ffffff;
+}
+.fm-option[data-selected="true"] .fm-radio {
+  border: 6px solid var(--brand-accent);
+}
+
+/* Status dots: filled = done, thick ring = in between, thin ring = not yet. */
+.fm-dot {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--ink-secondary);
+  border-radius: 999px;
+  background: #ffffff;
+}
+.fm-dot[data-size="md"] {
+  width: 14px;
+  height: 14px;
+}
+.fm-dot[data-tone="done"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+}
+.fm-dot[data-tone="between"] {
+  border: 4px solid var(--ink);
+}
+.fm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-secondary);
+}
+.fm-status[data-tone="done"] {
+  color: var(--brand-accent);
+  font-weight: 600;
+}
+.fm-status[data-tone="between"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Progress bars. Inside the warm "do this first" card the track is warm too. */
+.fm-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--rule);
+}
+.do-first .fm-track {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent-warm) 18%, #ffffff);
+}
+.fm-track-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand-accent);
+}
+
+/* The current day among the five, and the student's own leaderboard row. */
+.fm-day-link[aria-current="page"] {
+  background: var(--tint-selected);
+  font-weight: 600;
+}
+.fm-day-chip {
+  border: 1px solid var(--hairline);
+  background: #ffffff;
+}
+.fm-day-chip[aria-current="page"] {
+  border: 1.5px solid var(--brand-accent);
+  background: var(--tint-selected);
+  font-weight: 600;
+}
+.fm-filter[data-active="true"] {
+  border: 1.5px solid var(--brand-accent);
+  background: var(--tint-selected);
+  font-weight: 600;
+}
+.fm-me-row[data-me="true"] {
+  background: var(--tint-selected);
+  box-shadow: inset 3px 0 0 var(--brand-accent);
+}
+
+/* A short message after an answer: a left rule, green when right. */
+.fm-callout {
+  border-left: 3px solid var(--ink);
+  background: var(--surface-base);
+}
+.fm-callout[data-tone="note"] {
+  border-left-color: var(--brand-accent);
+  background: var(--tint-selected);
+}
+.fm-callout[data-tone="good"] {
+  border-left-color: var(--brand-accent);
+  background: var(--tint-selected);
+  color: var(--brand-accent);
+}
+
+/* Self-assessment 1–5 buttons. */
+.fm-rate {
+  border: 1px solid var(--hairline);
+  background: #ffffff;
+  color: var(--ink-secondary);
+}
+.fm-rate[aria-checked="true"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-option {
+    transition: none;
+  }
+}

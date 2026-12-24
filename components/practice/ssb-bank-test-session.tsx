@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
+import { StepCircle } from "@/components/ui/step-circle";
 import { CarouselRunner, type CarouselProgress } from "@/components/practice/carousel-runner";
 import { McqTestRunner } from "@/components/practice/mcq-test-runner";
 import { ResumeTestCard } from "@/components/practice/resume-test-card";
@@ -130,25 +131,41 @@ export function SsbBankTestSession({
   if (phase === "instructions") {
     const draft = saved.draft;
     return (
-      <div className="mx-auto flex max-w-xl flex-1 flex-col justify-center gap-6 py-10">
-        <div>
-          <Link href={backHref} className="text-xs text-brand-accent hover:underline">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 pb-10">
+        <div className="flex flex-col gap-2.5">
+          <Link href={backHref} className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold text-brand-accent no-underline hover:underline">
             ← {backLabel}
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold text-ink">{title}</h1>
+          <p className="eyebrow">Timed test · {backLabel}</p>
+          <h1 className="text-[26px] leading-tight font-bold text-ink sm:text-[36px]">{title}</h1>
+          <p className="text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]">{description}</p>
         </div>
         {draft && <ResumeTestCard status={draft.status} answered={answeredCount(draft)} total={itemCount} onResume={resume} onDiscard={saved.discard} />}
-        <div className="glass-regular flex flex-col gap-3 px-6 py-6">
-          <p className="text-sm text-ink">{description}</p>
-          {context && <p className="text-sm text-ink-secondary">{context}</p>}
-          <ul className="flex flex-col gap-1 text-sm text-ink-secondary">
-            <li>{itemCount} {itemCount === 1 ? "item" : "items"}</li>
-            <li>{itemKind === "mcq" ? timingLabel({ mode: "budget", totalSeconds: mcqSeconds }) : timingLabel(timing)}</li>
-            <li>The timer starts when you press Start and can&apos;t be paused, so read these instructions first.</li>
-            <li>Your answers are kept on this device as you go. If the page reloads, you can pick up where you left off, but the timer keeps running.</li>
-          </ul>
-        </div>
-        {!draft && <Button onClick={start}>Start {title}</Button>}
+        <section aria-labelledby="test-before" className="flex flex-col gap-3 rounded-panel border border-hairline bg-white px-4 py-5 sm:p-8">
+          <p className="label-muted">Before you start</p>
+          <h2 id="test-before" className="text-[21px] font-bold text-ink sm:text-[24px]">
+            How this test works
+          </h2>
+          {context && <p className="text-[15px] leading-relaxed text-ink-secondary">{context}</p>}
+          <ol className="ruled flex flex-col">
+            {[
+              `${itemCount} ${itemCount === 1 ? "item" : "items"}`,
+              itemKind === "mcq" ? timingLabel({ mode: "budget", totalSeconds: mcqSeconds }) : timingLabel(timing),
+              "The timer starts when you press Start and can't be paused, so read these instructions first.",
+              "Your answers are kept on this device as you go. If the page reloads, you can pick up where you left off, but the timer keeps running.",
+            ].map((line, i) => (
+              <li key={i} className="flex gap-3.5 py-3 text-[15px] leading-normal text-ink">
+                <StepCircle n={i + 1} size="sm" />
+                <span>{line}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+        {!draft && (
+          <Button onClick={start} size="primary" className="w-full sm:w-fit">
+            Start {title}
+          </Button>
+        )}
       </div>
     );
   }
@@ -203,7 +220,7 @@ export function SsbBankTestSession({
   return (
     <div className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
       <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10">
-        <h1 className="text-xl font-semibold text-ink">Submitted</h1>
+        <h1 className="text-[26px] font-bold text-ink">Submitted</h1>
         {score && (
           <p className="text-[28px] font-bold text-ink">
             {score.correct} / {score.total}
@@ -214,7 +231,7 @@ export function SsbBankTestSession({
           {score ? `You got ${score.correct} of ${score.total} right. ` : ""}Your {title} responses are saved to your account, and your
           mentor can see them.
         </p>
-        <Button asChild size="sm">
+        <Button asChild size="primary" className="no-underline">
           <Link href={backHref}>Back to {backLabel}</Link>
         </Button>
       </div>
