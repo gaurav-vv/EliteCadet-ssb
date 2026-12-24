@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
+import { BackLink, PageTitle } from "@/components/admin/people/people-parts";
+import { Section } from "@/components/mentor/mentee/mentee-sections";
 import { LessonEditor } from "@/components/courses/lesson-editor";
 import { getActor } from "@/lib/server/auth/guard";
 import { getLessonAdmin } from "@/lib/server/courses/admin";
@@ -21,46 +21,83 @@ const ACTION: Record<string, string> = {
   "lesson.archived": "Archived",
 };
 
-export default async function AdminLessonPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdminLessonPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
   const [result, actor] = await Promise.all([getLessonAdmin(id), getActor()]);
   if (!result.ok && result.error?.code === "not_found") notFound();
-  if (!result.ok || !result.data || !actor) return <RetryErrorState message={result.error?.message ?? "We couldn't load this lesson. Please try again."} />;
+  if (!result.ok || !result.data || !actor)
+    return (
+      <RetryErrorState
+        message={
+          result.error?.message ??
+          "We couldn't load this lesson. Please try again."
+        }
+      />
+    );
   const { versions, history } = result.data;
   const working = versions[0];
-  const inProgress = versions.some((v) => ["draft", "review", "approved"].includes(v.state));
+  const inProgress = versions.some((v) =>
+    ["draft", "review", "approved"].includes(v.state),
+  );
   return (
-    <div className="flex flex-col gap-6 pb-10">
-      <Link href={`/admin/courses/${result.data.courseId}`} className="inline-flex w-fit items-center gap-1 text-[13px] text-ink-secondary no-underline hover:text-ink">
-        <ChevronLeft aria-hidden="true" size={16} />
+    <div className="field-manual flex flex-col gap-5 pb-10">
+      <BackLink href={`/admin/courses/${result.data.courseId}`}>
         {result.data.courseTitle} · {result.data.moduleTitle}
-      </Link>
-      <h1 className="text-[28px] font-bold text-ink">{working?.title ?? "Lesson"}</h1>
-      {working && <LessonEditor key={working.id + working.state} lessonId={id} version={working} me={actor.id} canStartNew={!inProgress} />}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-labelledby="versions" className="glass-regular flex flex-col gap-3 rounded-card p-6">
-          <h2 id="versions" className="text-[18px] font-semibold text-ink">Versions</h2>
-          <ul className="flex flex-col divide-y divide-hairline text-sm">
+      </BackLink>
+      <PageTitle eyebrow="Lesson" title={working?.title ?? "Lesson"} />
+      {working && (
+        <LessonEditor
+          key={working.id + working.state}
+          lessonId={id}
+          version={working}
+          me={actor.id}
+          canStartNew={!inProgress}
+        />
+      )}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Section id="versions" eyebrow="Versions" title="All versions">
+          <ul>
             {versions.map((v) => (
-              <li key={v.id} className="flex min-h-11 items-center justify-between gap-3 py-2">
-                <span className="text-ink">Version {v.version} · {v.title}</span>
-                <span className="text-ink-secondary">{LESSON_STATES[v.state]}{v.publishedAt ? ` · ${formatIstDay(v.publishedAt)}` : ""}</span>
+              <li
+                key={v.id}
+                className="border-t border-(--rule) py-3.5 first:border-t-0"
+              >
+                <p className="text-[15.5px] font-bold text-ink">
+                  Version {v.version} · {v.title}
+                </p>
+                <p className="text-[14px] text-ink-secondary">
+                  {LESSON_STATES[v.state]}
+                  {v.publishedAt ? ` · ${formatIstDay(v.publishedAt)}` : ""}
+                </p>
               </li>
             ))}
           </ul>
-        </section>
-        <section aria-labelledby="history" className="glass-regular flex flex-col gap-3 rounded-card p-6">
-          <h2 id="history" className="text-[18px] font-semibold text-ink">History</h2>
-          <ol className="flex flex-col gap-2 text-[13px]">
+        </Section>
+        <Section id="history" eyebrow="History" title="What happened">
+          <ol>
             {history.map((h, i) => (
-              <li key={i}>
-                <span className="text-ink">{ACTION[h.action] ?? h.action}{h.version ? ` (v${h.version})` : ""}</span>
-                <span className="text-ink-secondary"> · {h.actorName ?? "someone"} · {formatIstDay(h.at)}</span>
-                {h.note && <p className="text-ink-secondary">“{h.note}”</p>}
+              <li
+                key={i}
+                className="border-t border-(--rule) py-3.5 first:border-t-0"
+              >
+                <p className="text-[15.5px] font-bold text-ink">
+                  {ACTION[h.action] ?? h.action}
+                  {h.version ? ` (v${h.version})` : ""}
+                </p>
+                <p className="text-[14px] text-ink-secondary">
+                  {h.actorName ?? "someone"} · {formatIstDay(h.at)}
+                </p>
+                {h.note && (
+                  <p className="text-[14px] text-ink-secondary">“{h.note}”</p>
+                )}
               </li>
             ))}
           </ol>
-        </section>
+        </Section>
       </div>
     </div>
   );

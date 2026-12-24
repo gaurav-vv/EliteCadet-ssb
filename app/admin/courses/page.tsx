@@ -1,45 +1,84 @@
 import type { Metadata } from "next";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
-import { DataTable } from "@/components/academy/shared/data-table";
-import { StatusBadge } from "@/components/academy/shared/status-badge";
+import { PageTitle } from "@/components/admin/people/people-parts";
+import { Row, Rows } from "@/components/academy/progress/progress-parts";
 import { CourseForm } from "@/components/courses/course-form";
-import { PageHeader } from "@/components/ui/page-header";
-import { listCoursesAdmin } from "@/lib/server/courses/admin";
-import { COMPETENCIES } from "@/types/courses";
+import { Section } from "@/components/mentor/mentee/mentee-sections";
 import { SectionLinks } from "@/components/ui/section-links";
 import { CONTENT_LINKS } from "@/lib/admin/sections";
+import { listCoursesAdmin } from "@/lib/server/courses/admin";
+import { COMPETENCIES } from "@/types/courses";
 
 export const metadata: Metadata = { title: "Courses" };
+
+const STATE = {
+  published: "Published",
+  archived: "Archived",
+  draft: "Draft",
+} as const;
 
 export default async function AdminCoursesPage() {
   const result = await listCoursesAdmin();
   return (
-    <div className="flex flex-col gap-6 pb-10">
-      <PageHeader eyebrow="Content" title="Courses" subtitle="Structured learning. Every lesson is reviewed by someone other than its author before students see it." />
-      <SectionLinks label="Content" links={CONTENT_LINKS} current="/admin/courses" />
+    <div className="field-manual flex flex-col gap-5 pb-10">
+      <PageTitle
+        eyebrow="Content"
+        title="Courses"
+        sub="Structured learning. Every lesson is reviewed by someone other than its author before students see it."
+      />
+      <SectionLinks
+        label="Content"
+        links={CONTENT_LINKS}
+        current="/admin/courses"
+      />
       {!result.ok || !result.data ? (
-        <RetryErrorState message={result.error?.message ?? "We couldn't load courses. Please try again."} />
+        <RetryErrorState
+          message={
+            result.error?.message ??
+            "We couldn't load courses. Please try again."
+          }
+        />
       ) : (
-        <div className="glass-regular rounded-card p-2 sm:p-4">
-          <DataTable
-            caption="Courses"
-            rows={result.data}
-            getRowKey={(c) => c.id}
-            getRowHref={(c) => `/admin/courses/${c.id}`}
-            columns={[
-              { key: "title", header: "Course", cell: (c) => c.title },
-              { key: "comp", header: "Builds", cell: (c) => COMPETENCIES[c.competency] },
-              { key: "status", header: "Status", cell: (c) => <StatusBadge label={c.status === "published" ? "Published" : c.status === "archived" ? "Archived" : "Draft"} tone={c.status === "published" ? "success" : "neutral"} /> },
-              { key: "lessons", header: "Lessons", cell: (c) => `${c.publishedLessons} published of ${c.lessons}` },
-              { key: "review", header: "In review", cell: (c) => (c.inReview > 0 ? <StatusBadge label={`${c.inReview} waiting`} tone="info" /> : <span className="text-ink-secondary">—</span>) },
-            ]}
-          />
-        </div>
+        <Section id="courses" eyebrow="Courses" title="All courses">
+          {result.data.length === 0 ? (
+            <p className="text-[15px] text-ink-secondary">
+              No courses yet. Create the first one below.
+            </p>
+          ) : (
+            <Rows>
+              {result.data.map((c) => (
+                <Row
+                  key={c.id}
+                  title={c.title}
+                  sub={`Builds ${COMPETENCIES[c.competency].toLowerCase()}`}
+                  href={`/admin/courses/${c.id}`}
+                >
+                  <span
+                    className={`inline-flex items-center gap-2 font-semibold ${c.status === "published" ? "text-brand-accent" : "text-[#a14b05]"}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full bg-current"
+                    />
+                    {STATE[c.status as keyof typeof STATE] ?? "Draft"}
+                  </span>
+                  <span>
+                    {c.publishedLessons} published of {c.lessons}
+                  </span>
+                  {c.inReview > 0 && (
+                    <span className="font-semibold text-[#a14b05]">
+                      {c.inReview} waiting for review
+                    </span>
+                  )}
+                </Row>
+              ))}
+            </Rows>
+          )}
+        </Section>
       )}
-      <section aria-labelledby="new-course" className="glass-regular flex flex-col gap-4 rounded-card p-6">
-        <h2 id="new-course" className="text-[18px] font-semibold text-ink">New course</h2>
+      <Section id="new-course" eyebrow="New" title="New course">
         <CourseForm />
-      </section>
+      </Section>
     </div>
   );
 }
