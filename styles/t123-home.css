@@ -1,0 +1,130 @@
+/*
+ * Field Manual states for the weekly contest attempt and review (T123).
+ * Selected / answered / current / correct looks live here as data attributes on
+ * plain classes, never as conditional Tailwind on the component (AGENTS.md §7.12).
+ * Each state also changes shape or carries words, so it never depends on colour
+ * alone (§7.10): a filled letter, "Your answer", a filled square, an outline ring.
+ */
+
+/* One answer option: lettered circle + label (+ "Your answer · Saved"). */
+.ct-option {
+  display: flex;
+  width: 100%;
+  min-height: 58px;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 17px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-duration) var(--motion-easing),
+    background-color var(--motion-duration) var(--motion-easing);
+}
+@media (min-width: 640px) {
+  .ct-option {
+    min-height: 64px;
+    padding: 8px 20px;
+    gap: 16px;
+    font-size: 18px;
+  }
+}
+button.ct-option:not([data-selected="true"]):hover:not(:disabled) {
+  border-color: var(--ink-secondary);
+}
+.ct-option:disabled,
+li.ct-option {
+  cursor: default;
+}
+.ct-option[data-selected="true"] {
+  border-color: var(--brand-accent);
+  box-shadow: inset 0 0 0 1px var(--brand-accent);
+  background: var(--tint-selected);
+}
+.ct-option[data-correct="true"] {
+  border-color: var(--status-success);
+  box-shadow: inset 0 0 0 1px var(--status-success);
+  background: var(--status-success-bg);
+}
+.ct-option[data-incorrect="true"] {
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+}
+.ct-letter {
+  display: inline-flex;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ct-option[data-selected="true"] .ct-letter {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+
+/* The timer: an ink outline; in the last 5 minutes it turns to the danger text colour with an alarm icon. */
+.workspace-app .ct-timer {
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  color: var(--ink);
+}
+.workspace-app .ct-timer[data-low="true"] {
+  border-color: var(--status-danger-text);
+  color: var(--status-danger-text);
+}
+
+/* Question map: filled = answered, ink ring = you are here, plain outline = not answered yet. */
+.workspace-app .ct-map-btn {
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, var(--hairline));
+  background: #ffffff;
+  color: var(--ink);
+}
+.workspace-app .ct-map-btn[data-answered="true"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+.workspace-app .ct-map-btn[data-unsaved="true"] {
+  border-style: dashed;
+  border-width: 2px;
+  border-color: var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+}
+.workspace-app .ct-map-btn[data-current="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ct-key {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, var(--hairline));
+  background: #ffffff;
+}
+.ct-key[data-kind="answered"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+}
+.ct-key[data-kind="current"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.ct-key[data-kind="unsaved"] {
+  border: 2px dashed var(--ink);
+}
