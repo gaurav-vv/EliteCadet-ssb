@@ -1628,3 +1628,4 @@ If building more features conflicts with making the core workflow reliable:
 - `[x]` Super Admin Content tab built in the approved design (owner, 2026-12-25, v1): library, add/edit content, courses, course, lesson, practice banks, bank, requests. Remaining Super Admin: Analytics, notifications
 - `[x]` Super Admin Analytics and notifications built in the approved design (owner, 2026-12-25, v1). Every Super Admin page is now redone. Remaining: mentor live video room, student notifications switch
 - `[x]` Student notifications switched to the approved Field Manual look (one-line `fieldManual`). Remaining: mentor live video room
+- `[x]` Live video room (shared by mentor, academy, student) restyled in the approved look: page, session card, join/waiting/ended panels, chat/people panel. Stage, controls bar and LiveKit logic unchanged. Every page in the T123 redesign is now done
