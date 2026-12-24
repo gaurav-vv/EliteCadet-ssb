@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { CircleAlert, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,26 +74,28 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
   }
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
-      <div className="flex flex-col gap-1 text-center">
+    <div className="glass-regular flex flex-col gap-6 px-5 py-8 sm:px-9 sm:py-10">
+      <div className="flex flex-col gap-1.5">
         <p className="eyebrow">Log in</p>
-        <h1 className="text-[26px] font-bold text-ink">Welcome back</h1>
-        <p className="text-sm text-ink-secondary">Log in to continue your preparation.</p>
+        <h2 className="text-[26px] font-bold text-ink sm:text-[30px]">Welcome back</h2>
+        <p className="text-[15px] text-ink-secondary">Log in to continue your preparation.</p>
       </div>
 
       {reason && REASON_MESSAGES[reason] && (
-        <Alert>
-          <AlertDescription>{REASON_MESSAGES[reason]}</AlertDescription>
+        <Alert className="border-[#c4d8cb] bg-[#eef4f0] text-brand-accent">
+          <Info aria-hidden="true" />
+          <AlertDescription className="font-semibold text-brand-accent">{REASON_MESSAGES[reason]}</AlertDescription>
         </Alert>
       )}
 
       {status === "error" && errorMessage && (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMessage}</AlertDescription>
+        <Alert variant="destructive" className="border-[#f0b8b2] bg-[#fdecea]">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription className="font-semibold">{errorMessage}</AlertDescription>
         </Alert>
       )}
 
-      <p className="text-center text-[12px] text-ink-secondary">Email and password are both required.</p>
+      <p className="-mt-2 text-[12.5px] text-ink-secondary">Email and password are both required.</p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <div className="flex flex-col gap-1.5">
@@ -113,7 +116,8 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
             disabled={status === "loading"}
           />
           {fieldErrors.email && (
-            <p id="email-error" role="alert" className="text-[12px] text-danger">
+            <p id="email-error" role="alert" className="flex items-center gap-1.5 text-[12.5px] font-semibold text-danger">
+              <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
               {fieldErrors.email}
             </p>
           )}
@@ -121,7 +125,7 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
-            <Link href="/forgot-password" className="text-xs text-ink-secondary hover:text-brand-accent">
+            <Link href="/forgot-password" className="text-[13px] font-semibold text-brand-accent hover:underline">
               Forgot password?
             </Link>
           </div>
@@ -141,12 +145,13 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
             disabled={status === "loading"}
           />
           {fieldErrors.password && (
-            <p id="password-error" role="alert" className="text-[12px] text-danger">
+            <p id="password-error" role="alert" className="flex items-center gap-1.5 text-[12.5px] font-semibold text-danger">
+              <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
               {fieldErrors.password}
             </p>
           )}
         </div>
-        <Button type="submit" disabled={status === "loading"} aria-busy={status === "loading"}>
+        <Button type="submit" disabled={status === "loading"} aria-busy={status === "loading"} className="h-12 w-full text-base">
           {status === "loading" ? "Logging in…" : "Log in"}
         </Button>
       </form>

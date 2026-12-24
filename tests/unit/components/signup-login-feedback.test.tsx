@@ -95,6 +95,19 @@ describe("SignupForm: account type cards", () => {
   });
 });
 
+describe("LoginForm: notices from a redirect", () => {
+  it("shows the message for a known reason, with an accessible alert", () => {
+    render(<LoginForm reason="password_updated" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Your password has been updated. Please log in.");
+    expect(screen.getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  });
+
+  it("shows no notice for an unknown reason", () => {
+    render(<LoginForm reason="something_else" />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
 describe("SignupForm: success is shown only after the backend confirms", () => {
   it("leaves a success message for the next screen and goes on after a real account exists", async () => {
     vi.mocked(signUp).mockResolvedValue({ ok: true, data: { role: "student", needsConfirmation: false } });

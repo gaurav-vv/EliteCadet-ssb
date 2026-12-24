@@ -1368,7 +1368,8 @@ typecheck, lint, unit tests and build passing.
 - `[x]` Student Me built in the approved chart design (owner, 2026-12-24): identity and SSB countdown, tiles for plan (daily-time bar), readiness (radar), assessments (due leaf), starting-point check (re-check timeline), notifications (feed) and profile chips, plus Sign out. tsc, lint, 1130 unit tests, build pass; sample data only
 - `[x]` Public landing page built in the approved design (owner, 2026-12-24, v11): hero with a photo and an example of the Home screen, feature strip, five-day rings, three example screens, role cards, three steps, closing call to action. Every visual is labelled as an example; no statistics. The header, footer, sign-up, login and request-demo pages are unchanged (the footer gained the AI note). tsc, lint, 1133 unit tests and build pass; e2e landing spec updated, not run (needs a browser run)
 - `[x]` Sign-up page built in the approved design (owner, 2026-12-24, v1): "what happens next" column with a photo, large student/academy cards (border, tint and check, not colour alone), the same fields and rules, confirm-your-email screen. Form logic, validation and messages unchanged. tsc, lint, 1134 unit tests and build pass
-- `[ ]` Public site: login, request-demo, forgot/reset password and onboarding still to design and approve one at a time
+- `[x]` Log-in page built in the approved design (owner, 2026-12-24, v1): "pick up where you left off" column with an example next-step card (labelled example), form card with notices and errors shown with an icon and text, same fields and rules. Form logic, redirects and messages unchanged. tsc, lint, 1136 unit tests and build pass
+- `[ ]` Public site: request-demo, forgot/reset password and onboarding still to design and approve one at a time
 
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in
