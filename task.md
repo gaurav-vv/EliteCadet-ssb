@@ -1616,3 +1616,4 @@ If building more features conflicts with making the core workflow reliable:
 - `[x]` Academy Home built in the approved design (owner, 2026-12-25, v1): steps, six numbers, flagged list. Sessions/activity lists and score charts removed from Home (their own pages remain). Remaining: all other Academy pages and Super Admin
 - `[x]` Academy Students list built in the approved design (owner, 2026-12-25, v1). Remaining Academy: batches, batch detail, mentors, student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
 - `[x]` Academy Batches list built in the approved design (owner, 2026-12-25, v1). Remaining Academy: batch detail, mentors, student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
+- `[x]` Academy Mentors page built in the approved design (owner, 2026-12-25, v1). Remaining Academy: batch detail, student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
