@@ -692,6 +692,10 @@
 .field-manual .rule > * + * {
   border-top: 1px solid var(--rule, var(--hairline));
 }
+/* Mentor lists (T123): the search box takes the 6px control radius of the approved design. */
+.field-manual [role="search"] label {
+  border-radius: 6px;
+}
 .field-manual .label-muted {
   font-family: var(--font-label), ui-monospace, monospace;
   font-size: 11px;
