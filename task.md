@@ -1624,3 +1624,4 @@ If building more features conflicts with making the core workflow reliable:
 - `[x]` Academy Content tab built in the approved design (owner, 2026-12-25, v1): Library, library item, Documents, document detail (Resources already redone). Remaining Academy: settings, notifications; then Super Admin
 - `[x]` Academy settings and notifications built in the approved design (owner, 2026-12-25, v1). The Academy workspace is now fully redone except the live video room; remaining: Super Admin, student notifications switch
 - `[x]` Super Admin Home built in the approved design (owner, 2026-12-25, v1). Remaining Super Admin: People (users, academies and details), Content (library, courses, practice banks, requests), Analytics, notifications
+- `[x]` Super Admin People tab built in the approved design (owner, 2026-12-25, v1): users, academies, user detail, academy detail. Remaining Super Admin: Content (library, courses, practice banks, requests), Analytics, notifications
