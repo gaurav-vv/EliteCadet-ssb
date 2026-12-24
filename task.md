@@ -1370,7 +1370,8 @@ typecheck, lint, unit tests and build passing.
 - `[x]` Sign-up page built in the approved design (owner, 2026-12-24, v1): "what happens next" column with a photo, large student/academy cards (border, tint and check, not colour alone), the same fields and rules, confirm-your-email screen. Form logic, validation and messages unchanged. tsc, lint, 1134 unit tests and build pass
 - `[x]` Log-in page built in the approved design (owner, 2026-12-24, v1): "pick up where you left off" column with an example next-step card (labelled example), form card with notices and errors shown with an icon and text, same fields and rules. Form logic, redirects and messages unchanged. tsc, lint, 1136 unit tests and build pass
 - `[x]` Request-demo page built in the approved design (owner, 2026-12-24, v1): "what a demo covers" and "what happens next" column, interest options as cards (real radio inputs), field errors with icon and text, restyled sent state. Form logic, validation and the server action unchanged. tsc, lint, 1137 unit tests and build pass
-- `[ ]` Public site: forgot/reset password, accept-invite, privacy/terms and onboarding still to design and approve one at a time
+- `[x]` Forgot-password page built in the approved design (owner, 2026-12-24, v1): three-step "how it works" column, restyled form card, notices and sent state. Form logic and the neutral "if an account exists" wording unchanged. tsc, lint, 1139 unit tests and build pass
+- `[ ]` Public site: reset-password, accept-invite, privacy/terms and onboarding still to design and approve one at a time
 
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in

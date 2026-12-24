@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { CircleAlert, Info, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,36 +37,39 @@ export function ForgotPasswordForm({ reason }: { reason?: string }) {
 
   if (status === "sent") {
     return (
-      <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
-        <h1 className="text-[26px] font-bold text-ink">Check your email</h1>
-        <p className="text-sm text-ink-secondary">
-          If an account exists for {email}, we&apos;ve sent a link to reset your password.
+      <div role="status" className="glass-regular flex flex-col items-start gap-3 px-5 py-8 sm:px-9 sm:py-10">
+        <MailCheck aria-hidden="true" className="size-9 text-brand-accent" />
+        <h1 className="text-[1.75rem] font-bold text-ink">Check your email</h1>
+        <p className="text-base leading-relaxed text-ink-secondary">
+          If an account exists for <strong className="text-ink">{email}</strong>, we&apos;ve sent a link to reset your password.
         </p>
         <LocalMailboxNote />
-        <Button asChild variant="outline" size="sm">
-          <Link href="/login">Back to login</Link>
+        <Button asChild variant="outline" className="mt-2">
+          <Link href="/login">Back to log in</Link>
         </Button>
       </div>
     );
   }
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-5 py-10 sm:px-8">
-      <div className="flex flex-col gap-1 text-center">
+    <div className="glass-regular flex flex-col gap-6 px-5 py-8 sm:px-9 sm:py-10">
+      <div className="flex flex-col gap-1.5">
         <p className="eyebrow">Forgot password</p>
-        <h1 className="text-[26px] font-bold text-ink">Reset your password</h1>
-        <p className="text-sm text-ink-secondary">Enter your email and we&apos;ll send you a reset link.</p>
+        <h2 className="text-[26px] font-bold text-ink sm:text-[30px]">Reset your password</h2>
+        <p className="text-[15px] text-ink-secondary">Enter your email and we&apos;ll send you a reset link.</p>
       </div>
 
       {reason && REASON_MESSAGES[reason] && status !== "error" && (
-        <Alert>
-          <AlertDescription>{REASON_MESSAGES[reason]}</AlertDescription>
+        <Alert className="border-[#c4d8cb] bg-[#eef4f0] text-brand-accent">
+          <Info aria-hidden="true" />
+          <AlertDescription className="font-semibold text-brand-accent">{REASON_MESSAGES[reason]}</AlertDescription>
         </Alert>
       )}
 
       {status === "error" && errorMessage && (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMessage}</AlertDescription>
+        <Alert variant="destructive" className="border-[#f0b8b2] bg-[#fdecea]">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription className="font-semibold">{errorMessage}</AlertDescription>
         </Alert>
       )}
 
@@ -82,10 +86,17 @@ export function ForgotPasswordForm({ reason }: { reason?: string }) {
             disabled={status === "loading"}
           />
         </div>
-        <Button type="submit" disabled={status === "loading"}>
+        <Button type="submit" disabled={status === "loading"} className="h-12 w-full text-base">
           {status === "loading" ? "Sending…" : "Send reset link"}
         </Button>
       </form>
+
+      <p className="text-center text-sm text-ink-secondary">
+        Remembered it?{" "}
+        <Link href="/login" className="font-semibold text-brand-accent hover:underline">
+          Back to log in
+        </Link>
+      </p>
     </div>
   );
 }
