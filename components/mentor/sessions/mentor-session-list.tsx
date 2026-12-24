@@ -45,9 +45,13 @@ const STATUS: Record<
 export function MentorSessionList({
   sessions,
   empty,
+  hrefBase = "/mentor/sessions",
+  showMentor = false,
 }: {
   sessions: SessionRecord[];
   empty: { title: string; description: string };
+  hrefBase?: string;
+  showMentor?: boolean;
 }) {
   if (sessions.length === 0) {
     return (
@@ -96,7 +100,7 @@ export function MentorSessionList({
                   className="rounded-card border border-hairline bg-white"
                 >
                   <Link
-                    href={`/mentor/sessions/${s.id}`}
+                    href={`${hrefBase}/${s.id}`}
                     className="flex items-center gap-4 p-4 no-underline hover:bg-(--tint-selected) sm:gap-5 sm:px-6 sm:py-[18px]"
                   >
                     <CalendarLeaf iso={s.startsAt} />
@@ -106,7 +110,11 @@ export function MentorSessionList({
                       </span>
                       <span className="text-[14px] leading-snug text-ink-secondary">
                         {formatIstTimeRange(s.startsAt, s.endsAt)}
-                        {s.batchName ? ` · ${s.batchName}` : ""} · {audience}
+                        {s.batchName ? ` · ${s.batchName}` : ""}
+                        {showMentor && s.mentorName
+                          ? ` · with ${s.mentorName}`
+                          : ""}{" "}
+                        · {audience}
                       </span>
                       <span className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
                         <Icon
