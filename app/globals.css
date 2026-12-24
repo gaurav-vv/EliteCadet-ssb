@@ -602,6 +602,37 @@
   --site-line: #e3dfd3;
   background: #f7f5ef;
 }
+/* Account-type cards on the sign-up form (T123). Selected = 2px green border, tint and a filled check. */
+.role-card {
+  border: 1px solid var(--hairline);
+  background: #ffffff;
+}
+.role-card:hover {
+  border-color: color-mix(in srgb, var(--brand-accent) 35%, var(--hairline));
+}
+.role-card:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+.role-card[data-active="true"] {
+  border: 2px solid var(--brand-accent);
+  padding: calc(0.875rem - 1px);
+  background: var(--tint-selected, #eef4f0);
+}
+.role-card-icon {
+  background: var(--tint-selected, #eef4f0);
+}
+.role-card[data-active="true"] .role-card-icon {
+  background: #ffffff;
+}
+.role-card-dot {
+  border: 2px solid #c9c4b4;
+  background: #ffffff;
+}
+.role-card[data-active="true"] .role-card-dot {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+}
 .step-circle {
   display: inline-flex;
   flex: none;

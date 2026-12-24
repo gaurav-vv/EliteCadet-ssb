@@ -79,6 +79,22 @@ describe("SignupForm: required fields and field-specific errors", () => {
   });
 });
 
+describe("SignupForm: account type cards", () => {
+  it("shows the chosen account type as a radio and reveals the academy field only for academies", async () => {
+    const user = userEvent.setup();
+    render(<SignupForm />);
+    const student = screen.getByRole("radio", { name: /I'm a student/i });
+    const academy = screen.getByRole("radio", { name: /I run an academy/i });
+    expect(student).toBeChecked();
+    expect(academy).not.toBeChecked();
+    expect(screen.queryByLabelText(/academy name/i)).not.toBeInTheDocument();
+    await user.click(academy);
+    expect(academy).toBeChecked();
+    expect(student).not.toBeChecked();
+    expect(screen.getByLabelText(/academy name/i)).toBeInTheDocument();
+  });
+});
+
 describe("SignupForm: success is shown only after the backend confirms", () => {
   it("leaves a success message for the next screen and goes on after a real account exists", async () => {
     vi.mocked(signUp).mockResolvedValue({ ok: true, data: { role: "student", needsConfirmation: false } });
