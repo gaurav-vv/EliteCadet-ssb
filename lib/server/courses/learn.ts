@@ -62,7 +62,18 @@ export async function listCourses(): Promise<ServiceResult<LearnCourseSummary[]>
     ok: true,
     data: ((data ?? []) as Row[]).map((c) => {
       const lessons = lessonsOf(c).flatMap((m) => m.lessons);
-      return { slug: str(c.slug), title: str(c.title), summary: str(c.summary), competency: competency(c.competency), lessons: lessons.length, completed: lessons.filter((l) => progressOf(l, done) !== "not_started").length };
+      const todo = lessons.map((l, i) => ({ l, number: i + 1 })).filter(({ l }) => progressOf(l, done) !== "done");
+      const timed = todo.filter(({ l }) => l.durationMinutes !== null);
+      return {
+        slug: str(c.slug),
+        title: str(c.title),
+        summary: str(c.summary),
+        competency: competency(c.competency),
+        lessons: lessons.length,
+        completed: lessons.filter((l) => progressOf(l, done) !== "not_started").length,
+        minutesLeft: timed.length > 0 ? timed.reduce((n, { l }) => n + (l.durationMinutes ?? 0), 0) : null,
+        next: todo[0] ? { id: todo[0].l.id, title: todo[0].l.title, number: todo[0].number } : null,
+      };
     }),
   };
 }

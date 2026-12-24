@@ -60,6 +60,12 @@ describe("learning", () => {
     expect((await listCourses()).data?.[0]).toMatchObject({ lessons: 3, completed: 1 });
   });
 
+  it("reports the next lesson to read and the minutes left, from stated lengths", async () => {
+    db.queue.push({ data: [course], error: null }, { data: [{ lesson_id: L1, version_id: "v-a" }], error: null });
+    // Course order: L1 (done, 5 min), L2 (no length), L3 (4 min).
+    expect((await listCourses()).data?.[0]).toMatchObject({ next: { id: L2, title: "B", number: 2 }, minutesLeft: 4 });
+  });
+
   it("does not look up progress for non-students", async () => {
     vi.mocked(getActor).mockResolvedValue(as("mentor") as never);
     db.queue.push({ data: [course], error: null });

@@ -110,6 +110,10 @@ export interface LearnCourseSummary {
   competency: Competency;
   lessons: number;
   completed: number;
+  /** Minutes of the lessons not yet done, from their stated lengths; null when none state one. */
+  minutesLeft: number | null;
+  /** The first lesson not yet done, in course order; null when every lesson is done. */
+  next: { id: string; title: string; number: number } | null;
 }
 
 export interface LearnLessonRow {
