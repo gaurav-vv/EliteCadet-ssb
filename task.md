@@ -1364,6 +1364,7 @@ typecheck, lint, unit tests and build passing.
 - `[x]` Student Practice: built (2026-12-24): one "do this first" card (a live contest takes it), five-day list, timed practice, problem set, mentor assessments and diagnostic. Resume says "question N" (the bank's first unanswered), not a test-specific word. tsc, lint, 1215 tests, build pass; seen with sample data only
 - `[x]` Home + Practice charts redesign (owner, 2026-12-24: "pages are text only"): readiness radar, progress rings, SSB weeks bar, seven-day streak row, calendar leaf, solved-by-level donut, 5-week activity grid. Drawn from existing numbers only; built in `components/charts/`. tsc, lint, 1219 tests, build pass; sample data only
 - `[x]` Student Learn built in the approved chart design (owner, 2026-12-24): overall lessons ring, next lesson to read (from the course for the weakest area), lessons done per area beside readiness state, course cards with rings and minutes left. Course summary gains `next` and `minutesLeft`. tsc, lint, 1116 unit tests, build pass; sample data only
+- `[x]` Student Sessions built in the approved design (owner, 2026-12-24): attendance ring, next session card with calendar leaf and countdown, seven-day strip, dated session cards with status in words, Upcoming/Past/Cancelled tabs; no-academy message kept. tsc, lint, 1124 unit tests, build pass; sample data only
 
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in

@@ -7,6 +7,7 @@ import { render, screen } from "@testing-library/react";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/lib/server/auth/guard", () => ({ getActor: vi.fn() }));
 vi.mock("@/lib/server/sessions/service", () => ({ getMyStudentSessions: vi.fn() }));
+vi.mock("@/lib/server/dashboards/service", () => ({ getStudentDashboard: vi.fn() }));
 vi.mock("@/lib/server/assessments/service", () => ({ getStudentAssessments: vi.fn() }));
 vi.mock("@/lib/server/progress/service", () => ({ getMyProgress: vi.fn() }));
 vi.mock("@/lib/server/readiness/service", () => ({ getMyReadiness: vi.fn() }));
@@ -17,6 +18,7 @@ import StudentAssessmentsPage from "@/app/student/assessments/page";
 import ProgressPage from "@/app/student/progress/page";
 import { getActor } from "@/lib/server/auth/guard";
 import { getMyStudentSessions } from "@/lib/server/sessions/service";
+import { getStudentDashboard } from "@/lib/server/dashboards/service";
 import { getStudentAssessments } from "@/lib/server/assessments/service";
 import { getMyProgress } from "@/lib/server/progress/service";
 import { getMyReadiness } from "@/lib/server/readiness/service";
@@ -39,6 +41,7 @@ const progress = {
 };
 
 beforeEach(() => {
+  vi.mocked(getStudentDashboard).mockResolvedValue({ ok: true, data: { summary: progress.summary } } as never);
   vi.mocked(getMyStudentSessions).mockResolvedValue({ ok: true, data: [] } as never);
   vi.mocked(getStudentAssessments).mockResolvedValue({ ok: true, data: [] } as never);
   vi.mocked(getMyProgress).mockResolvedValue({ ok: true, data: progress } as never);
