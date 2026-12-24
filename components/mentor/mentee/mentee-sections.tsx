@@ -60,21 +60,27 @@ export function Identity({
   batch,
   mentors,
   lastLogin,
+  ariaLabel = "Mentee details",
+  extra = [],
 }: {
   name: string;
   email: string;
   batch: string | null;
   mentors: string;
   lastLogin: string | null;
+  // Academy reuse: a different screen-reader label and extra fact cells (e.g. Account).
+  ariaLabel?: string;
+  extra?: [string, React.ReactNode][];
 }) {
   const cells: [string, React.ReactNode][] = [
     ["Batch", batch ?? "—"],
     ["Mentors on this batch", mentors || "—"],
     ["Last login", lastLogin ?? "Never"],
+    ...extra,
   ];
   return (
     <section
-      aria-label="Mentee details"
+      aria-label={ariaLabel}
       className="flex flex-col gap-5 rounded-panel border border-hairline bg-white p-5 sm:p-7"
     >
       <div className="flex items-center gap-4 sm:gap-5">
@@ -91,7 +97,9 @@ export function Identity({
           <p className="truncate text-[15px] text-ink-secondary">{email}</p>
         </div>
       </div>
-      <dl className="grid gap-4 border-t border-(--rule) pt-5 sm:grid-cols-3 sm:gap-7">
+      <dl
+        className={`grid gap-4 border-t border-(--rule) pt-5 sm:gap-7 ${cells.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}
+      >
         {cells.map(([k, v]) => (
           <div key={k} className="flex flex-col gap-1">
             <dt className="label-muted">{k}</dt>
