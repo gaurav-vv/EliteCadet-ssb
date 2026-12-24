@@ -17,8 +17,8 @@ export default async function MockConferencePage() {
   if (!bank.ok || !bank.data || !last.ok) {
     return (
       <div className="flex flex-col gap-4 pb-10">
-        <Link href="/student/practice/day-5" className="text-xs text-brand-accent hover:underline">
-          ← Day 5
+        <Link href="/student/practice/day-5" className="inline-flex min-h-11 w-fit items-center text-[15px] font-semibold text-brand-accent no-underline hover:underline">
+          ← Day 5 · Conference
         </Link>
         <RetryErrorState message={bank.error?.message ?? last.error?.message ?? "We couldn't load the mock conference. Please try again."} />
       </div>

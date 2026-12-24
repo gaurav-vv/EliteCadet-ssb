@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
-import { AiFeedbackView } from "@/components/practice/ai-feedback";
-import { AttemptAnswers } from "@/components/practice/attempt-answers";
 import { PendingRefresh } from "@/components/practice/pending-refresh";
-import { Button } from "@/components/ui/button";
+import { AnswersFold, FeedbackReport, ResultHeader } from "@/components/psychology/feedback-report";
+import { nounFor, shortTitle } from "@/components/psychology/test-copy";
 import { getMyPsychologyAttempt } from "@/lib/server/ai/feedback";
 import { formatIstDay } from "@/lib/server/sessions/validation";
 
@@ -16,30 +15,42 @@ export default async function PsychologyResultPage({ params }: { params: Promise
   const result = await getMyPsychologyAttempt(attemptId);
   if (!result.ok && result.error?.code === "not_found") notFound();
 
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-10">
-      <Link href="/student/practice/psychology" className="text-xs text-brand-accent hover:underline">
-        ← Psychology
-      </Link>
-      {!result.ok || !result.data ? (
+  if (!result.ok || !result.data) {
+    return (
+      <div className="flex flex-col gap-4 pb-10">
+        <Link href="/student/practice/psychology" className="inline-flex min-h-11 w-fit items-center text-[15px] font-semibold text-brand-accent no-underline hover:underline">
+          ← Psychology
+        </Link>
         <RetryErrorState message={result.error?.message ?? "We couldn't load this attempt. Please try again."} />
-      ) : (
-        <>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="eyebrow">Practice · Your feedback</p>
-              <h1 className="text-[28px] font-bold text-ink">{result.data.title.split(" —")[0]} practice</h1>
-              <p className="text-[14px] text-ink-secondary">Submitted {formatIstDay(result.data.submittedAt)}</p>
-            </div>
-            <Button asChild className="min-h-11">
-              <Link href={`/student/practice/psychology/${result.data.test}`}>Practise again</Link>
-            </Button>
-          </div>
-          <PendingRefresh active={result.data.feedback.status === "pending"} />
-          <AiFeedbackView state={result.data.feedback} />
-          <AttemptAnswers items={result.data.items} />
-        </>
-      )}
+      </div>
+    );
+  }
+
+  const a = result.data;
+  const answered = a.items.filter((i) => i.response.trim() !== "").length;
+  const noun = nounFor(a.test);
+  return (
+    <div className="flex flex-col gap-5 pb-10 sm:gap-7">
+      <ResultHeader
+        backHref="/student/practice/psychology"
+        backLabel="Psychology"
+        title={`${shortTitle(a.title)} practice`}
+        meta={`Sent ${formatIstDay(a.submittedAt)} · ${answered} of ${a.items.length} ${noun ? `${noun.many} ` : ""}answered`}
+        againHref={a.test === "lecturette" ? "/student/practice/lecturette" : a.test === "gpe" ? "/student/practice/gto/gpe" : `/student/practice/psychology/${a.test}`}
+      />
+      <PendingRefresh active={a.feedback.status === "pending"} />
+      <FeedbackReport
+        state={a.feedback}
+        intro="Read it top to bottom: what we noticed, where, why it matters, then one change to practise."
+        patternsTitle="Patterns in your answers"
+        about="AI-assisted feedback describes patterns in these practice answers to help you prepare. It is not an SSB assessment and says nothing about selection."
+        main={<AnswersFold items={a.items} />}
+        notice={
+          <>
+            <strong className="font-semibold text-ink">Nothing is lost.</strong> Your answers are saved. If feedback can&apos;t be prepared, keep practising: each new attempt gets its own feedback.
+          </>
+        }
+      />
     </div>
   );
 }

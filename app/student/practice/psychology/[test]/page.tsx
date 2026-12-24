@@ -22,8 +22,8 @@ export default async function PsychologyTestPage({ params }: { params: Promise<{
   if (!bank.ok && bank.error?.code === "not_found") notFound();
   if (!bank.ok || !bank.data) {
     return (
-      <div className="flex flex-col gap-4 pb-10">
-        <Link href="/student/practice/psychology" className="text-xs text-brand-accent hover:underline">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-10">
+        <Link href="/student/practice/psychology" className="inline-flex min-h-11 w-fit items-center text-[15px] font-semibold text-brand-accent no-underline hover:underline">
           ← Psychology
         </Link>
         <RetryErrorState message={bank.error?.message ?? "We couldn't load this test. Please try again."} />

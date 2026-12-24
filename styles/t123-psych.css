@@ -1,0 +1,18 @@
+/* T123 "psych" group (psychology tests, Lecturette): states that must beat the
+   shared Field Manual primitives in app/globals.css (AGENTS.md §7.12). */
+
+/* Lecturette steps: the current step's circle is outlined green on the
+   selected tint; finished steps use the "done" tone, later ones "muted". */
+.lec-step[data-state="current"] .step-circle {
+  border: 2px solid var(--brand-accent);
+  background: var(--tint-selected);
+  color: var(--ink);
+}
+
+/* A topic chit: the one hover state of the choose step. */
+.lec-chit {
+  transition: border-color var(--motion-duration) var(--motion-easing);
+}
+.lec-chit:hover {
+  border-color: color-mix(in srgb, var(--brand-accent) 35%, transparent);
+}

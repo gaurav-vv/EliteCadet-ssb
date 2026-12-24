@@ -41,3 +41,17 @@ export function buildResponse(notes: string, recap: string, spokenSeconds: numbe
   if (spokenSeconds !== null) parts.push(`SPEAKING TIME: ${Math.floor(spokenSeconds / 60)} min ${Math.round(spokenSeconds % 60)} s`);
   return parts.join("\n\n").slice(0, 5000);
 }
+
+export interface LecturetteSent {
+  notes: string;
+  recap: string;
+  /** "2 min 48 s", or null if the talk wasn't timed. */
+  spoken: string | null;
+}
+
+/** Splits a saved response (see buildResponse) back into its parts; null if it isn't in that shape. */
+export function parseResponse(response: string): LecturetteSent | null {
+  const m = /^PREPARATION NOTES\n([\s\S]*?)\n\nWHAT I SAID\n([\s\S]*?)(?:\n\nSPEAKING TIME: (\d+ min \d+ s))?$/.exec(response);
+  if (!m) return null;
+  return { notes: m[1], recap: m[2], spoken: m[3] ?? null };
+}

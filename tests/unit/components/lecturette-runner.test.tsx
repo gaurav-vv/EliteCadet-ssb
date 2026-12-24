@@ -32,12 +32,12 @@ describe("LecturetteRunner", () => {
     render(<LecturetteRunner topics={topics} />);
     expect(screen.getByText("Step 1 of 4 · Pick a topic")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Water conservation in India/ }));
-    expect(screen.getByText("Preparation")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 4 · Preparation")).toBeInTheDocument();
     expect(screen.getByText("Step 2 of 4 · Prepare")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Your notes/), { target: { value: "Intro: water stress" } });
     // Preparation ends on its own after three minutes.
     await tick(180);
-    expect(screen.getByText("Speak aloud now")).toBeInTheDocument();
+    expect(screen.getByText("Step 3 of 4 · Speak aloud now")).toBeInTheDocument();
     await tick(155);
     expect(screen.getByText(/30 seconds left/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "I've finished" }));
