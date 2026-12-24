@@ -589,11 +589,18 @@
    A page's root renders <div className="field-manual">; the workspace around it picks the tokens up
    via :has(), so the header, page ground and cards change together. Pages not yet approved are
    untouched. When every page is approved, these move up into the base token block. */
-.workspace-app:has(.field-manual) {
+.workspace-app:has(.field-manual),
+.site-public:has(.field-manual) {
   --surface-base: #f7f5ef;
   --hairline: #e3dfd3;
   --rule: #eeeae0;
   --tint-selected: #eef4f0;
+}
+/* Landing page (T123): the same paper ground and warm hairline as the workspace pages. */
+.site-public:has(.field-manual) {
+  --site-bg-soft: #f7f5ef;
+  --site-line: #e3dfd3;
+  background: #f7f5ef;
 }
 .step-circle {
   display: inline-flex;

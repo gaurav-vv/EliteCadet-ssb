@@ -51,6 +51,7 @@ export function SiteFooter() {
 
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3 text-sm text-white/60 sm:px-6 lg:px-12">
         <p>&copy; {new Date().getFullYear()} EliteCadet. All rights reserved.</p>
+        <p>AI feedback assists your preparation. It is not an SSB selection outcome.</p>
         <nav aria-label="Legal" className="flex gap-4">
           <Link href="/privacy" className={`${linkClass} inline-flex min-h-11 items-center`}>
             Privacy
