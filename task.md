@@ -1377,7 +1377,7 @@ typecheck, lint, unit tests and build passing.
 - `[x]` T124 `supabase/tests/workflow-check.sql` rewritten for 0051 (sections 20, 30, 31, the problem, contest and retry assertions): students are never paused, no consent notifications. Ran against all 51 migrations on a throwaway local Postgres 17: ALL CHECKS PASSED (557)
 - `[ ]` Owner to confirm the privacy notice and terms (DPDP s.9, under-18s) with whoever advises on compliance before launch
 - `[x]` Onboarding built in the approved design (owner, 2026-12-24, v2, no consent screens): two-step progress bar, one card with the set-up form, error banner and icons on field errors, full-width selects, paper ground for flow pages. Save logic unchanged. tsc, lint, 1129 unit tests and build pass
-- `[ ]` Public site: privacy/terms still to design and approve
+- `[x]` Privacy and terms built in the approved design (owner, 2026-12-24, v1): shared `LegalPage` with a sticky "On this page" box (anchor links) beside six numbered sections, box under the title on phones. Wording unchanged except "including your date of birth" removed from the terms. Placeholders and legal review still open. tsc, lint, 1129 unit tests, build pass
 
 ## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
 **Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in
