@@ -29,19 +29,23 @@ export default async function InterviewPracticePage() {
       slug="interview"
       backHref="/student/practice/day-4"
       backLabel="Day 4"
+      eyebrow="Practice · Day 4"
+      title="Personal interview"
+      description={mod?.description}
+      next={{ href: "/student/practice/day-5", label: "Go to Day 5" }}
       context={mod?.context}
       responseItems={bank.data.items as GuidedPracticeItem[]}
       initialAnswers={answers.data}
       selfReview={mod?.selfReview}
       actions={
         <>
-          <Button asChild size="sm">
+          <Button asChild variant="outline" size="sm" className="min-h-11">
             <Link href="/student/practice/interview/ai">AI interview</Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="min-h-11">
             <Link href="/student/practice/interview/mock">Timed mock (no AI)</Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="min-h-11">
             <Link href="/student/practice/interview/piq">My PIQ questions</Link>
           </Button>
         </>

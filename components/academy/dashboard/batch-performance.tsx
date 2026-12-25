@@ -27,7 +27,7 @@ export function BatchPerformance({ batches }: { batches: AcademyDashboard["batch
   const toneById = new Map(batches.map((b, i) => [b.batchId, BADGE_TONES[i % BADGE_TONES.length]]));
 
   return (
-    <ChartCard title="Batch Performance" action={{ label: "View All", href: "/academy/batches" }} className="md:col-span-2 xl:col-span-1">
+    <ChartCard title="By batch" action={{ label: "View all", href: "/academy/batches" }}>
       {batches.length === 0 ? (
         <EmptyState
           icon={<Layers aria-hidden="true" size={22} />}
@@ -45,7 +45,7 @@ export function BatchPerformance({ batches }: { batches: AcademyDashboard["batch
               key: "name",
               header: "Batch",
               cell: (b) => (
-                <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
+                <span className="inline-flex min-w-0 items-center gap-2.5">
                   <span
                     aria-hidden="true"
                     data-tone={toneById.get(b.batchId)}

@@ -4,7 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 interface ConfirmActionDialogProps {
   triggerLabel: string;
@@ -14,13 +22,24 @@ interface ConfirmActionDialogProps {
   description: string;
   confirmLabel: string;
   destructive?: boolean;
+  // Optional trigger look (outline button with these classes); the dialog itself is unchanged.
+  triggerClassName?: string;
   // A Server Action (optionally .bind()-ed with its arguments on the server).
   action: () => Promise<{ ok: boolean; error?: { message: string } }>;
 }
 
 // One confirmation pattern for every irreversible-feeling admin action
 // (AGENTS.md §7.5): the outcome or error shows inside the dialog, never lost.
-export function ConfirmActionDialog({ triggerLabel, triggerAriaLabel, title, description, confirmLabel, destructive, action }: ConfirmActionDialogProps) {
+export function ConfirmActionDialog({
+  triggerLabel,
+  triggerAriaLabel,
+  title,
+  description,
+  confirmLabel,
+  destructive,
+  triggerClassName,
+  action,
+}: ConfirmActionDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -32,13 +51,17 @@ export function ConfirmActionDialog({ triggerLabel, triggerAriaLabel, title, des
     try {
       const result = await action();
       if (!result.ok) {
-        setError(result.error?.message ?? "That didn't work. Please try again.");
+        setError(
+          result.error?.message ?? "That didn't work. Please try again.",
+        );
         return;
       }
       setOpen(false);
       router.refresh();
     } catch {
-      setError("We couldn't reach the server. Check your connection and try again.");
+      setError(
+        "We couldn't reach the server. Check your connection and try again.",
+      );
     } finally {
       setPending(false);
     }
@@ -54,7 +77,12 @@ export function ConfirmActionDialog({ triggerLabel, triggerAriaLabel, title, des
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant={destructive ? "destructive" : "outline"} className="min-h-11" aria-label={triggerAriaLabel}>
+        <Button
+          type="button"
+          variant={destructive && !triggerClassName ? "destructive" : "outline"}
+          className={triggerClassName ?? "min-h-11"}
+          aria-label={triggerAriaLabel}
+        >
           {triggerLabel}
         </Button>
       </DialogTrigger>
@@ -69,10 +97,22 @@ export function ConfirmActionDialog({ triggerLabel, triggerAriaLabel, title, des
           </Alert>
         )}
         <DialogFooter>
-          <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOpen(false)} disabled={pending}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => setOpen(false)}
+            disabled={pending}
+          >
             Cancel
           </Button>
-          <Button type="button" variant={destructive ? "destructive" : "default"} className="min-h-11" onClick={confirm} disabled={pending}>
+          <Button
+            type="button"
+            variant={destructive ? "destructive" : "default"}
+            className="min-h-11"
+            onClick={confirm}
+            disabled={pending}
+          >
             {pending ? "Saving…" : confirmLabel}
           </Button>
         </DialogFooter>

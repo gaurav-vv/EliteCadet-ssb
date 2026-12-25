@@ -5,19 +5,19 @@
 
 import { getActor, type Actor } from "@/lib/server/auth/guard";
 import { findMyBatchIds } from "@/lib/server/academy-people/repository";
-import { cleanAnswers, unansweredCount, validateAssessmentInput, validateFeedback, type AssessmentFieldErrors, type FeedbackFieldErrors } from "@/lib/server/assessments/validation";
+import { cleanAnswers, cleanRatings, unansweredCount, validateAssessmentInput, validateFeedback, type AssessmentFieldErrors, type FeedbackFieldErrors } from "@/lib/server/assessments/validation";
 import { isCategory } from "@/lib/server/content/validation";
 import { createClient } from "@/lib/supabase/server";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { isUuid } from "@/lib/server/users/validation";
 import type { DbError } from "@/lib/server/users/repository";
-import type { AssessmentInput, AssessmentQuestion, AssessmentRecord, AssessmentStatus, AttemptAnswer, AttemptRecord, FeedbackInput, FeedbackRecord } from "@/types/assessments";
+import type { AssessmentInput, AssessmentQuestion, AssessmentRecord, AssessmentStatus, AttemptAnswer, AttemptRecord, FeedbackInput, FeedbackRecord, MentorRating } from "@/types/assessments";
 
 const fail = <T>(code: "validation_error" | "not_found" | "unauthorized", message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
 const NOT_FOUND = "We couldn't find that assessment.";
 
 const A_COLS = "id, batch_id, mentor_id, title, instructions, category, questions, max_score, due_at, status, created_at, batch:batches(name), mentor:profiles!assessments_mentor_id_fkey(full_name)";
-const F_COLS = "id, score, strengths, improvement_areas, comments, status, reviewed_at, mentor:profiles!feedback_mentor_id_fkey(full_name)";
+const F_COLS = "id, score, strengths, improvement_areas, comments, status, reviewed_at, dimensions, mentor:profiles!feedback_mentor_id_fkey(full_name)";
 const T_COLS = `id, assessment_id, student_id, answers, status, submitted_at, student:profiles!assessment_attempts_student_id_fkey(full_name, email), feedback(${F_COLS})`;
 
 const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | null | undefined;
@@ -61,7 +61,14 @@ function toFeedback(row: unknown): FeedbackRecord | null {
     comments: text(r.comments),
     status: r.status === "reviewed" ? "reviewed" : "in_review",
     reviewedAt: text(r.reviewed_at),
+    dimensions: toRatings(r.dimensions),
   };
+}
+
+// Stored ratings, re-checked at the boundary; anything malformed is dropped.
+export function toRatings(raw: unknown): MentorRating[] {
+  const r = cleanRatings(raw, false);
+  return r.ok ? r.value : [];
 }
 
 export function toAttempt(row: unknown): AttemptRecord | null {

@@ -9,7 +9,7 @@ import type { DbResult } from "@/lib/server/users/repository";
 import type { ContentAssignment, ContentCategory, ContentCategoryCounts, ContentListParams, ContentRecord, ContentStatus } from "@/types/content";
 
 const COLUMNS =
-  "id, title, description, category, type, difficulty, target_role, visibility, status, body, external_url, owner_type, is_template, template_source_id, created_at, updated_at, published_at";
+  "id, title, description, category, type, difficulty, target_role, visibility, status, body, external_url, owner_type, is_template, template_source_id, created_at, updated_at, published_at, file_name, file_type, file_size";
 
 // Which contents a query is about. Readers pass none: RLS alone decides.
 export type ContentOwner = { type: "platform" } | { type: "mentor"; id: string };
@@ -33,7 +33,8 @@ export function toContent(row: unknown): ContentRecord | null {
     status: r.status,
     body: text(r.body),
     externalUrl: text(r.external_url),
-    ownerType: r.owner_type === "mentor" ? "mentor" : "platform",
+    ownerType: r.owner_type === "mentor" ? "mentor" : r.owner_type === "academy" ? "academy" : "platform",
+    file: typeof r.file_name === "string" && typeof r.file_type === "string" && r.file_size != null ? { name: r.file_name, type: r.file_type, size: Number(r.file_size) } : null,
     isTemplate: r.is_template === true,
     templateSourceId: text(r.template_source_id),
     createdAt: r.created_at,

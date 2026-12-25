@@ -2,11 +2,12 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Section } from "@/components/mentor/mentee/mentee-sections";
 import { saveMentorProfileAction } from "@/lib/actions/mentor-profile";
 import type { MentorProfileField } from "@/lib/server/mentor-profile/validation";
 
@@ -26,7 +27,8 @@ const FIELD_IDS: Record<MentorProfileField, string> = {
   bio: "bio",
 };
 
-// Saved to the database (profiles + mentor_profiles) for both academy and independent mentors.
+// Saved to the database (profiles + mentor_profiles) for both academy and independent mentors,
+// so students and the academy see the same details. One form, one Save button.
 export function MentorProfileForm({ initial }: { initial: MentorProfileFormValues }) {
   const router = useRouter();
   const [values, setValues] = useState<MentorProfileFormValues>(initial);
@@ -35,9 +37,11 @@ export function MentorProfileForm({ initial }: { initial: MentorProfileFormValue
   const [field, setField] = useState<MentorProfileField | null>(null);
   // A ref, not state: a second click in the same tick must not submit twice.
   const submitting = useRef(false);
+  const avatarLetter = initial.fullName.trim().charAt(0).toUpperCase() || "?";
 
   const set = (key: keyof MentorProfileFormValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
+    if (status === "saved") setStatus("idle");
     if (field === key) setField(null);
   };
 
@@ -71,7 +75,7 @@ export function MentorProfileForm({ initial }: { initial: MentorProfileFormValue
   const saving = status === "saving";
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-8 py-8">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
       {status === "saved" && (
         <Alert role="status">
           <AlertDescription>Your profile was updated.</AlertDescription>
@@ -83,39 +87,57 @@ export function MentorProfileForm({ initial }: { initial: MentorProfileFormValue
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+      <Section id="name" eyebrow="Account" title="Your name">
+        <div className="flex items-center gap-4 sm:gap-5">
+          <span
+            aria-hidden="true"
+            className="flex size-15 shrink-0 items-center justify-center rounded-full bg-(--tint-selected) text-[20px] font-semibold text-brand-accent sm:size-18 sm:text-[24px]"
+          >
+            {avatarLetter}
+          </span>
+          <div>
+            <p className="text-[20px] font-semibold text-ink sm:text-[24px]">{initial.fullName || "Mentor"}</p>
+            <p className="text-[15px] text-ink-secondary">Mentor</p>
+          </div>
+        </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="fullName">Full name</Label>
-          <Input id="fullName" value={values.fullName} onChange={set("fullName")} aria-invalid={invalid("fullName")} disabled={saving} />
+          <Input id="fullName" className="min-h-11" value={values.fullName} onChange={set("fullName")} aria-invalid={invalid("fullName")} disabled={saving} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="phone">Phone (optional)</Label>
-          <Input id="phone" type="tel" autoComplete="tel" value={values.phone} onChange={set("phone")} aria-invalid={invalid("phone")} disabled={saving} />
+          <Input id="phone" type="tel" autoComplete="tel" className="min-h-11" value={values.phone} onChange={set("phone")} aria-invalid={invalid("phone")} disabled={saving} />
         </div>
+      </Section>
+
+      <Section id="about" eyebrow="About you" title="Specialization and bio" sub="So your mentees know who you are.">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="specialization">Specialization</Label>
           <Input
             id="specialization"
+            className="min-h-11"
             value={values.specialization}
             onChange={set("specialization")}
             placeholder="e.g. Psychology tests, GTO, Interview"
             aria-invalid={invalid("specialization")}
             disabled={saving}
           />
-          <p className="text-[12px] text-ink-secondary">Separate several with commas.</p>
+          <p className="text-[12.5px] text-ink-secondary">Separate several with commas.</p>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="qualifications">Qualifications</Label>
-          <Textarea id="qualifications" value={values.qualifications} onChange={set("qualifications")} aria-invalid={invalid("qualifications")} disabled={saving} />
+          <Textarea id="qualifications" rows={3} value={values.qualifications} onChange={set("qualifications")} aria-invalid={invalid("qualifications")} disabled={saving} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="bio">Bio</Label>
-          <Textarea id="bio" value={values.bio} onChange={set("bio")} aria-invalid={invalid("bio")} disabled={saving} />
+          <Textarea id="bio" rows={4} value={values.bio} onChange={set("bio")} aria-invalid={invalid("bio")} disabled={saving} />
         </div>
-        <Button type="submit" disabled={saving} aria-busy={saving}>
-          {saving ? "Saving…" : "Save changes"}
-        </Button>
-      </form>
-    </div>
+        <div className="flex justify-end">
+          <Button type="submit" size="primary" className="w-full sm:w-auto" disabled={saving} aria-busy={saving}>
+            {saving ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
+      </Section>
+    </form>
   );
 }

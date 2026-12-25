@@ -44,6 +44,8 @@ export interface FeedbackRecord {
   comments: string | null;
   status: FeedbackStatus;
   reviewedAt: string | null;
+  /** Mentor-sourced ratings per readiness dimension (FR-MENT-02). */
+  dimensions: MentorRating[];
 }
 
 export interface AttemptRecord {
@@ -72,7 +74,29 @@ export interface FeedbackInput {
   strengths: string;
   improvementAreas: string;
   comments: string;
+  dimensions: MentorRating[];
 }
+
+// Structured mentor feedback (T107): dimension → evidence → rating → recommendation.
+export type MentorDimension = "communication" | "self_awareness" | "interview" | "psychology" | "gto";
+export type MentorRatingLevel = "needs_attention" | "developing" | "strong";
+
+export interface MentorRating {
+  dimension: MentorDimension;
+  rating: MentorRatingLevel;
+  evidence: string;
+  recommendation: string;
+}
+
+export const MENTOR_DIMENSIONS: Record<MentorDimension, { name: string; hint: string }> = {
+  communication: { name: "Communication", hint: "Clear, organised, to the point" },
+  self_awareness: { name: "Self-awareness", hint: "Knows strengths and weaker areas, and acts on them" },
+  interview: { name: "Interview", hint: "Relevant, specific, consistent answers" },
+  psychology: { name: "Psychology tests", hint: "Practical, positive, action-oriented responses" },
+  gto: { name: "GTO", hint: "Planning, using resources, working with the group" },
+};
+
+export const MENTOR_RATING_LEVELS: Record<MentorRatingLevel, string> = { needs_attention: "Needs attention", developing: "Developing", strong: "Strong" };
 
 export const ASSESSMENT_STATUSES: Record<AssessmentStatus, string> = { draft: "Draft", published: "Open", closed: "Closed" };
 export const EVALUATION_STATUSES: Record<EvaluationStatus, string> = { pending: "Pending review", in_review: "In review", reviewed: "Reviewed" };

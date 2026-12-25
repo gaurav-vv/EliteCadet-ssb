@@ -14,7 +14,7 @@ export function ContinueJourneyCard({ mission, heading = "Continue where you lef
       <section className="flex flex-col gap-3">
         <h2 className="text-[18px] font-semibold text-ink">{heading}</h2>
         <div className="glass-regular flex items-center gap-4 rounded-card px-6 py-5">
-          <span className="glass-thin flex size-11 shrink-0 items-center justify-center rounded-full text-success">
+          <span className="glass-thin flex size-11 shrink-0 items-center justify-center rounded-full text-success-text">
             <PartyPopper aria-hidden="true" size={20} />
           </span>
           <span className="min-w-0 flex-1">

@@ -29,7 +29,7 @@ export function PracticeItemList({ slug, kind, items }: { slug: string; kind: Pr
   return (
     <div className="flex flex-col gap-3">
       {error && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}

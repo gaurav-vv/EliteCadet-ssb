@@ -3,11 +3,11 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Check, Landmark, Mail, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { FilterChip } from "@/components/ui/filter-chip";
 import { signUp } from "@/lib/api/auth";
 import { validateSignupInput } from "@/lib/auth/validation";
 import { setFlash } from "@/lib/flash";
@@ -108,15 +108,18 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
 
   if (status === "confirm") {
     return (
-      <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
+      <div className="glass-regular mx-auto flex w-full max-w-lg flex-col items-center gap-3.5 px-6 py-10 text-center sm:px-10 sm:py-12">
+        <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-[var(--tint-selected,#eef4f0)] text-brand-accent">
+          <Mail className="size-7" strokeWidth={1.7} />
+        </span>
         <Alert role="status">
           <AlertDescription>{SIGNUP_SUCCESS_MESSAGE}</AlertDescription>
         </Alert>
-        <h1 className="text-xl font-semibold text-ink">Confirm your email</h1>
-        <p className="text-sm text-ink-secondary">
-          We&apos;ve sent a link to {email.trim()}. Open it to activate your account, then you&apos;ll be signed in. Nothing else to do until you confirm it. If you don&apos;t see it, check your spam folder.
+        <h1 className="font-serif text-[28px] font-bold text-ink">Confirm your email</h1>
+        <p className="text-[15px] leading-relaxed text-ink-secondary">
+          We&apos;ve sent a link to <strong className="text-ink">{email.trim()}</strong>. Open it to activate your account, then you&apos;ll be signed in. Nothing else to do until you confirm it. If you don&apos;t see it, check your spam folder.
         </p>
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className="mt-1">
           <Link href="/login">Back to login</Link>
         </Button>
       </div>
@@ -132,11 +135,11 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
     ) : null;
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-8 py-10">
-      <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-xl font-semibold text-ink">Create your account</h1>
-        <p className="text-sm text-ink-secondary">Start preparing, or set up your academy.</p>
-        <p className="text-[12px] text-ink-secondary">Fields marked * are required.</p>
+    <div className="glass-regular flex flex-col gap-6 px-5 py-8 sm:px-9 sm:py-10">
+      <div className="flex flex-col gap-1.5">
+        <p className="eyebrow">Sign up</p>
+        <h2 className="text-[26px] font-bold text-ink sm:text-[30px]">Create your account</h2>
+        <p className="text-[15px] text-ink-secondary">Start preparing, or set up your academy. Fields marked * are required.</p>
       </div>
 
       {status === "error" && errorMessage && (
@@ -145,9 +148,12 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
         </Alert>
       )}
 
-      <div className="flex justify-center gap-2" role="radiogroup" aria-label="Account type">
-        <FilterChip label="I'm a student" selected={role === "student"} onClick={() => setRole("student")} />
-        <FilterChip label="I run an academy" selected={role === "academy_admin"} onClick={() => setRole("academy_admin")} />
+      <div>
+        <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Account type">
+          <RoleCard icon={UserRound} title="I'm a student" text="Practise, get feedback and see your progress" selected={role === "student"} onSelect={() => setRole("student")} />
+          <RoleCard icon={Landmark} title="I run an academy" text="Manage students, batches and mentors" selected={role === "academy_admin"} onSelect={() => setRole("academy_admin")} />
+        </div>
+        <p className="mt-2 text-[12.5px] text-ink-secondary">Mentors join through their academy, so ask your academy for an invite.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
@@ -233,7 +239,18 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
           {error("password")}
         </div>
 
-        <Button type="submit" disabled={loading} aria-busy={loading}>
+        <p className="text-[12px] text-ink-secondary">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className="text-brand-accent hover:underline">
+            terms of use
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="text-brand-accent hover:underline">
+            privacy notice
+          </Link>
+          .
+        </p>
+        <Button type="submit" disabled={loading} aria-busy={loading} className="h-12 w-full text-base">
           {loading ? "Creating account…" : "Create account"}
         </Button>
       </form>
@@ -245,5 +262,24 @@ export function SignupForm({ initialRole = "student" }: { initialRole?: SignupRo
         </Link>
       </p>
     </div>
+  );
+}
+
+// A big selectable card for the account type. The state is shown by a 2px border, a tint and a check,
+// not colour alone, and lives in CSS (.role-card[data-active], AGENTS.md §7.12).
+function RoleCard({ icon: Icon, title, text, selected, onSelect }: { icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>; title: string; text: string; selected: boolean; onSelect: () => void }) {
+  return (
+    <button type="button" role="radio" aria-checked={selected} data-active={selected} onClick={onSelect} className="role-card flex min-h-11 items-start gap-3 rounded-[var(--radius-card)] p-3.5 text-left">
+      <span aria-hidden="true" className="role-card-icon flex size-10 shrink-0 items-center justify-center rounded-full text-brand-accent">
+        <Icon aria-hidden={true} className="size-5" />
+      </span>
+      <span className="flex-1">
+        <span className="block text-[15px] font-bold text-ink">{title}</span>
+        <span className="mt-0.5 block text-[13px] leading-snug text-ink-secondary">{text}</span>
+      </span>
+      <span aria-hidden="true" className="role-card-dot mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full">
+        {selected && <Check className="size-3 text-white" strokeWidth={3} />}
+      </span>
+    </button>
   );
 }

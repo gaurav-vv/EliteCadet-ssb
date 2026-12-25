@@ -1,7 +1,7 @@
 "use client";
 
-import { RouteError } from "@/components/layout/route-error";
+import { RouteError } from "@/components/ui/route-error";
 
-export default function MentorError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  return <RouteError error={error} reset={reset} homeHref="/mentor" />;
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return <RouteError reset={reset} home="/mentor" digest={error.digest} />;
 }

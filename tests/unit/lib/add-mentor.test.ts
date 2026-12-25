@@ -17,6 +17,7 @@ vi.mock("@/lib/server/academy-people/repository", () => ({
   findAcademyMentor: vi.fn(),
   findMentors: vi.fn(),
   auditAsService: vi.fn(async () => undefined),
+  createPasswordSetupToken: vi.fn(),
 }));
 
 import { getActor } from "@/lib/server/auth/guard";
@@ -62,6 +63,8 @@ describe("authorization (server-side, before any account is touched)", () => {
     expect((await service.inviteAcademyMentor(manual, ORIGIN)).error?.code).toBe("unauthorized");
     expect((await service.resendMentorInvite(MENTOR, ORIGIN)).error?.code).toBe("unauthorized");
     expect((await service.revokeMentorInvite(MENTOR)).error?.code).toBe("unauthorized");
+    expect((await service.createMentorInviteLink(MENTOR, ORIGIN)).error?.code).toBe("unauthorized");
+    expect(repo.createPasswordSetupToken).not.toHaveBeenCalled();
     expect(repo.createMentorAccount).not.toHaveBeenCalled();
     expect(repo.inviteByEmail).not.toHaveBeenCalled();
     expect(repo.deleteAccount).not.toHaveBeenCalled();
@@ -194,6 +197,35 @@ describe("resend and revoke", () => {
   it("rejects ids that aren't UUIDs", async () => {
     expect((await service.revokeMentorInvite("../etc")).error?.code).toBe("not_found");
     expect(repo.findAcademyMentor).not.toHaveBeenCalled();
+  });
+});
+
+describe("invite link to share by hand (no email)", () => {
+  it("gives an /accept-invite link for a never-activated mentor of this academy, sends no email, and audits", async () => {
+    vi.mocked(repo.findAuthStates).mockResolvedValue(new Map([[MENTOR, notInvited]]));
+    vi.mocked(repo.createPasswordSetupToken).mockResolvedValue({ data: { tokenHash: "abc123hash" }, error: null });
+    const res = await service.createMentorInviteLink(MENTOR, ORIGIN);
+    expect(res.data).toEqual({ name: "Major Rao", url: `${ORIGIN}/accept-invite?token_hash=abc123hash` });
+    expect(repo.createPasswordSetupToken).toHaveBeenCalledWith("rao@example.test");
+    expect(repo.inviteByEmail).not.toHaveBeenCalled();
+    expect(repo.findAcademyMentor).toHaveBeenCalledWith(AC, MENTOR);
+    expect(repo.auditAsService).toHaveBeenCalledWith(expect.objectContaining({ action: "mentor.invite_link_created", targetId: MENTOR }));
+  });
+
+  it("never makes a link for an activated mentor or another academy's mentor", async () => {
+    vi.mocked(repo.findAuthStates).mockResolvedValue(new Map([[MENTOR, { ...invitedState(30), confirmedAt: minutesAgo(20), lastSignInAt: minutesAgo(20) }]]));
+    expect((await service.createMentorInviteLink(MENTOR, ORIGIN)).error?.message).toMatch(/already activated/);
+    vi.mocked(repo.findAcademyMentor).mockResolvedValue({ data: null, error: null });
+    expect((await service.createMentorInviteLink(MENTOR, ORIGIN)).error?.code).toBe("not_found");
+    expect(repo.createPasswordSetupToken).not.toHaveBeenCalled();
+  });
+
+  it("says plainly when the link can't be made", async () => {
+    vi.mocked(repo.findAuthStates).mockResolvedValue(new Map([[MENTOR, invitedState(5)]]));
+    vi.mocked(repo.createPasswordSetupToken).mockResolvedValue({ data: null, error: { code: "unexpected_failure" } });
+    const res = await service.createMentorInviteLink(MENTOR, ORIGIN);
+    expect(res.error?.code).toBe("server_error");
+    expect(repo.auditAsService).not.toHaveBeenCalled();
   });
 });
 

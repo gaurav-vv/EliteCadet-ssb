@@ -18,8 +18,9 @@ export function AcademyLayout({ academyName, adminName, unreadCount, children }:
       userName={adminName}
       displayName={academyName}
       contextName={academyName}
-      searchPlaceholder="Search students, batches, mentors…"
-      searchLabel="Search students, batches and mentors"
+      searchPlaceholder="Search students…"
+      searchLabel="Search students"
+      searchHref="/academy/students"
       profileHref="/academy/settings"
       profileLabel="Academy settings"
       unreadCount={unreadCount}

@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { SearchX } from "lucide-react";
 
 export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
-    <div className="mx-auto flex min-h-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-6 py-20 text-center">
-      <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10">
-        <h1 className="text-xl font-semibold text-ink">We couldn&apos;t find that page</h1>
-        <p className="text-sm text-ink-secondary">The link may be old or mistyped. Head back and pick up where you left off.</p>
-        <Button asChild size="sm" className="min-h-11">
-          <Link href="/">Back to home</Link>
-        </Button>
-      </div>
-    </div>
+    <main className="flow-page mx-auto flex min-h-[60vh] w-full max-w-xl flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+      <SearchX aria-hidden="true" size={24} className="text-ink-secondary" />
+      <h1 className="text-[22px] font-bold text-ink">We couldn&apos;t find that page</h1>
+      <p className="text-[14px] text-ink-secondary">It may have moved, or you may not have access to it.</p>
+      <Link href="/" className="inline-flex min-h-11 items-center text-sm text-brand-accent hover:underline">
+        Go to the home page
+      </Link>
+    </main>
   );
 }

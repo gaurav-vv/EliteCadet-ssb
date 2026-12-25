@@ -1,4 +1,4 @@
--- Local checks for migration 0038: each function returns exactly what the old view/RLS path returned for the
+-- Local checks for migration 0056: each function returns exactly what the old view/RLS path returned for the
 -- same student (md5 of the rows), nothing for non-members, and is closed to anonymous callers.
 -- Run: docker exec -i supabase_db_<project> psql -U postgres < tests/performance/scripts/verify-student-functions.sql
 \set ON_ERROR_STOP off

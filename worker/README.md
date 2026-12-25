@@ -14,9 +14,24 @@ App / database trigger ──enqueue──▶ ai_jobs (Postgres) ◀──claim�
 - **Wake-up:** new jobs wake the worker at once through `LISTEN ai_jobs`, so an interview
   follow-up doesn't wait for the next poll. Polling stays as the fallback.
 - **Job kinds:**
-  - `evaluation`: rubric feedback on psychology tests and whole interviews
+  - `evaluation`: rubric feedback on psychology tests, Lecturette, planning exercises, group
+    discussions and whole interviews
   - `interview_question`: the AI interviewer's next question. If that job gives up, the database
     continues the interview from the question bank.
+  - `session_briefing`: the short summary on a mentor's pre-session briefing (uses the evaluation
+    model settings). If it gives up, the briefing keeps its database-gathered facts and is marked
+    "facts only".
+  - `mentor_reply`: an AI Mentor answer, from the lessons retrieved for the question and the
+    student's own records. Cited lessons must be among those retrieved, or the reply is rejected
+    (`ungrounded`). If it gives up, the reply shows "try again" and the question is kept.
+  - `gd_turn`: one or two replies from the simulated Group Discussion participants (Arjun, Meera,
+    Kabir) after each of the student's points (uses the question model settings). Replies that
+    coach or assess the student, run long, or repeat a speaker are rejected. If it gives up, the
+    moderator moves the discussion on with a neutral prompt. The finished discussion gets
+    `evaluation` feedback with the `gto-gd` rubric.
+- **AI Mentor retention:** run `select public.purge_ai_mentor_memory();` daily (for example with
+  Supabase `pg_cron`). It deletes conversations idle for 180 days and empties AI job inputs after
+  30 days.
 - **Retries:**
   - The SDK retries twice (429/5xx/network).
   - The queue then retries with exponential backoff (30s, 60s…), up to 3 attempts.
@@ -60,6 +75,10 @@ DATABASE_URL=postgresql://... ANTHROPIC_API_KEY=... npm start
 | `AI_QUESTION_EFFORT` | no | `low` | Questions need speed more than depth. |
 | `AI_QUESTION_MAX_TOKENS` | no | `4000` | |
 | `AI_QUESTION_TIMEOUT_MS` | no | `45000` | After this the student can skip to a bank question. |
+| `AI_CHAT_MODEL` | no | `claude-opus-5-5` | AI Mentor replies (T108). |
+| `AI_CHAT_EFFORT` | no | `low` | A student is waiting for the reply. |
+| `AI_CHAT_MAX_TOKENS` | no | `6000` | |
+| `AI_CHAT_TIMEOUT_MS` | no | `60000` | |
 | `WORKER_CONCURRENCY` | no | `2` | Jobs processed at once. |
 | `POLL_INTERVAL_MS` | no | `3000` | Idle polling delay. |
 | `WORKER_ID` | no | `worker-<pid>` | Shown in job locks. |

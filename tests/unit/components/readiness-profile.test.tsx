@@ -7,6 +7,7 @@ const profile = buildReadiness(
   {
     accountCreatedAt: "2026-09-01T00:00:00Z",
     mentor: [{ category: "psychology", n: 2, avgPct: 50, recentAvg: 50, previousAvg: null }],
+    mentorDims: [],
     ai: [],
     practice: { done28d: 4, tests28d: 1, interviews28d: 0, repeatsAfterFeedback28d: 0 },
     library28d: 0,

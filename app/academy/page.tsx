@@ -5,7 +5,7 @@ import { buildDashboardViewModel } from "@/lib/academy/dashboard-view";
 import { getCurrentUserAndProfile } from "@/lib/auth/session";
 import { getAcademyDashboard } from "@/lib/server/dashboards/service";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Home" };
 
 export default async function AcademyDashboardPage() {
   const [result, { profile }] = await Promise.all([getAcademyDashboard(new Date().toISOString()), getCurrentUserAndProfile()]);

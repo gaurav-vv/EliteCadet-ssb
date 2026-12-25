@@ -17,8 +17,9 @@ describe("validateContentInput", () => {
     if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["category", "difficulty", "targetRole", "title", "type", "visibility"]);
   });
 
-  it("requires a body or an https link; rejects other link schemes", () => {
-    expect(validateContentInput({ ...valid, body: "", externalUrl: "" }).ok).toBe(false);
+  it("allows an empty draft (a file can be attached after saving); links must be https", () => {
+    // Text, a link or a file is required to PUBLISH; the database enforces that (0028).
+    expect(validateContentInput({ ...valid, body: "", externalUrl: "" }).ok).toBe(true);
     expect(validateContentInput({ ...valid, body: "", externalUrl: "https://example.com/video" }).ok).toBe(true);
     expect(validateContentInput({ ...valid, externalUrl: "javascript:alert(1)" }).ok).toBe(false);
     expect(validateContentInput({ ...valid, externalUrl: "http://example.com" }).ok).toBe(false);

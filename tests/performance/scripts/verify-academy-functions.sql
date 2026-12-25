@@ -1,4 +1,4 @@
--- LOCAL ONLY. Proves migration 0037's functions return exactly what the views return for the academy admin,
+-- LOCAL ONLY. Proves migration 0055's functions return exactly what the views return for the academy admin,
 -- and nothing for anyone else. Run against the local database after `npm run perf:seed-dashboards`:
 --   docker exec -i supabase_db_<project> psql -U postgres < tests/performance/scripts/verify-academy-functions.sql
 -- Replace the four ids below with a seeded academy admin, a student, a mentor and a super admin.

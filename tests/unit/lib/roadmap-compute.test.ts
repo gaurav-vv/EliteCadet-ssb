@@ -10,7 +10,7 @@ const NOW = "2026-10-19T06:00:00Z";
 const prefs = (over: Partial<StudentPreferences> = {}): StudentPreferences => ({ fullName: "S", entryScheme: "cds", targetSsbDate: null, preparationStage: "in_progress", preferredLanguage: "en", dailyStudyMinutes: 60, goals: "", onboarded: true, ...over });
 const summary = (submittedAt = "2026-10-01T00:00:00Z"): DiagnosticSummary => ({ id: "d1", kind: "baseline", submittedAt, knowledge: { correct: 3, total: 4 }, reasoning: { correct: 2, total: 4 }, written: {} });
 const diag = (over: Partial<DiagnosticOverview> = {}): DiagnosticOverview => ({ baseline: summary(), latest: null, nextAllowedAt: null, ...over });
-const signals = (over: Partial<ReadinessSignals> = {}): ReadinessSignals => ({ accountCreatedAt: "2026-09-01T00:00:00Z", mentor: [], ai: [], practice: { done28d: 0, tests28d: 0, interviews28d: 0, repeatsAfterFeedback28d: 0 }, library28d: 0, attendance: { present: 0, absent: 0 }, activeDays28: 8, activeDays7: 2, ...over });
+const signals = (over: Partial<ReadinessSignals> = {}): ReadinessSignals => ({ accountCreatedAt: "2026-09-01T00:00:00Z", mentor: [], mentorDims: [], ai: [], practice: { done28d: 0, tests28d: 0, interviews28d: 0, repeatsAfterFeedback28d: 0 }, library28d: 0, attendance: { present: 0, absent: 0 }, activeDays28: 8, activeDays7: 2, ...over });
 const dims = (states: Partial<Record<ReadinessDimension["id"], ReadinessDimension["state"]>>) =>
   buildReadiness(signals(), NOW).dimensions.map((d) => ({ ...d, state: states[d.id] ?? "not_enough_evidence", evidence: [`evidence for ${d.id}`] }));
 

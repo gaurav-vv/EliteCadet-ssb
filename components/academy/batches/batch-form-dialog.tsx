@@ -6,11 +6,23 @@ import { Plus } from "lucide-react";
 import { Toast } from "@/components/academy/shared/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createBatchAction, updateBatchAction } from "@/lib/actions/batches";
-import { BATCH_NAME_MAX, validateBatchInput, type BatchFieldErrors } from "@/lib/academy/batch-validation";
+import {
+  BATCH_NAME_MAX,
+  validateBatchInput,
+  type BatchFieldErrors,
+} from "@/lib/academy/batch-validation";
 import type { BatchRecord } from "@/types/academy";
 
 const TOAST_MS = 5000;
@@ -49,17 +61,31 @@ function BatchForm({ batch, onCancel, onSaved }: BatchFormProps) {
     submitting.current = true;
     setSaving(true);
     try {
-      const result = isEdit && batch ? await updateBatchAction(batch.id, parsed.value) : await createBatchAction(parsed.value);
+      const result =
+        isEdit && batch
+          ? await updateBatchAction(batch.id, parsed.value)
+          : await createBatchAction(parsed.value);
       if (!result.ok) {
         setErrors(result.error?.fieldErrors ?? {});
-        setFormError(result.error?.fieldErrors ? null : (result.error?.message ?? "We couldn't save this batch. Please try again."));
+        setFormError(
+          result.error?.fieldErrors
+            ? null
+            : (result.error?.message ??
+                "We couldn't save this batch. Please try again."),
+        );
         return;
       }
       // Only now — after Postgres confirmed the write — do we claim success.
-      onSaved(isEdit ? `${parsed.value.name} was updated.` : `${parsed.value.name} was created.`);
+      onSaved(
+        isEdit
+          ? `${parsed.value.name} was updated.`
+          : `${parsed.value.name} was created.`,
+      );
       router.refresh();
     } catch {
-      setFormError("We couldn't reach the server. Check your connection and try again.");
+      setFormError(
+        "We couldn't reach the server. Check your connection and try again.",
+      );
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -69,9 +95,13 @@ function BatchForm({ batch, onCancel, onSaved }: BatchFormProps) {
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-5">
       <DialogHeader>
-        <DialogTitle className="text-[18px] font-semibold text-ink">{isEdit ? "Edit Batch" : "Create Batch"}</DialogTitle>
+        <DialogTitle className="text-[18px] font-semibold text-ink">
+          {isEdit ? "Edit Batch" : "Create Batch"}
+        </DialogTitle>
         <DialogDescription>
-          {isEdit ? "Update the batch's name or start date." : "Add a batch, then assign its mentors and students from the batch page."}
+          {isEdit
+            ? "Update the batch's name or start date."
+            : "Add a batch, then assign its mentors and students from the batch page."}
         </DialogDescription>
       </DialogHeader>
 
@@ -90,7 +120,8 @@ function BatchForm({ batch, onCancel, onSaved }: BatchFormProps) {
           value={name}
           onChange={(e) => {
             setName(e.target.value);
-            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+            if (errors.name)
+              setErrors((prev) => ({ ...prev, name: undefined }));
           }}
           disabled={saving}
           aria-invalid={errors.name ? true : undefined}
@@ -98,7 +129,11 @@ function BatchForm({ batch, onCancel, onSaved }: BatchFormProps) {
           className="h-11"
         />
         {errors.name && (
-          <p id="batch-name-error" role="alert" className="text-[12px] text-(--academy-danger-text)">
+          <p
+            id="batch-name-error"
+            role="alert"
+            className="text-[12px] text-(--academy-danger-text)"
+          >
             {errors.name}
           </p>
         )}
@@ -117,14 +152,24 @@ function BatchForm({ batch, onCancel, onSaved }: BatchFormProps) {
           className="h-11"
         />
         {errors.startDate && (
-          <p id="batch-start-error" role="alert" className="text-[12px] text-(--academy-danger-text)">
+          <p
+            id="batch-start-error"
+            role="alert"
+            className="text-[12px] text-(--academy-danger-text)"
+          >
             {errors.startDate}
           </p>
         )}
       </div>
 
       <DialogFooter className="gap-2 sm:gap-2">
-        <Button type="button" variant="outline" className="h-11 rounded-button" disabled={saving} onClick={onCancel}>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 rounded-button"
+          disabled={saving}
+          onClick={onCancel}
+        >
           Cancel
         </Button>
         <Button type="submit" className="h-11 rounded-button" disabled={saving}>
@@ -137,15 +182,24 @@ function BatchForm({ batch, onCancel, onSaved }: BatchFormProps) {
 
 interface CreateBatchDialogProps {
   variant?: "primary" | "inline";
+  fieldManual?: boolean;
 }
 
 // "+ Create Batch" button that opens the form in a dialog.
-export function CreateBatchDialog({ variant = "primary" }: CreateBatchDialogProps) {
+export function CreateBatchDialog({
+  variant = "primary",
+  fieldManual = false,
+}: CreateBatchDialogProps) {
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   function saved(message: string) {
     setOpen(false);
@@ -158,7 +212,17 @@ export function CreateBatchDialog({ variant = "primary" }: CreateBatchDialogProp
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <Button variant={variant === "primary" ? "default" : "outline"} size="lg" className={variant === "primary" ? "h-11 rounded-button px-5 shadow-glow-accent" : "h-11 rounded-button px-5"}>
+          <Button
+            variant={variant === "primary" ? "default" : "outline"}
+            size={fieldManual ? "primary" : "lg"}
+            className={
+              fieldManual
+                ? "w-full sm:w-auto"
+                : variant === "primary"
+                  ? "h-11 rounded-button px-5 shadow-glow-accent"
+                  : "h-11 rounded-button px-5"
+            }
+          >
             <Plus aria-hidden="true" />
             Create Batch
           </Button>
@@ -180,7 +244,12 @@ interface EditBatchDialogProps {
 }
 
 // Controlled by the row's actions menu.
-export function EditBatchDialog({ batch, open, onOpenChange, onSaved }: EditBatchDialogProps) {
+export function EditBatchDialog({
+  batch,
+  open,
+  onOpenChange,
+  onSaved,
+}: EditBatchDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">

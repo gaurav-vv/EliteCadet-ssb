@@ -1,4 +1,4 @@
--- End-to-end workflow check of migrations 0001–0025 under real RLS.
+-- End-to-end workflow check of every migration under real RLS.
 -- Run with supabase/tests/run-workflow-check.sh (local throwaway database only).
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -55,6 +55,8 @@ insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   (:'S3', 's3@x.test', json_build_object('role','student','academy_id',:'AC_B')::jsonb, '{"full_name":"Student Three"}');
 select t.eq((select count(*) from public.profiles), 8, 'signup trigger created 8 profiles');
 select t.eq((select count(*) from public.academies), 2, 'two academies created');
+-- Adult students (guardian consent, 0037, is checked in section 20).
+insert into public.student_consents (student_id, date_of_birth) values (:'S1', '2000-01-01'), (:'S2', '2000-01-01'), (:'S3', '2000-01-01');
 
 -- Browser-supplied role is NOT trusted: user_metadata says super_admin.
 insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000000ff', 'evil@x.test', '{"role":"super_admin"}');
@@ -156,7 +158,11 @@ select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated
 select t.eq((select count(*) from public.feedback), 0, 'student cannot see a draft review');
 reset role;
 select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
-update public.feedback set score = 7, status = 'reviewed' where attempt_id = :'ATT';
+select t.fails(format('update public.feedback set score = 7, status = ''reviewed'' where attempt_id = %L', :'ATT'), 'a review needs at least one dimension rating to be submitted');
+select t.fails(format('update public.feedback set dimensions = ''[{"dimension":"gto","rating":"great","evidence":"Assigned roles","recommendation":"Plan aloud"}]'' where attempt_id = %L', :'ATT'), 'a rating must be one of the three levels');
+select t.fails(format('update public.feedback set dimensions = ''[{"dimension":"gto","rating":"strong","evidence":"Assigned roles","recommendation":"Plan aloud"},{"dimension":"gto","rating":"developing","evidence":"Again","recommendation":"Again"}]'' where attempt_id = %L', :'ATT'), 'each dimension is rated once');
+select t.fails(format('update public.feedback set dimensions = ''[{"dimension":"gto","rating":"strong","evidence":"","recommendation":"Plan aloud"}]'' where attempt_id = %L', :'ATT'), 'a rating needs its evidence');
+update public.feedback set score = 7, status = 'reviewed', dimensions = '[{"dimension":"gto","rating":"developing","evidence":"Assigned clear roles but missed the helper rope","recommendation":"Inventory the material before planning"},{"dimension":"communication","rating":"strong","evidence":"Explained the plan in order","recommendation":"Keep summarising before acting"}]' where attempt_id = :'ATT';
 select t.eq(t.affected(format('update public.feedback set score = 10 where attempt_id = %L', :'ATT')), 0, 'reviewed feedback is locked (update matches nothing)');
 select t.eq((select score::bigint from public.feedback where attempt_id = :'ATT'), 7, 'reviewed score unchanged');
 reset role;
@@ -234,7 +240,9 @@ select id as "TAT1" from public.practice_items where bank_slug = 'tat' and key =
 select id as "OIRT1" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-1' \gset
 select correct_option_id as "OIRT1_OK" from public.practice_items where id = :'OIRT1' \gset
 select id as "OIRT2" from public.practice_items where bank_slug = 'oir-verbal-test' and key = 'oir-t-2' \gset
-select t.eq((select count(*) from public.practice_items where bank_slug not like 'diagnostic-%'), 209, 'seed: 209 practice questions in 11 banks');
+select t.eq((select count(*) from public.practice_items where bank_slug in ('tat', 'wat', 'srt', 'sdt', 'oir-verbal-practice', 'oir-verbal-test', 'oir-nonverbal-practice', 'oir-nonverbal-test', 'ppdt', 'interview', 'conference')), 311, 'seed: the 11 original banks hold 209 questions plus 102 added by 0045');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'lecturette' and key ~ '^lec-[emh]-'), 40, 'seed: 40 Lecturette topics across three levels (24 + 16 from 0045)');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'gpe' and prompt ~ 'Write your plan'), 8, 'seed: 8 Group Planning Exercise scenarios (6 + 2 from 0045)');
 select t.eq((select count(*) from public.practice_items where bank_slug like 'diagnostic-%'), 12, 'seed: 12 diagnostic questions (8 multiple choice, 4 written)');
 
 select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
@@ -435,7 +443,7 @@ reset role;
 select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
 select t.eq((select count(*) from public.diagnostic_attempts where student_id = :'S2'), 0, 'another academy''s mentor cannot');
 reset role;
--- ---------- 10. Live meetings (0022, 0023): roles, academy isolation, daily cap ----------
+-- ---------- 15. Live meetings (0022, 0023): roles, academy isolation, daily cap ----------
 -- t.ist(days ahead, 'HH:MM') = that IST wall-clock time; t.fails_with checks the SQLSTATE.
 create function t.ist(d int, hm text) returns timestamptz language sql stable as $$
   select ((current_date + d)::timestamp + hm::time) at time zone 'Asia/Kolkata' $$;
@@ -557,50 +565,15 @@ insert into public.batch_mentors (batch_id, mentor_id) values (:'BIG', :'MENT_A'
 select t.fails_with(format('select public.admin_schedule_live_meeting(%L, %L, null, %L, %L, null, t.ist(25, %L), t.ist(25, %L))', 'batch', :'BIG', :'MENT_A', 'Too big', '10:00', '11:00'), 'MT002', 'batch meeting refused for 101 enrolled students');
 reset role;
 
--- ---------- 11. Independent mentors and academy moves (0024) ----------
-\set INDIE '00000000-0000-4000-8000-0000000000c1'
--- A super admin's invite (service role): role mentor, no academy.
-insert into auth.users (id, email, invited_at, raw_user_meta_data) values (:'INDIE', 'indie@x.test', now(), '{"role":"mentor","full_name":"Indie Mentor"}');
-select t.eq((select count(*) from public.profiles where id = :'INDIE' and role = 'mentor' and academy_id is null), 1, 'an invite without an academy creates an independent mentor');
-insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000000c2', 'fakementor@x.test', '{"role":"mentor"}');
-select t.eq((select count(*) from public.profiles where id = '00000000-0000-4000-8000-0000000000c2' and role = 'student'), 1, 'a browser signup claiming mentor (no invite) is still a student');
-
-select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
-select t.fails(format('insert into public.batch_mentors (batch_id, mentor_id) values (%L, %L)', :'BA', :'INDIE'), 'an academy admin cannot put an independent mentor on their batch');
-select t.eq((select count(*) from public.profiles where id = :'INDIE'), 0, 'an academy admin cannot see independent mentors');
-reset role;
-
-select set_config('request.jwt.claim.sub', :'INDIE', false); set role authenticated;
-select t.eq((select count(*) from public.batches), 0, 'independent mentor sees no batches');
-select t.eq((select count(*) from public.batch_students), 0, '...no rosters');
-select t.eq((select count(*) from public.profiles where role = 'student'), 0, '...no students');
-select t.eq((select count(*) from public.sessions), 0, '...no sessions');
-select t.eq((select count(*) from public.academies), 0, '...no academies');
-select t.fails_with(format('select public.save_live_meeting(null, %L, %L, null, %L, null, t.ist(30, %L), t.ist(30, %L))', 'batch', :'BA', 'Indie call', '10:00', '11:00'), 'MT003', '...and cannot schedule for an academy batch');
-insert into public.contents (title, category, type, status, body, created_by, owner_type, owner_id, visibility, target_role) values ('Indie notes', 'gto', 'article', 'draft', 'Mine.', :'INDIE', 'mentor', :'INDIE', 'assigned', 'student');
-select t.eq((select count(*) from public.contents where created_by = :'INDIE'), 1, 'independent mentor creates their own content');
-reset role;
-
--- A super admin moves mentor A out of academy A: their batch access goes with it.
-select t.eq(t.cnt(format('select count(*) from public.batch_mentors where mentor_id = %L', :'MENT_A')), 2, 'mentor A teaches two batches before the move');
-select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
-update public.profiles set academy_id = null where id = :'MENT_A';
-update public.profiles set academy_id = :'AC_B' where id = :'S2';
-reset role;
-select t.eq(t.cnt(format('select count(*) from public.batch_mentors where mentor_id = %L', :'MENT_A')), 0, 'moving a mentor out drops their batch assignments');
-select t.eq(t.cnt(format('select count(*) from public.batch_students where student_id = %L', :'S2')), 0, 'moving a student to another academy drops their old batch');
-select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
-select t.eq((select count(*) from public.batch_students where batch_id = :'BA'), 0, 'the now-independent mentor no longer reads the old roster');
-select t.eq((select count(*) from public.profiles where id = :'S1'), 0, '...or its students');
-reset role;
-
--- ---------- 12. Connected-time attendance (75% rule), chat, enrollment (0025) ----------
+-- ---------- 16. Connected-time attendance (75% rule), chat, enrollment (0025) ----------
 \set MENT_C '00000000-0000-4000-8000-0000000000d0'
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   (:'MENT_C', 'mentc@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb, '{"full_name":"Mentor C"}');
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
   select ('00000000-0000-4000-8000-0000000000e' || g)::uuid, format('att%s@x.test', g), json_build_object('role','student','academy_id',:'AC_A')::jsonb, json_build_object('full_name', 'Att ' || g)
   from generate_series(1, 9) g;
+-- Adults with a date of birth on file: live meetings need consent status 'ok' (0049).
+insert into public.student_consents (student_id, date_of_birth) select ('00000000-0000-4000-8000-0000000000e' || g)::uuid, '2000-01-01' from generate_series(1, 9) g;
 select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
 insert into public.batches (academy_id, name) values (:'AC_A', 'Alpha 75');
 select id as "BC" from public.batches where name = 'Alpha 75' \gset
@@ -765,6 +738,7 @@ reset role;
 -- left the batch cannot.
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   ('00000000-0000-4000-8000-0000000000ea', 'newbie@x.test', json_build_object('role','student','academy_id',:'AC_A')::jsonb, '{"full_name":"Newbie"}');
+insert into public.student_consents (student_id, date_of_birth) values ('00000000-0000-4000-8000-0000000000ea', '2000-01-01');
 select t.eq((select count(*) from (select public.can_join_live_meeting(:'MLIVE', '00000000-0000-4000-8000-0000000000ea') ok) x where ok), 0, 'not in the batch yet → cannot join');
 select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
 insert into public.batch_students (batch_id, student_id) values (:'BC', '00000000-0000-4000-8000-0000000000ea');
@@ -787,6 +761,870 @@ reset role;
 select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
 select t.eq((select count(*) from public.session_host_names(array[:'MLIVE'::uuid])), 0, 'another academy''s student gets no host name');
 reset role;
+
+-- ---------- 17. Courses and lesson review (0034) ----------
+\set SUPER2 '00000000-0000-4000-8000-000000000002'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'SUPER2', 'super2@x.test', '{"role":"super_admin"}', '{"full_name":"Reviewer"}');
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select public.save_course(null, 'check-course', 'Check course', 'A test course', 'general', 'draft') as "CRS" \gset
+select public.add_course_module(:'CRS', 'Basics') as "MOD" \gset
+select public.add_lesson(:'MOD', 'First lesson') as "LES" \gset
+select id as "V1" from public.lesson_versions where lesson_id = :'LES' and version = 1 \gset
+select t.fails(format('select public.save_course(%L, ''check-course'', ''Check course'', null, ''general'', ''published'')', :'CRS'), 'a course with no published lesson cannot be published');
+select t.fails(format('select public.transition_lesson_version(%L, ''review'', null)', :'V1'), 'an empty lesson cannot be sent for review');
+select public.save_lesson_draft(:'V1', 'First lesson', 'text', 'The Officer Like Qualities are fifteen traits the board looks for.', null, 5, false);
+select t.fails(format('select public.save_lesson_draft(%L, ''First lesson'', ''video'', ''body text'', ''https://evil.example/v'', null, false)', :'V1'), 'a video link outside YouTube/Vimeo is refused');
+select public.transition_lesson_version(:'V1', 'review', 'ready');
+select t.fails(format('select public.save_lesson_draft(%L, ''Changed'', ''text'', ''Changed body text here, long enough.'', null, null, false)', :'V1'), 'a lesson in review cannot be edited');
+select t.fails(format('select public.transition_lesson_version(%L, ''approved'', null)', :'V1'), 'the author cannot approve their own lesson');
+reset role;
+select t.fails(format('update public.lesson_versions set body = ''sneaky'' where id = %L', :'V1'), 'content outside a draft cannot change even directly');
+select set_config('request.jwt.claim.sub', :'SUPER2', false); set role authenticated;
+select t.fails(format('select public.transition_lesson_version(%L, ''draft'', null)', :'V1'), 'sending back needs a reason');
+select t.fails(format('select public.transition_lesson_version(%L, ''published'', null)', :'V1'), 'a lesson cannot skip approval');
+select public.transition_lesson_version(:'V1', 'approved', null);
+select public.transition_lesson_version(:'V1', 'published', null);
+reset role;
+select t.eq((select count(*) from public.lessons where id = :'LES' and published_version_id = :'V1'), 1, 'publishing makes v1 the live version');
+select t.eq((select count(*) from public.lesson_versions where id = :'V1' and approved_by = :'SUPER2'), 1, 'the approver is recorded');
+select t.eq((select count(distinct action) from public.audit_log where action in ('lesson.created', 'lesson.review', 'lesson.approved', 'lesson.published')), 4, 'every step is in the audit log');
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select t.eq((select count(*) from public.lesson_versions where lesson_id = :'LES'), 1, 'super admin reads all versions');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.courses where id = :'CRS'), 0, 'students cannot see a draft course');
+select t.fails(format('select public.complete_lesson(%L)', :'LES'), '...or complete its lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select public.save_course(:'CRS', 'check-course', 'Check course', 'A test course', 'general', 'published');
+select public.add_lesson(:'MOD', 'Second lesson') as "LES2" \gset
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.courses where id = :'CRS'), 1, 'students see a published course');
+select t.eq((select count(*) from public.lesson_versions where lesson_id = :'LES'), 1, 'students see the published version');
+select t.eq((select count(*) from public.lesson_versions where lesson_id = :'LES2'), 0, '...but never a draft');
+select public.complete_lesson(:'LES');
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and lesson_id = :'LES' and version_id = :'V1'), 1, 'completion is pinned to the version read');
+select t.fails(format('select public.complete_lesson(%L)', :'LES2'), 'an unpublished lesson cannot be completed');
+select t.fails(format('insert into public.lesson_progress (student_id, lesson_id, version_id) values (%L, %L, %L)', :'S1', :'LES', :'V1'), 'progress cannot be written directly');
+select t.fails(format('select public.add_lesson(%L, ''Mine'')', :'MOD'), 'a student cannot author lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1'), 1, 'their mentor sees lesson progress');
+select t.fails(format('select public.save_course(null, ''m-course'', ''Mentor course'', null, ''general'', ''draft'')'), 'a mentor cannot create courses');
+select t.fails('select public.complete_lesson(gen_random_uuid())', 'a mentor cannot complete lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('select public.transition_lesson_version(%L, ''archived'', null)', :'V1'), 'an academy admin cannot change lessons');
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER2', false); set role authenticated;
+select t.fails(format('select public.new_lesson_version(%L)', :'LES2'), 'a new version waits for the one in progress');
+select public.new_lesson_version(:'LES') as "V2" \gset
+select public.save_lesson_draft(:'V2', 'First lesson', 'text', 'Updated: fifteen OLQs in four groups, with examples.', null, 6, true);
+select public.transition_lesson_version(:'V2', 'review', null);
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select public.transition_lesson_version(:'V2', 'approved', null);
+select public.transition_lesson_version(:'V2', 'published', null);
+reset role;
+select t.eq((select count(*) from public.lesson_versions where id = :'V1' and state = 'deprecated'), 1, 'publishing v2 retires v1');
+select t.eq((select count(*) from public.lessons where id = :'LES' and published_version_id = :'V2'), 1, '...and v2 is live');
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and version_id = :'V1'), 1, 'the student''s completion still names v1 (shown as "updated")');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.complete_lesson(:'LES');
+reset role;
+select t.eq((select count(*) from public.lesson_progress where student_id = :'S1' and version_id = :'V2'), 1, 're-reading records the new version');
+-- ---------- 18. Structured mentor feedback and session briefings (0035) ----------
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.readiness_signals(:'S1') as "RS2" \gset
+reset role;
+select t.eq((select count(*) from jsonb_array_elements((:'RS2')::jsonb -> 'mentor_dims') x where x->>'dimension' = 'gto' and x->>'rating' = 'developing'), 1, 'readiness counts the mentor''s dimension ratings');
+select t.eq((case when (:'RS2')::jsonb::text ~ '(helper rope|Inventory the material)' then 1 else 0 end), 0, '...as counts only, without the mentor''s words');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select public.request_briefing(:'SES_WHOLE', :'S1') as "BR1" \gset
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and status = 'preparing'), 1, 'the mentor prepares a briefing for a student on their session');
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and facts->'mentor_reviews'->0->'ratings' @> '[{"dimension":"gto","rating":"developing"}]'), 1, 'its facts include the latest structured review');
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and facts->'student'->>'first_name' <> '' and facts ? 'activity_28d' and facts ? 'ai_practice_feedback'), 1, '...the student, recent activity and AI practice feedback');
+select t.eq(case when public.request_briefing(:'SES_WHOLE', :'S1') = :'BR1' then 1 else 0 end, 1, 'asking again within six hours reuses it');
+select t.eq((select count(*) from public.session_briefing_roster(:'SES_WHOLE')), 2, 'the roster lists both students on the session');
+select t.eq((select count(*) from public.session_briefing_roster(:'SES_WHOLE') where briefing_id = :'BR1'), 1, '...with the briefing');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S3'), 'a student not on the session cannot be briefed');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_ONE', :'S1'), 'a cancelled session cannot be briefed');
+select t.fails(format('select public.briefing_facts(%L)', :'S2'), 'the facts function is internal');
+select t.fails(format('insert into public.session_briefings (session_id, student_id, mentor_id, facts) values (%L, %L, %L, ''{}'')', :'SES_WHOLE', :'S2', :'MENT_A'), 'briefings cannot be written directly');
+reset role;
+select t.eq((select count(*) from public.ai_jobs where kind = 'session_briefing' and subject_id = :'BR1'), 1, 'one AI summary job is queued');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.session_briefings), 0, 'the student never sees a briefing');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S1'), '...or prepares one');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.session_briefings), 0, 'another academy''s mentor sees none');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S1'), '...and cannot prepare one');
+select t.fails(format('select * from public.session_briefing_roster(%L)', :'SES_WHOLE'), '...or list the roster');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.eq((select count(*) from public.session_briefings), 0, 'the academy admin does not read briefings');
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-brief', locked_at = now(), attempts = attempts + 1 where subject_id = :'BR1';
+select (select id from public.ai_jobs where subject_id = :'BR1') as "BRJOB" \gset
+select t.fails(format('select public.ai_complete_briefing(%L, ''w-brief'', ''m'', ''{"overview":"x"}'')', :'BRJOB'), 'a summary missing its parts is refused');
+select public.ai_complete_briefing(:'BRJOB', 'w-brief', 'claude-opus-5-5', '{"overview":"Steady practice.","focus_points":[{"point":"Plan with all material","evidence":"GTO review: developing"}],"questions":["How would you use the helper rope?"]}');
+select t.eq((select count(*) from public.session_briefings where id = :'BR1' and status = 'ready' and label = 'AI-prepared briefing' and model = 'claude-opus-5-5'), 1, 'the AI summary completes the briefing, labelled AI-prepared');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select public.request_briefing(:'SES_PAST', :'S2') as "BR2" \gset
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-brief', locked_at = now(), attempts = attempts + 1 where subject_id = :'BR2';
+select public.ai_fail_job((select id from public.ai_jobs where subject_id = :'BR2'), 'w-brief', 'provider_error', false);
+select t.eq((select count(*) from public.session_briefings where id = :'BR2' and status = 'unavailable' and facts ? 'activity_28d'), 1, 'if the AI gives up, the facts remain and the summary is marked unavailable');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq(case when public.request_briefing(:'SES_PAST', :'S2') <> :'BR2' then 1 else 0 end, 1, 'asking again after a failure prepares a fresh briefing');
+reset role;
+select t.eq((select count(*) from public.session_briefings where session_id = :'SES_PAST' and student_id = :'S2'), 1, '...replacing the failed one');
+-- ---------- 19. AI Mentor (0036) ----------
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select conversation_id as "CONV", reply_id as "R1" from public.send_mentor_message(null, 'What are the OLQs and how many are there?', '{"focus":["gto"]}') \gset
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV'), 2, 'asking stores the question and a pending reply');
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R1' and status = 'pending' and role = 'assistant'), 1, '...the reply is pending');
+select t.fails(format('select * from public.send_mentor_message(%L, ''And the second part?'', null)', :'CONV'), 'one reply at a time per conversation');
+select t.fails('select * from public.send_mentor_message(null, ''x'', null)', 'a question needs at least two characters');
+select t.fails('select public.mentor_sources(''olq'')', 'retrieval is internal');
+reset role;
+select t.eq((select jsonb_array_length(input->'sources') from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R1'), 1, 'the published OLQ lesson is retrieved as a source');
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R1' and input->'sources'->0->>'id' = :'V2'), 1, '...in its live version');
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R1' and input ? 'facts' and input->'plan'->'focus' ? 'gto'), 1, 'the student''s own facts and plan go with the question');
+select t.eq((select jsonb_array_length(public.mentor_sources('cricket batting average'))), 0, 'nothing unrelated is retrieved');
+select t.eq((select jsonb_array_length(public.mentor_sources('First lesson draft'))), 1, 'only the live version of a lesson is retrieved, never older or draft ones');
+-- The worker answers, citing one real source and one it was never given.
+update public.ai_jobs set status = 'running', locked_by = 'w-chat', locked_at = now(), attempts = attempts + 1 where subject_id = :'R1';
+select public.ai_complete_mentor_reply((select id from public.ai_jobs where subject_id = :'R1'), 'w-chat', 'claude-opus-5-5',
+  format('{"reply":"There are fifteen OLQs in four groups.","sources":[%s,"00000000-0000-4000-8000-00000000dead"],"evidence":[{"statement":"Fifteen OLQs","from":"lesson","ref":%s}],"escalate":false,"escalate_reason":null}', to_json(:'V2'::text), to_json(:'V2'::text))::jsonb);
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R1' and status = 'done' and jsonb_array_length(sources) = 1 and sources->0->>'course_slug' = 'check-course'), 1, 'the reply keeps only sources it was given, with links');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.rate_mentor_reply(:'R1', true);
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R1' and helpful), 1, 'the student rates a reply');
+select conversation_id as "CONV2", reply_id as "R2" from public.send_mentor_message(:'CONV', 'My mentor gave me 4/10 on GTO, I think that is unfair', null) \gset
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-chat', locked_at = now(), attempts = attempts + 1 where subject_id = :'R2';
+select public.ai_fail_job((select id from public.ai_jobs where subject_id = :'R2'), 'w-chat', 'overloaded', false);
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R2' and status = 'failed'), 1, 'if the AI gives up, the reply is marked failed');
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV' and role = 'student' and body like 'My mentor gave me%'), 1, '...and the question is kept');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.retry_mentor_reply(:'R2', null);
+reset role;
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id = :'R2' and status = 'queued'), 1, 'trying again queues a fresh job');
+update public.ai_jobs set status = 'running', locked_by = 'w-chat', locked_at = now(), attempts = attempts + 1 where subject_id = :'R2';
+select public.ai_complete_mentor_reply((select id from public.ai_jobs where subject_id = :'R2'), 'w-chat', 'm', '{"reply":"Your mentor''s review stands; you can ask them about it.","sources":[],"evidence":[],"escalate":true,"escalate_reason":"disputed evaluation"}');
+select t.eq((select count(*) from public.ai_mentor_messages where id = :'R2' and escalate_suggested), 1, 'a disputed evaluation is flagged for a mentor');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.escalate_mentor_reply(:'R2') as "ESC" \gset
+select t.eq(case when public.escalate_mentor_reply(:'R2') = :'ESC' then 1 else 0 end, 1, 'escalating twice is one question');
+reset role;
+select t.eq(t.n(:'MENT_A', 'ai_mentor_question'), 1, 'notify: the student''s mentor is told');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.ai_mentor_escalations where id = :'ESC' and question like 'My mentor gave me%'), 1, 'the mentor sees the escalated question');
+select t.eq((select count(*) from public.ai_mentor_messages), 0, '...but never the student''s chats');
+select public.answer_mentor_escalation(:'ESC', 'Let''s go through the GTO review together on Friday.');
+select t.fails(format('select public.answer_mentor_escalation(%L, ''Again'')', :'ESC'), 'an answered question is closed');
+reset role;
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV' and role = 'mentor' and author_id = :'MENT_A'), 1, 'the mentor''s answer joins the conversation');
+select t.eq(t.n(:'S1', 'ai_mentor_answer'), 1, 'notify: the student is told');
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.ai_mentor_escalations), 0, 'another academy''s mentor sees no questions');
+select t.fails(format('select public.answer_mentor_escalation(%L, ''Hello there'')', :'ESC'), '...and cannot answer');
+reset role;
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.eq((select count(*) from public.ai_mentor_messages where conversation_id = :'CONV'), 0, 'another student cannot read the chat');
+select t.fails(format('select * from public.send_mentor_message(%L, ''Hi there'', null)', :'CONV'), '...or post in it');
+select t.fails(format('select public.delete_mentor_conversation(%L)', :'CONV'), '...or delete it');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails('select * from public.send_mentor_message(null, ''Hello there'', null)', 'only students use the AI Mentor');
+reset role;
+-- Rate limit: 30 questions a day.
+insert into public.ai_mentor_messages (conversation_id, student_id, seq, role, body) select :'CONV', :'S1', 100 + g, 'student', 'q' from generate_series(1, 30) g;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails('select * from public.send_mentor_message(null, ''One more question'', null)', 'the daily limit is enforced');
+select t.fails(format('insert into public.ai_mentor_messages (conversation_id, student_id, seq, role, body) values (%L, %L, 999, ''assistant'', ''fake'')', :'CONV', :'S1'), 'nobody writes replies directly');
+select public.delete_mentor_conversation(:'CONV');
+reset role;
+select t.eq((select count(*) from public.ai_mentor_conversations where id = :'CONV'), 0, 'the student deletes a conversation');
+select t.eq((select count(*) from public.ai_jobs where kind = 'mentor_reply' and subject_id in (:'R1', :'R2')), 0, '...with the job copies of it');
+select t.eq((select count(*) from public.ai_mentor_escalations where id = :'ESC'), 0, '...and its escalations');
+-- Retention.
+insert into public.ai_mentor_conversations (student_id, title, last_message_at) values (:'S2', 'old', now() - interval '181 days'), (:'S2', 'recent', now() - interval '10 days');
+select t.eq(public.purge_ai_mentor_memory(), 1, 'conversations idle for 180 days are purged');
+select t.eq((select count(*) from public.ai_mentor_conversations where student_id = :'S2' and title = 'recent'), 1, '...recent ones are kept');
+-- ---------- 20. No guardian-consent gate (0037 replaced by 0051) ----------
+\set S4 '00000000-0000-4000-8000-0000000000a5'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'S4', 's4@x.test', json_build_object('role','student','academy_id',:'AC_A')::jsonb, '{"full_name":"Student Four"}');
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select t.eq(case when public.consent_status(:'S4') = 'ok' then 1 else 0 end, 1, 'a new student with no date of birth is never asked for one or paused');
+select public.save_student_preferences('nda', null, 'just_starting', 'en', 60, null);
+reset role;
+select t.eq((select count(*) from public.student_profiles where user_id = :'S4' and entry_scheme = 'nda'), 1, 'a new student can save their preparation straight away');
+select set_config('request.jwt.claim.sub', :'S4', false); set role authenticated;
+select t.eq(case when public.set_my_date_of_birth((current_date - interval '16 years')::date) = 'ok' then 1 else 0 end, 1, 'even a 16-year-old date of birth leaves the student with status ok');
+select public.save_student_preferences('nda', null, 'in_progress', 'en', 60, null);
+reset role;
+select t.eq((select count(*) from public.student_profiles where user_id = :'S4' and preparation_stage = 'in_progress'), 1, '...and they can keep saving');
+select t.eq(t.n(:'ADMIN_A', 'consent_needed'), 0, 'no "consent needed" notification is sent to the academy admin');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails(format('select public.consent_status(%L)', :'S4'), 'another student still cannot check someone''s status');
+reset role;
+select t.eq(t.affected(format('update public.student_profiles set goals = ''x'' where user_id = %L', :'S4')), 1, 'the database owner (worker) can still write');
+-- ---------- 21. Security hardening (0038) ----------
+-- A mentor who moves academy loses their old batches at once.
+\set MENT_D '00000000-0000-4000-8000-0000000000a6'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (:'MENT_D', 'mentd@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb, '{"full_name":"Mentor D"}');
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_D');
+select set_config('request.jwt.claim.sub', :'MENT_D', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 1, 'a batch mentor reads their mentee');
+reset role;
+select set_config('app.trusted_change', 'on', false);
+update public.profiles set academy_id = :'AC_B' where id = :'MENT_D';
+select set_config('app.trusted_change', 'off', false);
+select t.eq((select count(*) from public.batch_mentors where mentor_id = :'MENT_D'), 0, 'moving academy removes the old batch memberships');
+select set_config('request.jwt.claim.sub', :'MENT_D', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 0, '...so the old academy''s students are out of reach');
+select t.eq((select count(*) from public.ai_evaluations where student_id = :'S1'), 0, '...including their AI feedback');
+reset role;
+-- Even a stale membership row never grants access across academies.
+alter table public.batch_mentors disable trigger user;
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_D');
+alter table public.batch_mentors enable trigger user;
+select set_config('request.jwt.claim.sub', :'MENT_D', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') or public.is_batch_mentor(:'BA') then 1 else 0 end, 0, 'a membership row in another academy''s batch is ignored');
+reset role;
+delete from public.batch_mentors where mentor_id = :'MENT_D';
+-- Suspension.
+select set_config('app.trusted_change', 'on', false);
+update public.profiles set status = 'suspended' where id = :'MENT_A';
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 0, 'a suspended mentor loses mentee access in the database');
+select t.fails(format('select public.request_briefing(%L, %L)', :'SES_WHOLE', :'S1'), '...and briefings');
+reset role;
+update public.profiles set status = 'active' where id = :'MENT_A';
+select set_config('app.trusted_change', 'off', false);
+select set_config('request.jwt.claim.sub', '', false);
+update public.academies set status = 'suspended' where id = :'AC_A';
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.eq(case when public.current_admin_academy_id() is null then 1 else 0 end, 1, 'a suspended academy''s admin loses admin scope');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq(case when public.is_my_mentee(:'S1') then 1 else 0 end, 0, '...and its mentors lose mentee access');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+update public.academies set status = 'active' where id = :'AC_A';
+-- A mentor removed from a batch loses that batch's briefings, even for their own sessions.
+delete from public.batch_mentors where batch_id = :'BA' and mentor_id = :'MENT_A';
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails(format('select * from public.session_briefing_roster(%L)', :'SES_WHOLE'), 'a removed mentor cannot list the session''s students');
+select t.eq((select count(*) from public.session_briefings where session_id = :'SES_WHOLE'), 0, '...or read its briefings');
+reset role;
+insert into public.batch_mentors (batch_id, mentor_id) values (:'BA', :'MENT_A');
+-- Invites never apply metadata chosen by an existing account's owner.
+\set EVIL2 '00000000-0000-4000-8000-0000000000fe'
+insert into auth.users (id, email, raw_user_meta_data) values (:'EVIL2', 'evil2@x.test', json_build_object('role','mentor','academy_id',:'AC_A')::jsonb);
+update auth.users set invited_at = now() where id = :'EVIL2';
+select t.eq((select count(*) from public.profiles where id = :'EVIL2' and role = 'student' and academy_id is null), 1, 'inviting an existing account does not make it a mentor of the academy it named');
+-- Daily caps on AI cost.
+insert into public.student_consents (student_id, date_of_birth) values ('00000000-0000-4000-8000-0000000000ff', '2000-01-01') on conflict do nothing;
+insert into public.interview_sessions (student_id, mode, max_questions) select :'S3', 'guided', 5 from generate_series(1, 10);
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.fails('select public.start_interview_session(''guided'', null, ''{}'')', 'an 11th AI interview in a day is refused');
+reset role;
+insert into public.ai_jobs (kind, subject_type, subject_id, student_id, rubric_id, rubric_version, input) select 'evaluation', 'practice_attempt', gen_random_uuid(), :'S3', 'psychology-wat', 1, '{"items":[]}' from generate_series(1, 25);
+select t.eq((select count(*) from public.ai_jobs where student_id = :'S3' and rubric_id like 'psychology-%' and created_at > now() - interval '1 day'), 20, 'psychology AI evaluations stop at 20 a day');
+delete from public.ai_jobs where student_id = :'S3' and rubric_id like 'psychology-%';
+delete from public.interview_sessions where student_id = :'S3';
+-- Length limits hold for direct API writes.
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('update public.profiles set full_name = %L where id = %L', repeat('x', 500), :'S2'), 'a 500-character name is refused');
+reset role;
+-- Adding a student by email reveals nothing about other academies.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails('select * from public.academy_add_student(''s3@x.test'')', 'another academy''s student cannot be added');
+select t.fails('select * from public.academy_add_student(''mentb@x.test'')', 'a non-student cannot be added');
+reset role;
+-- Lookup helpers are not callable anonymously.
+grant usage on schema t to anon;
+grant execute on all functions in schema t to anon;
+set role anon;
+select t.fails(format('select public.batch_academy(%L)', :'BA'), 'anonymous callers cannot use lookup helpers');
+reset role;
+
+-- ---------- 22. File materials (0039–0040) ----------
+-- A mentor's file, assigned to their batch (BA: S1, S2).
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+insert into public.contents (title, category, type, status, owner_type, owner_id, created_by) values ('GTO notes (PDF)', 'gto', 'document', 'draft', 'mentor', :'MENT_A', :'MENT_A') returning id as "MC" \gset
+insert into public.content_assignments (content_id, batch_id, created_by) values (:'MC', :'BA', :'MENT_A');
+select format('content/%s/%s.pdf', :'MC', gen_random_uuid()) as "MPATH" \gset
+select format('content/%s/%s.pdf', :'MC', gen_random_uuid()) as "MPATH2" \gset
+select t.fails(format('update public.contents set status = ''published'' where id = %L', :'MC'), 'an empty item cannot be published before its file is attached');
+insert into storage.objects (bucket_id, name, owner) values ('materials', :'MPATH', :'MENT_A');
+select t.fails(format('insert into storage.objects (bucket_id, name) values (''materials'', %L)', 'content/' || :'MC' || '/evil.exe'), 'the upload path must be server-shaped with an allowed type');
+select t.fails(format('insert into storage.objects (bucket_id, name) values (''materials'', %L)', format('content/%s/%s.pdf', :'CONTENT', gen_random_uuid())), 'a mentor cannot upload into the platform''s item');
+select t.fails(format('update public.contents set file_path = %L, file_name = ''x.pdf'', file_type = ''application/pdf'', file_size = 10 where id = %L', :'MPATH', :'MC'), 'file columns cannot be written directly');
+select t.fails(format('select public.attach_content_file(%L, %L, ''notes.pdf'', ''application/pdf'', 10)', :'MC', :'MPATH2'), 'a file that was never uploaded cannot be attached');
+select t.fails(format('select public.attach_content_file(%L, %L, ''notes.exe'', ''application/x-msdownload'', 10)', :'MC', :'MPATH'), 'only allowed types can be attached');
+select t.fails(format('select public.attach_content_file(%L, %L, ''notes.pdf'', ''application/pdf'', 60000000)', :'MC', :'MPATH'), 'files over 50 MB are refused');
+select t.eq(case when public.attach_content_file(:'MC', :'MPATH', 'notes.pdf', 'application/pdf', 12345) is null then 1 else 0 end, 1, 'the mentor attaches the uploaded PDF');
+update public.contents set status = 'published' where id = :'MC';
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 1, 'the mentor can read their own file');
+reset role;
+select t.eq((select count(*) from public.audit_log where action = 'content.file_attached' and target_id = :'MC'), 1, '...and the attachment is audited');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 1, 'a student in the assigned batch can open the file');
+select t.fails(format('insert into storage.objects (bucket_id, name) values (''materials'', %L)', format('content/%s/%s.pdf', :'MC', gen_random_uuid())), 'students cannot upload');
+reset role;
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 0, 'another academy''s student cannot, even knowing the path');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH'), 0, '...nor another academy''s mentor');
+select t.fails(format('select public.attach_content_file(%L, %L, ''x.pdf'', ''application/pdf'', 10)', :'MC', :'MPATH'), '...who cannot attach files to it either');
+reset role;
+-- Replacing keeps the item; the old object stops being readable and can be cleaned up.
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+insert into storage.objects (bucket_id, name, owner) values ('materials', :'MPATH2', :'MENT_A');
+select t.eq(case when public.attach_content_file(:'MC', :'MPATH2', 'notes v2.pdf', 'application/pdf', 23456) = :'MPATH' then 1 else 0 end, 1, 'replacing returns the old file for clean-up');
+select t.eq(t.affected(format('delete from storage.objects where name = %L', :'MPATH2')), 0, 'the current file cannot be deleted by its mentor');
+select t.eq(t.affected(format('delete from storage.objects where name = %L', :'MPATH')), 1, '...the replaced one can');
+select t.fails(format('select public.remove_content_file(%L)', :'MC'), 'only a super admin deletes a file');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH2'), 1, 'students see the new file');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+update public.contents set status = 'archived' where id = :'MC';
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'MPATH2'), 0, 'archiving hides the file');
+reset role;
+-- Academy documents: the whole academy, nobody else.
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+insert into public.contents (title, category, type, status, target_role, owner_type, owner_id, owner_academy_id, created_by) values ('Academy timetable', 'general', 'document', 'draft', 'both', 'academy', :'ADMIN_A', :'AC_A', :'ADMIN_A') returning id as "AD" \gset
+select format('content/%s/%s.pdf', :'AD', gen_random_uuid()) as "APATH" \gset
+insert into storage.objects (bucket_id, name, owner) values ('materials', :'APATH', :'ADMIN_A');
+select public.attach_content_file(:'AD', :'APATH', 'timetable.pdf', 'application/pdf', 999);
+update public.contents set status = 'published' where id = :'AD';
+select t.eq((select count(*) from public.content_assignments where content_id = :'AD' and academy_id = :'AC_A'), 1, 'an academy document is assigned to its whole academy');
+select t.fails(format('insert into public.contents (title, category, type, owner_type, owner_id, owner_academy_id, created_by) values (''Sneaky'', ''general'', ''document'', ''academy'', %L, %L, %L)', :'ADMIN_A', :'AC_B', :'ADMIN_A'), 'an academy admin cannot create documents for another academy');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'APATH'), 1, 'the academy''s mentors can open its documents');
+reset role;
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'APATH'), 1, '...and its students');
+reset role;
+select set_config('request.jwt.claim.sub', :'ADMIN_B', false); set role authenticated;
+select t.eq((select count(*) from storage.objects where name = :'APATH'), 0, 'another academy cannot');
+select t.eq((select count(*) from public.contents where id = :'AD'), 0, '...or see the document at all');
+reset role;
+set role anon;
+select t.eq((select count(*) from storage.objects where bucket_id = 'materials'), 0, 'nothing in the bucket is public');
+reset role;
+-- Super admin removes a file.
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select t.eq(case when public.remove_content_file(:'AD') = :'APATH' then 1 else 0 end, 1, 'a super admin can delete a file');
+select t.eq((select count(*) from public.contents where id = :'AD' and status = 'archived' and file_path is null), 1, '...and a published item left empty is archived');
+reset role;
+-- ---------- 23. Mentor review of AI evaluations (0041) ----------
+select id as "EV", dimensions->0->>'dimension' as "EVDIM", dimensions->0->>'rating' as "EVRATE" from public.ai_evaluations where student_id = :'S1' and rubric_id = 'psychology-tat' order by created_at desc limit 1 \gset
+select (case :'EVRATE' when 'strong' then 'needs_attention' else 'strong' end) as "NEWRATE" \gset
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.readiness_signals(:'S1') as "RS_BEFORE" \gset
+select t.fails(format('select public.review_ai_evaluation(%L, ''agree'', ''Looks right'', ''[]'')', :'EV'), 'a student cannot review their own AI feedback');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.fails(format('select public.review_ai_evaluation(%L, ''agree'', ''Looks right'', ''[]'')', :'EV'), 'another academy''s mentor cannot review it');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails(format('select public.review_ai_evaluation(%L, ''disagree'', ''Not right'', ''[]'')', :'EV'), 'disagreeing means saying which rating is wrong');
+select t.fails(format('select public.review_ai_evaluation(%L, ''agree'', ''Fine'', %L)', :'EV', json_build_array(json_build_object('dimension', :'EVDIM', 'rating', :'NEWRATE', 'reason', 'Because'))), 'agreeing leaves nothing to correct');
+select t.fails(format('select public.review_ai_evaluation(%L, ''partly'', ''Mixed'', ''[{"dimension":"made_up","rating":"strong","reason":"Because"}]'')', :'EV'), 'only the evaluation''s own dimensions can be corrected');
+select t.fails(format('select public.review_ai_evaluation(%L, ''partly'', ''x'', ''[]'')', :'EV'), 'a review needs a note for the student');
+select public.review_ai_evaluation(:'EV', 'partly', 'The stories are better planned than the AI says.', json_build_array(json_build_object('dimension', :'EVDIM', 'rating', :'NEWRATE', 'reason', 'The hero plans before acting in three stories.'))::jsonb);
+reset role;
+select t.eq((select count(*) from public.ai_evaluations where id = :'EV' and dimensions->0->>'rating' = :'EVRATE'), 1, 'the AI''s own evaluation is never changed');
+select t.eq((select count(*) from public.ai_evaluation_reviews where evaluation_id = :'EV' and verdict = 'partly' and mentor_id = :'MENT_A'), 1, 'the mentor''s review is kept beside it');
+select t.eq(t.n(:'S1', 'ai_feedback_reviewed'), 1, 'notify: the student is told');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.ai_evaluation_reviews where evaluation_id = :'EV'), 1, 'the student sees their mentor''s review');
+select public.readiness_signals(:'S1') as "RS_AFTER" \gset
+select t.fails('insert into public.ai_evaluation_reviews (evaluation_id, student_id, verdict, note) select id, student_id, ''agree'', ''fake'' from public.ai_evaluations limit 1', 'nobody writes reviews directly');
+reset role;
+select t.eq((select count(*) from jsonb_array_elements((:'RS_AFTER')::jsonb -> 'ai') x where x->>'rubric_id' = 'psychology-tat' and x->>'dimension' = :'EVDIM' and x->>'rating' = :'NEWRATE' and x->>'confidence' = 'high'), 1, 'readiness uses the mentor''s corrected rating, as final');
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.ai_evaluation_reviews), 0, 'other academies see no reviews');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select public.review_ai_evaluation(:'EV', 'agree', 'On a second read, I agree.', '[]');
+reset role;
+select t.eq((select count(*) from public.audit_log where action = 'ai_evaluation.reviewed' and target_id = :'EV' and details->'previous'->>'verdict' = 'partly'), 1, 'changing a review keeps the earlier one in the audit log');
+select t.eq(t.n(:'S1', 'ai_feedback_reviewed'), 2, '...and the student is told again');
+-- ---------- 24. Lecturette practice (0042) ----------
+select id as "LEC" from public.practice_items where bank_slug = 'lecturette' and key = 'lec-m-3' \gset
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
+  values (:'S2', 'lecturette', 'test', 'lec-run-0001', json_build_array(json_build_object('itemId', :'LEC', 'response', E'PREPARATION NOTES\n- intro: water stress\n- causes, solutions\n\nWHAT I SAID\nI covered rainwater harvesting and drip irrigation.\n\nSPEAKING TIME: 2 min 40 s'))::jsonb);
+insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
+  values (:'S2', 'lecturette', 'test', 'lec-run-0002', json_build_array(json_build_object('itemId', :'LEC', 'response', 'short'))::jsonb);
+reset role;
+select t.eq((select count(*) from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'lec-run-0001' and j.rubric_id = 'lecturette' and j.input->'items'->0->>'prompt' = 'Water conservation in India'), 1, 'a Lecturette is queued for AI feedback with its topic');
+select t.eq((select count(*) from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'lec-run-0002'), 0, 'a Lecturette with almost nothing written is not queued');
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers) values (%L, ''lecturette'', ''test'', ''lec-run-0003'', %L)', :'S2', json_build_array(json_build_object('itemId', :'TAT1', 'response', 'not a lecturette topic at all'))), 'only Lecturette topics can be answered in a Lecturette');
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-lec', locked_at = now(), attempts = attempts + 1
+  where subject_id = (select id from public.practice_attempts where client_key = 'lec-run-0001');
+select public.ai_complete_job((select j.id from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'lec-run-0001'), 'w-lec', 'm',
+  '[{"dimension":"structure","name":"Structure","rating":"developing","confidence":"medium","evidence":[],"note":"n"}]',
+  '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and kind = 'ai_feedback_ready' and href = '/student/practice/lecturette/results/' || (select id from public.practice_attempts where client_key = 'lec-run-0001')), 1, 'notify: the student gets a link to their Lecturette feedback');
+-- Every kind of AI feedback still notifies the student with its own link (guards later redefinitions).
+select t.eq((select count(*) from (values ('practice_attempt', 'psychology-tat', '/student/practice/psychology/results/'), ('practice_attempt', 'lecturette', '/student/practice/lecturette/results/'), ('interview_session', 'interview', '/student/practice/interview/ai/'), ('diagnostic_attempt', 'diagnostic', '/student/diagnostic/')) v(st, rub, link)
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0 and position(st in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 4, 'AI feedback notifications cover psychology, Lecturette, interviews and the diagnostic');
+-- ---------- 25. GTO Group Planning Exercise (0043) ----------
+select id as "GPE" from public.practice_items where bank_slug = 'gpe' and key = 'gpe-3' \gset
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers)
+  values (:'S2', 'gpe', 'test', 'gpe-run-0001', json_build_array(json_build_object('itemId', :'GPE', 'response', 'Priority 1: two of us cycle to the railway line to stop the train with a red cloth; one phones the station master. Priority 2: first aid at the car.'))::jsonb);
+reset role;
+select t.eq((select count(*) from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'gpe-run-0001' and j.rubric_id = 'gto-gpe' and j.input->'items'->0->>'prompt' like 'Railway line at Daulatpur%'), 1, 'a planning exercise is queued for GTO planning feedback with its scenario');
+update public.ai_jobs set status = 'running', locked_by = 'w-gpe', locked_at = now(), attempts = attempts + 1
+  where subject_id = (select id from public.practice_attempts where client_key = 'gpe-run-0001');
+select public.ai_complete_job((select j.id from public.ai_jobs j join public.practice_attempts a on a.id = j.subject_id where a.client_key = 'gpe-run-0001'), 'w-gpe', 'm',
+  '[{"dimension":"prioritisation","name":"Prioritisation","rating":"strong","confidence":"medium","evidence":[],"note":"n"}]',
+  '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and href = '/student/practice/gto/gpe/results/' || (select id from public.practice_attempts where client_key = 'gpe-run-0001')), 1, 'notify: the student gets a link to their planning feedback');
+select t.eq((select count(*) from (values ('/student/practice/psychology/results/'), ('/student/practice/lecturette/results/'), ('/student/practice/gto/gpe/results/'), ('/student/practice/interview/ai/'), ('/student/diagnostic/')) v(link)
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 5, 'AI feedback notifications still cover every kind after 0043');
+select t.eq(case when position('gto-gpe' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 and position('lecturette' in pg_get_functiondef('public.cap_psychology_evaluations'::regproc)) > 0 then 1 else 0 end, 1, 'planning feedback shares the daily practice cap');
+-- ---------- 26. GTO Group Discussion with simulated participants (0044) ----------
+select t.eq((select count(*) from public.practice_items where bank_slug = 'gd' and active), 20, 'seed: 20 Group Discussion topics (8 + 12 from 0045)');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.start_gd_session('gd-3') as "GD" \gset
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and seq = 1 and speaker = 'moderator' and body like '%Online classes can replace classroom teaching.%'), 1, 'a discussion opens with the moderator stating the topic');
+select t.fails('select public.start_gd_session(''no-such-topic'')', 'a discussion needs a real topic');
+select public.post_gd_message(:'GD', 'Online classes reach students in remote areas, but labs and sports need a classroom.');
+select t.fails(format('select public.post_gd_message(%L, %L)', :'GD', 'And another point.'), 'the student waits for the others before speaking again');
+select t.fails(format('select public.gd_append_replies(%L, (select id from public.gd_messages where session_id = %L and seq = 2), %L)', :'GD', :'GD', '[{"speaker":"arjun","text":"I disagree."}]'), 'students cannot write the simulated replies');
+reset role;
+select id as "GD_M2" from public.gd_messages where session_id = :'GD' and seq = 2 \gset
+select t.eq((select count(*) from public.ai_jobs where kind = 'gd_turn' and subject_id = :'GD_M2' and jsonb_array_length(input->'messages') = 2), 1, 'a contribution queues simulated replies with the discussion so far');
+update public.ai_jobs set status = 'running', locked_by = 'w-gd', locked_at = now(), attempts = attempts + 1 where subject_id = :'GD_M2';
+select public.ai_complete_gd_turn((select id from public.ai_jobs where subject_id = :'GD_M2'), 'w-gd', '[{"speaker":"arjun","text":"But many villages still lack a steady internet connection."},{"speaker":"meera","text":"Hybrid classes could combine both."}]');
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and speaker in ('arjun', 'meera')), 2, 'the worker''s simulated replies join the discussion');
+select t.fails(format('select public.ai_complete_gd_turn((select id from public.ai_jobs where subject_id = %L), %L, %L)', :'GD_M2', 'w-gd', '[]'), 'a finished reply job cannot be completed again');
+
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD'), 0, 'another student cannot read the discussion');
+select t.fails(format('select public.post_gd_message(%L, %L)', :'GD', 'Hello there'), 'another student cannot join it');
+select t.fails(format('select public.skip_gd_wait(%L)', :'GD'), 'another student cannot move it on');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD'), 4, 'their mentor reads the discussion');
+select t.fails('select public.start_gd_session(''gd-1'')', 'a mentor cannot start a discussion');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.gd_sessions where id = :'GD'), 0, 'another academy''s mentor cannot');
+reset role;
+
+-- A reply job that gives up: the moderator moves the discussion on.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'Hybrid is fine, but teachers need training for it.');
+reset role;
+update public.ai_jobs set status = 'dead' where kind = 'gd_turn' and subject_id = (select id from public.gd_messages where session_id = :'GD' and seq = 5);
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and seq = 6 and speaker = 'moderator'), 1, 'a failed reply job hands the floor to the moderator');
+-- A stale reply (the student has moved on) is dropped.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'The first step is a pilot in a few districts.');
+select public.skip_gd_wait(:'GD');
+reset role;
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and seq = 8 and speaker = 'moderator'), 1, '"Move on" lets the moderator take the floor');
+update public.ai_jobs set status = 'running', locked_by = 'w-gd', locked_at = now(), attempts = attempts + 1 where subject_id = (select id from public.gd_messages where session_id = :'GD' and seq = 7);
+select public.ai_complete_gd_turn((select id from public.ai_jobs where subject_id = (select id from public.gd_messages where session_id = :'GD' and seq = 7)), 'w-gd', '[{"speaker":"kabir","text":"Late reply."}]');
+select t.eq((select count(*) from public.gd_messages where session_id = :'GD' and speaker = 'kabir'), 0, 'a late reply after the student moved on is dropped');
+
+-- The last contribution ends the discussion and queues feedback on the student's contributions only.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'To sum up: online helps reach, classrooms keep labs and teamwork.');
+select t.eq((select count(*) from public.gd_sessions where id = :'GD' and status = 'active'), 1, 'the discussion continues until the last contribution');
+reset role;
+select public.gd_append_moderator(:'GD');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.post_gd_message(:'GD', 'I agree with Meera: a hybrid model, starting with teacher training.');
+select t.eq((select count(*) from public.gd_sessions where id = :'GD' and status = 'completed'), 1, 'the fifth contribution ends the discussion');
+select t.fails(format('select public.post_gd_message(%L, %L)', :'GD', 'One more thing'), 'nothing can be added after it ends');
+reset role;
+select t.eq((select count(*) from public.ai_jobs where subject_type = 'gd_session' and subject_id = :'GD' and rubric_id = 'gto-gd' and jsonb_array_length(input->'items') = 5
+  and input->'items'->1->>'prompt' like 'Topic: Online classes%Arjun (simulated): But many villages%'), 1, 'feedback is queued on the 5 contributions, each with what was said just before');
+update public.ai_jobs set status = 'running', locked_by = 'w-gd', locked_at = now(), attempts = attempts + 1 where subject_type = 'gd_session' and subject_id = :'GD';
+select public.ai_complete_job((select id from public.ai_jobs where subject_type = 'gd_session' and subject_id = :'GD'), 'w-gd', 'm',
+  '[{"dimension":"building_on_others","name":"Building on others","rating":"developing","confidence":"medium","evidence":[],"note":"n"}]',
+  '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S1' and kind = 'ai_feedback_ready' and href = '/student/practice/gto/gd/' || :'GD'), 1, 'notify: the student gets a link to their discussion feedback');
+select t.eq((select count(*) from (values ('/student/practice/psychology/results/'), ('/student/practice/lecturette/results/'), ('/student/practice/gto/gpe/results/'), ('/student/practice/gto/gd/'), ('/student/practice/interview/ai/'), ('/student/diagnostic/')) v(link)
+  where position(link in pg_get_functiondef('public.notify_ai_feedback'::regproc)) > 0), 6, 'AI feedback notifications still cover every kind after 0044');
+select t.eq((select count(*) from (values ('practice_attempt', 'lecturette', '/student/practice/lecturette/results/'), ('practice_attempt', 'gto-gpe', '/student/practice/gto/gpe/results/'), ('practice_attempt', 'psychology-wat', '/student/practice/psychology/results/'), ('gd_session', 'gto-gd', '/student/practice/gto/gd/'), ('interview_session', 'interview', '/student/practice/interview/ai/')) v(st, rub, link)
+  where public.ai_feedback_link(st, rub, :'GD') = link || :'GD'), 5, 'a mentor''s review links to the right feedback page for every kind');
+select t.eq(case when position('ai_feedback_link' in pg_get_functiondef('public.review_ai_evaluation(uuid, public.ai_review_verdict, text, jsonb)'::regprocedure)) > 0 then 1 else 0 end, 1, 'review notifications use the shared link function');
+
+-- Six discussions a day.
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.start_gd_session('gd-1') from generate_series(1, 5);
+select t.fails('select public.start_gd_session(''gd-2'')', 'a seventh discussion in a day is refused');
+reset role;
+-- ---------- 27. Independent mentors and academy moves (0024) ----------
+\set INDIE '00000000-0000-4000-8000-0000000000c1'
+-- A super admin's invite (service role): role mentor, no academy.
+insert into auth.users (id, email, invited_at, raw_user_meta_data) values (:'INDIE', 'indie@x.test', now(), '{"role":"mentor","full_name":"Indie Mentor"}');
+select t.eq((select count(*) from public.profiles where id = :'INDIE' and role = 'mentor' and academy_id is null), 1, 'an invite without an academy creates an independent mentor');
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000000c2', 'fakementor@x.test', '{"role":"mentor"}');
+select t.eq((select count(*) from public.profiles where id = '00000000-0000-4000-8000-0000000000c2' and role = 'student'), 1, 'a browser signup claiming mentor (no invite) is still a student');
+
+select set_config('request.jwt.claim.sub', :'ADMIN_A', false); set role authenticated;
+select t.fails(format('insert into public.batch_mentors (batch_id, mentor_id) values (%L, %L)', :'BA', :'INDIE'), 'an academy admin cannot put an independent mentor on their batch');
+select t.eq((select count(*) from public.profiles where id = :'INDIE'), 0, 'an academy admin cannot see independent mentors');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'INDIE', false); set role authenticated;
+select t.eq((select count(*) from public.batches), 0, 'independent mentor sees no batches');
+select t.eq((select count(*) from public.batch_students), 0, '...no rosters');
+select t.eq((select count(*) from public.profiles where role = 'student'), 0, '...no students');
+select t.eq((select count(*) from public.sessions), 0, '...no sessions');
+select t.eq((select count(*) from public.academies), 0, '...no academies');
+select t.fails_with(format('select public.save_live_meeting(null, %L, %L, null, %L, null, t.ist(30, %L), t.ist(30, %L))', 'batch', :'BA', 'Indie call', '10:00', '11:00'), 'MT003', '...and cannot schedule for an academy batch');
+insert into public.contents (title, category, type, status, body, created_by, owner_type, owner_id, visibility, target_role) values ('Indie notes', 'gto', 'article', 'draft', 'Mine.', :'INDIE', 'mentor', :'INDIE', 'assigned', 'student');
+select t.eq((select count(*) from public.contents where created_by = :'INDIE'), 1, 'independent mentor creates their own content');
+reset role;
+
+-- A super admin moves mentor A out of academy A: their batch access goes with it.
+select t.eq(t.cnt(format('select count(*) from public.batch_mentors where mentor_id = %L', :'MENT_A')), 2, 'mentor A teaches two batches before the move');
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+update public.profiles set academy_id = null where id = :'MENT_A';
+update public.profiles set academy_id = :'AC_B' where id = :'S2';
+reset role;
+select t.eq(t.cnt(format('select count(*) from public.batch_mentors where mentor_id = %L', :'MENT_A')), 0, 'moving a mentor out drops their batch assignments');
+select t.eq(t.cnt(format('select count(*) from public.batch_students where student_id = %L', :'S2')), 0, 'moving a student to another academy drops their old batch');
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.eq((select count(*) from public.batch_students where batch_id = :'BA'), 0, 'the now-independent mentor no longer reads the old roster');
+select t.eq((select count(*) from public.profiles where id = :'S1'), 0, '...or its students');
+reset role;
+
+-- ---------- 28. Problem set (0046) ----------
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-problems' and active), 117, 'the problem set holds 117 original problems');
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-problems' and (difficulty is null or cardinality(tags) = 0 or guidance is null or source <> 'EliteCadet')), 0, 'every problem has a difficulty, tags, a solution and the EliteCadet label');
+select t.fails('insert into public.practice_items (bank_slug, key, prompt, options, correct_option_id, difficulty) values (''oir-problems'', ''pr-bad'', ''Q'', ''[{"id":"a","label":"1"},{"id":"b","label":"2"}]'', ''a'', ''extreme'')', 'an unknown difficulty is refused');
+select correct_option_id as "C1" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-001' \gset
+select o ->> 'id' as "W1" from public.practice_items i, jsonb_array_elements(i.options) o where i.bank_slug = 'oir-problems' and i.key = 'pr-001' and o ->> 'id' <> i.correct_option_id limit 1 \gset
+select correct_option_id as "C2" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-002' \gset
+select correct_option_id as "C3" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-003' \gset
+select id as "P1" from public.practice_items where bank_slug = 'oir-problems' and key = 'pr-001' \gset
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-problems'), 0, 'a student cannot read problem items or their answers directly');
+select t.eq(case when (select count(*) from public.practice_items where bank_slug = 'oir-verbal-practice') > 0 then 1 else 0 end, 1, '...while other banks still read as before');
+select t.eq((select count(*) from public.problem_list()), 117, 'the student lists every problem');
+select t.eq((select count(*) from public.problem_list() where my_status is null and tried is null), 117, '...none tried, and no acceptance shown below 5 students');
+select t.eq(case when public.problem_get('pr-001') ->> 'correctOptionId' is null and public.problem_get('pr-001') ->> 'solution' is null then 1 else 0 end, 1, 'an unsolved problem hides its answer and solution');
+select t.eq(case when public.problem_get('pr-002') ->> 'prevKey' = 'pr-001' and public.problem_get('pr-002') ->> 'nextKey' = 'pr-003' then 1 else 0 end, 1, 'a problem links to the previous and next one');
+select t.fails_with('select public.problem_get(''pr-999'')', 'P0002', 'an unknown problem is not found');
+select t.eq(case when (public.problem_submit('pr-001', :'W1', 'key-s1-0001') ->> 'correct')::boolean = false then 1 else 0 end, 1, 'a wrong answer is marked wrong');
+select t.eq(case when public.problem_submit('pr-001', :'W1', 'key-s1-0001') ->> 'correctOptionId' is null then 1 else 0 end, 1, '...a retry with the same key returns it again, still without the answer');
+select t.eq((select count(*) from public.problem_submissions where student_id = :'S1'), 1, '...and records it once');
+select t.fails_with('select public.problem_submit(''pr-001'', ''not-an-option'', ''key-s1-0002'')', '23514', 'an option from outside the problem is refused');
+select t.fails_with(format('select public.problem_submit(%L, %L, %L)', 'pr-002', :'C2', 'key-s1-0001'), '22023', 'a request key reused for another problem is refused');
+select t.fails(format('insert into public.problem_submissions (student_id, item_id, selected_option_id, correct, client_key) values (%L, %L, %L, true, %L)', :'S1', :'P1', :'C1', 'key-forged-01'), 'a student cannot write a submission directly');
+select t.fails(format('insert into public.practice_attempts (student_id, bank_slug, mode, client_key, answers) values (%L, ''oir-problems'', ''test'', ''key-attempt-1'', %L)', :'S1', json_build_array(json_build_object('itemId', :'P1', 'optionId', :'C1'))), 'a timed attempt cannot be used to score problem-set answers');
+select t.fails(format('insert into public.practice_answers (student_id, item_id, selected_option_id) values (%L, %L, %L)', :'S1', :'P1', :'C1'), '...nor a self-paced answer');
+select t.fails_with('select public.problem_reveal(''pr-002'')', 'EC428', 'the solution opens only after a try');
+select t.eq(case when public.problem_reveal('pr-001') ->> 'correctOptionId' = :'C1' then 1 else 0 end, 1, 'after a wrong try the student can open the solution');
+select t.eq(case when public.problem_submit('pr-001', :'C1', 'key-s1-0003') ->> 'status' = 'solved_after_solution' then 1 else 0 end, 1, 'a correct answer after the solution is marked "solved after solution"');
+select t.eq(case when public.problem_submit('pr-002', :'C2', 'key-s1-0004') ->> 'status' = 'solved' then 1 else 0 end, 1, 'a clean correct answer is solved');
+select t.eq(case when public.problem_get('pr-002') ->> 'correctOptionId' = :'C2' then 1 else 0 end, 1, '...and the problem now shows its answer');
+select t.eq((public.problem_stats() -> 'solved' ->> 'easy')::bigint, 1, 'stats count clean solves only');
+select t.eq((public.problem_stats() -> 'total' ->> 'easy')::bigint + (public.problem_stats() -> 'total' ->> 'medium')::bigint + (public.problem_stats() -> 'total' ->> 'hard')::bigint, 117, '...out of every problem');
+select t.eq((select count(*) from public.problem_leaderboard('all')), 0, 'a student who has not opted in is not on the leaderboard');
+insert into public.problem_leaderboard_optins (student_id) values (:'S1');
+select t.eq((select count(*) from public.problem_leaderboard('all') where name = 'Student' and solved = 1 and is_me), 1, 'after opting in: first name only, clean solves only');
+select t.eq((select count(*) from public.problem_leaderboard('week') where is_me), 1, '...this week too');
+select t.fails('select * from public.problem_leaderboard(''year'')', 'an unknown leaderboard period is refused');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select public.problem_submit('pr-002', :'C2', 'key-s3-0001');
+select public.problem_submit('pr-003', :'C3', 'key-s3-0002');
+select t.eq((select count(*) from public.problem_submissions where student_id = :'S1'), 0, 'a student cannot read another student''s submissions');
+insert into public.problem_leaderboard_optins (student_id) values (:'S3');
+select t.eq((select rank from public.problem_leaderboard('all') where is_me)::bigint, 1, 'another academy''s student ranks by solved count');
+select t.eq((select count(*) from public.problem_leaderboard('all')), 2, '...and sees both opted-in students');
+reset role;
+-- 30 answers in the last minute: the next is refused.
+insert into public.problem_submissions (student_id, item_id, selected_option_id, correct, client_key)
+select :'S3', :'P1', :'C1', true, 'key-flood-' || g from generate_series(1, 30) g;
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.fails_with(format('select public.problem_submit(%L, %L, %L)', 'pr-001', :'C1', 'key-s3-0099'), 'EC429', 'more than 30 answers a minute is refused');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq(case when (select count(*) from public.problem_submissions where student_id = :'S3') > 0 then 1 else 0 end, 1, 'a batch mentor reads their mentee''s submissions');
+select t.eq(case when (public.problem_stats(:'S3') -> 'solved') is not null then 1 else 0 end, 1, '...and their problem stats');
+select t.fails(format('select public.problem_stats(%L)', :'S1'), '...but not another academy''s student');
+select t.fails(format('select public.problem_submit(%L, %L, %L)', 'pr-001', :'C1', 'key-mentor-01'), 'a mentor cannot submit answers');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+delete from public.problem_leaderboard_optins where student_id = :'S1';
+select t.eq((select count(*) from public.problem_leaderboard('all') where is_me), 0, 'opting out removes the student at once');
+reset role;
+
+-- ---------- 29. Weekly contest (0047) ----------
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-contest' and active and source = 'EliteCadet' and difficulty is not null), 240, 'the contest bank holds 240 original questions (12 weekly contests)');
+select t.eq((select count(distinct prompt) from public.practice_items where bank_slug = 'oir-contest'), 240, '...no two of them alike');
+-- A code question with only the example word changed asks the same thing ("How is RIFLE written?" → the same answer).
+select t.eq((select count(*) from (
+    select substring(i.prompt from '(?:How is|code for) ([A-Z]+)') as word, o ->> 'label' as answer
+    from public.practice_items i cross join lateral jsonb_array_elements(i.options) o
+    where i.bank_slug = 'oir-contest' and 'coding-decoding' = any(i.tags) and o ->> 'id' = i.correct_option_id
+    group by 1, 2 having count(*) > 1) d), 0, '...and no code question asks for the same coded word twice');
+select t.eq((select count(*) from (select (i.position - 1) / 20 as wk from public.practice_items i where i.bank_slug = 'oir-contest' group by 1
+  having count(*) filter (where difficulty = 'easy') = 7 and count(*) filter (where difficulty = 'medium') = 9 and count(*) filter (where difficulty = 'hard') = 4) x), 12, '...each week 7 easy, 9 medium and 4 hard');
+select t.eq((select count(*) from public.practice_items i join public.practice_items p on p.prompt = i.prompt and p.bank_slug = 'oir-problems' where i.bank_slug = 'oir-contest'), 0, '...none of them repeats a problem-set question');
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.practice_items where bank_slug = 'oir-contest'), 0, 'a student cannot read contest questions directly');
+select t.eq((select count(*) from public.problem_list()), 117, '...and they never appear in the problem set');
+select public.contest_current() ->> 'id' as "CT1" \gset
+select t.eq(case when public.contest_current() ->> 'number' = '1' and (public.contest_current() ->> 'questionCount')::int = 20 then 1 else 0 end, 1, 'the first visit creates this week''s contest #1 with 20 questions');
+select t.eq(case when public.contest_current() ->> 'id' = :'CT1' then 1 else 0 end, 1, '...later visits get the same contest');
+select t.eq(case when extract(isodow from ((public.contest_current() ->> 'startsAt')::timestamptz at time zone 'Asia/Kolkata')) = 6
+  and ((public.contest_current() ->> 'startsAt')::timestamptz at time zone 'Asia/Kolkata')::time = '00:00'
+  and ((public.contest_current() ->> 'endsAt')::timestamptz - (public.contest_current() ->> 'startsAt')::timestamptz) = interval '2 days' then 1 else 0 end, 1, 'it opens Saturday 00:00 IST and runs for the weekend');
+select t.eq((select count(*) from public.contest_items), 0, 'a student cannot read which questions a contest holds');
+reset role;
+select t.eq((select count(*) from public.contests), 1, 'only one contest exists for the week');
+select t.eq((select count(*) from public.contest_items ci join public.practice_items i on i.id = ci.item_id where i.key between 'ct-001' and 'ct-020'), 20, '...made of the first 20 unused contest questions');
+-- Open it now for the checks below.
+update public.contests set starts_at = now() - interval '1 hour', ends_at = now() + interval '2 days' where id = :'CT1';
+select i.id as "I1", i.key as "K1", i.correct_option_id as "CK1" from public.contest_items ci join public.practice_items i on i.id = ci.item_id where ci.contest_id = :'CT1' and ci.position = 1 \gset
+select i.key as "K2", i.correct_option_id as "CK2", (select o ->> 'id' from jsonb_array_elements(i.options) o where o ->> 'id' <> i.correct_option_id limit 1) as "WK2" from public.contest_items ci join public.practice_items i on i.id = ci.item_id where ci.contest_id = :'CT1' and ci.position = 2 \gset
+
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails_with(format('select public.contest_sheet(%L)', :'CT1'), 'EC428', 'questions stay hidden until the student starts');
+select t.eq(case when public.contest_start(:'CT1') -> 'entry' ->> 'finished' = 'false' then 1 else 0 end, 1, 'a student starts the contest');
+select public.contest_start(:'CT1') -> 'entry' ->> 'startedAt' as "ST1" \gset
+select t.eq(case when public.contest_start(:'CT1') -> 'entry' ->> 'startedAt' = :'ST1' then 1 else 0 end, 1, '...starting again resumes the same attempt');
+select t.eq((select count(*) from public.contest_entries where student_id = :'S1'), 1, '...one attempt only');
+select t.eq(jsonb_array_length(public.contest_sheet(:'CT1') -> 'questions'), 20, 'the student sees 20 questions');
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where q ->> 'correctOptionId' is not null or q ->> 'solution' is not null or q ->> 'correct' is not null), 0, '...with no answers or solutions while the contest is open');
+select t.eq((public.contest_answer(:'CT1', :'K1', :'CK1') ->> 'answered')::int, 1, 'an answer is saved');
+select public.contest_answer(:'CT1', :'K2', :'WK2');
+select t.eq((public.contest_answer(:'CT1', :'K2', :'CK2') ->> 'answered')::int, 2, '...and can be changed before finishing');
+select t.fails('select * from public.contest_answers', 'a student cannot read the answers table during the contest (so they cannot check their picks)');
+select t.eq((select count(*) from pg_catalog.pg_attribute where attrelid = 'public.contest_answers'::regclass and attname = 'correct' and not attisdropped), 0, '...and no answer row stores whether it is right');
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K1', 'not-an-option'), '23514', 'an option from outside the question is refused');
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', 'pr-001', :'CK1'), 'P0002', 'a question from outside the contest is refused');
+select t.fails(format('insert into public.contest_answers (contest_id, student_id, item_id, selected_option_id) values (%L, %L, %L, %L)', :'CT1', :'S1', :'I1', :'CK1'), 'a student cannot write an answer directly');
+select t.fails(format('update public.contest_entries set started_at = now() where student_id = %L', :'S1'), 'a student cannot change their start time');
+select t.eq(case when public.contest_finish(:'CT1') -> 'entry' ->> 'score' = '2' and public.contest_finish(:'CT1') -> 'entry' ->> 'rank' = '1' then 1 else 0 end, 1, 'finishing shows the score and rank');
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K1', :'CK1'), 'EC408', 'no answers after finishing');
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where q ->> 'correctOptionId' is not null), 0, '...and answers stay hidden until the contest closes');
+select t.eq((select count(*) from public.contest_ranking(:'CT1') where is_me and name = 'Cadet' and score = 2), 1, 'a student not on the leaderboard ranks as "Cadet"');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select public.contest_start(:'CT1');
+select public.contest_answer(:'CT1', :'K1', :'CK1');
+select t.eq((select count(*) from public.contest_entries where student_id = :'S1'), 0, 'a student cannot read another student''s entry');
+reset role;
+-- S3's 30 minutes run out.
+update public.contest_entries set started_at = now() - interval '31 minutes' where contest_id = :'CT1' and student_id = :'S3';
+select set_config('request.jwt.claim.sub', :'S3', false); set role authenticated;
+select t.fails_with(format('select public.contest_answer(%L, %L, %L)', :'CT1', :'K2', :'CK2'), 'EC408', 'answers after the 30 minutes are refused');
+select t.eq(case when public.contest_current() -> 'entry' ->> 'finished' = 'true' and public.contest_current() -> 'entry' ->> 'seconds' = '1800' then 1 else 0 end, 1, '...the attempt counts as finished at the deadline');
+select t.eq((select count(*) from public.contest_ranking(:'CT1') where is_me and rank = 2 and name = 'Student' and score = 1), 1, 'a student on the leaderboard shows by first name, ranked by score');
+select t.eq((select count(*) from public.contest_ranking(:'CT1')), 2, '...everyone who finished is ranked');
+reset role;
+
+select set_config('request.jwt.claim.sub', :'MENT_B', false); set role authenticated;
+select t.eq((select count(*) from public.contest_entries where student_id = :'S3'), 1, 'a batch mentor reads their mentee''s contest entry');
+select t.fails('select * from public.contest_answers', '...but cannot read contest answers directly');
+select t.fails_with(format('select public.contest_start(%L)', :'CT1'), '42501', 'a mentor cannot take part');
+reset role;
+
+-- The contest closes.
+update public.contests set starts_at = now() - interval '2 days', ends_at = now() - interval '1 minute' where id = :'CT1';
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails_with(format('select public.contest_start(%L)', :'CT1'), 'EC425', 'a closed contest cannot be started');
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where q ->> 'correctOptionId' is not null and jsonb_array_length(q -> 'solution') > 0), 20, 'after it closes anyone can review every answer and solution');
+select t.eq(case when public.contest_current() ->> 'state' = 'closed' and (public.contest_current() ->> 'participants')::int = 2 then 1 else 0 end, 1, '...and it shows as closed with its participants');
+select t.eq(jsonb_array_length(public.contest_list()), 1, 'past contests are listed');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from jsonb_array_elements(public.contest_sheet(:'CT1') -> 'questions') q where (q ->> 'correct')::boolean), 2, 'an entrant sees which of their answers were right');
+reset role;
+-- An answer key is corrected after the contest: results follow the new key.
+update public.practice_items set correct_option_id = :'WK2' where key = :'K2' and bank_slug = 'oir-contest';
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq((select count(*) from public.contest_ranking(:'CT1') where is_me and score = 1), 1, 'fixing an answer key rescores the contest');
+reset role;
+update public.practice_items set correct_option_id = :'CK2' where key = :'K2' and bank_slug = 'oir-contest';
+
+-- With fewer than 20 unused questions there is no contest.
+update public.practice_items set active = false where bank_slug = 'oir-contest' and key > 'ct-020';
+delete from public.contests where id = :'CT1';
+update public.practice_items set active = false where bank_slug = 'oir-contest' and key = 'ct-020';
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.eq(case when public.contest_current() is null then 1 else 0 end, 1, 'fewer than 20 unused questions: no contest this week');
+reset role;
+update public.practice_items set active = true where bank_slug = 'oir-contest';
+
+-- ---------- 30. Students who sign up on their own (no academy) are not paused (0048 replaced by 0051) ----------
+\set S5 '00000000-0000-4000-8000-0000000000a8'
+\set S6 '00000000-0000-4000-8000-0000000000a9'
+insert into auth.users (id, email, raw_user_meta_data) values (:'S5', 's5@x.test', '{"full_name":"Solo Five"}'), (:'S6', 's6@x.test', '{"full_name":"Solo Six"}');
+select t.eq((select count(*) from public.profiles where id in (:'S5', :'S6') and role = 'student' and academy_id is null), 2, 'self-signup: students with no academy');
+select set_config('request.jwt.claim.sub', :'S5', false); set role authenticated;
+select public.save_student_preferences('nda', null, 'just_starting', 'en', 60, null);
+reset role;
+select t.eq((select count(*) from public.student_profiles where user_id = :'S5'), 1, 'a student with no academy can start at once');
+select set_config('request.jwt.claim.sub', :'S6', false); set role authenticated;
+select public.set_my_date_of_birth((current_date - interval '15 years')::date);
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+update public.profiles set academy_id = :'AC_B' where id = :'S6';
+reset role;
+select t.eq((select count(*) from public.notifications where kind = 'consent_needed' and ref_id in (:'S5', :'S6')), 0, 'no "consent needed" notification goes to a super admin or an academy admin');
+
+-- ---------- 31. Live meetings, GD and interview turns are open to every student (0049 replaced by 0051) ----------
+-- Live meeting: e5 is in the live meeting's batch. A student with a date of birth under 18 on file is not refused.
+update public.student_consents set date_of_birth = (current_date - interval '16 years')::date where student_id = '00000000-0000-4000-8000-0000000000e5';
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000e5', false); set role authenticated;
+select t.eq((select count(*) from (select public.can_join_live_meeting(:'MLIVE', auth.uid()) ok) x where ok), 1, 'a batch student may join the live meeting whatever date of birth is on file');
+select t.eq(case when (select count(*) from public.live_meeting_messages where session_id = :'MLIVE') > 0 then 1 else 0 end, 1, '...and read its chat');
+reset role;
+update public.student_consents set date_of_birth = '2000-01-01' where student_id = '00000000-0000-4000-8000-0000000000e5';
+
+-- GD and AI interview turns: S1 answers with a under-18 date of birth on file.
+select id as "GD_OPEN" from public.gd_sessions where student_id = :'S1' and status = 'active' order by created_at limit 1 \gset
+select id as "INT_T2" from public.interview_turns where session_id = :'INT_S' and seq = 2 \gset
+update public.student_consents set date_of_birth = (current_date - interval '16 years')::date where student_id = :'S1';
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select public.answer_interview_turn(:'INT_T2', 'I read about history.');
+reset role;
+update public.student_consents set date_of_birth = '2000-01-01' where student_id = :'S1';
+select t.eq((select count(*) from public.interview_turns where id = :'INT_T2' and answered_at is not null), 1, 'an interview answer is accepted whatever date of birth is on file');
+
+-- ---------- 32. Contest question supply for the super admin (0049) ----------
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select t.eq((public.contest_questions_left() ->> 'unused')::int, 240, 'the bank editor sees 240 unused contest questions');
+select t.eq((public.contest_questions_left() ->> 'weeks')::int, 12, '...enough for 12 weekly contests');
+reset role;
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails_with('select public.contest_questions_left()', '42501', 'a student cannot read the question supply');
+select public.contest_current();
+reset role;
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+select t.eq(case when (public.contest_questions_left() ->> 'weeks')::int = 11 and (public.contest_questions_left() ->> 'thisWeekCreated')::boolean then 1 else 0 end, 1, '...this week''s contest takes 20: 11 weeks left');
+reset role;
+
+-- ---------- 33. AI feedback recovery (0050) ----------
+-- A fresh attempt id for this section (S2 is an adult student in academy A, mentored by MENT_A).
+select public.enqueue_ai_evaluation('practice_attempt', gen_random_uuid(), :'S2', 'lecturette', 1, '{"items":[{"prompt":"Topic","response":"My talk"}]}') as "RJOB" \gset
+select subject_id as "RSUBJ" from public.ai_jobs where id = :'RJOB' \gset
+select t.eq((select count(*) from public.ai_jobs where id = :'RJOB' and student_retries = 0), 1, 'a new feedback job starts with no student retries');
+update public.ai_jobs set status = 'running', locked_by = 'w-retry', locked_at = now(), attempts = max_attempts where id = :'RJOB';
+select public.ai_fail_job(:'RJOB', 'w-retry', 'provider_error', true);
+select t.eq((select count(*) from public.ai_jobs where id = :'RJOB' and status = 'dead'), 1, 'feedback job dies after its last attempt');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and ref_id = :'RJOB' and title = 'We couldn''t prepare your feedback' and body like 'Tap to try again%' and href = '/student/practice/lecturette/results/' || :'RSUBJ'), 1, 'notify: student told feedback failed, with a link to try again');
+select set_config('request.jwt.claim.sub', :'S1', false); set role authenticated;
+select t.fails(format('select public.retry_my_ai_feedback(%L)', :'RJOB'), 'another student cannot retry someone else''s feedback');
+reset role;
+select set_config('request.jwt.claim.sub', :'MENT_A', false); set role authenticated;
+select t.fails(format('select public.retry_my_ai_feedback(%L)', :'RJOB'), 'their mentor cannot retry it either');
+reset role;
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('update public.ai_jobs set status = %L where id = %L', 'queued', :'RJOB'), 'a student cannot re-queue a job directly');
+select t.eq((select count(*) from public.ai_jobs where id = :'RJOB' and public.retry_my_ai_feedback(:'RJOB') = 'queued'), 1, 'the student retries their failed feedback');
+select t.eq((select count(*) from public.ai_jobs where id = :'RJOB' and status = 'queued' and attempts = 0 and student_retries = 1), 1, '...it is queued again with fresh worker attempts');
+select t.eq((select count(*) from public.ai_jobs where id = :'RJOB' and public.retry_my_ai_feedback(:'RJOB') = 'pending'), 1, 'a double tap while queued changes nothing');
+select t.eq((select student_retries from public.ai_jobs where id = :'RJOB'), 1, '...and does not use up a retry');
+select t.fails('select public.retry_my_ai_feedback(gen_random_uuid())', 'an unknown job is refused');
+reset role;
+-- Fail twice more (retries 2 and 3), then the cap holds.
+update public.ai_jobs set status = 'running', locked_by = 'w-retry', locked_at = now(), attempts = max_attempts where id = :'RJOB';
+select public.ai_fail_job(:'RJOB', 'w-retry', 'provider_error', false);
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select public.retry_my_ai_feedback(:'RJOB');
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-retry', locked_at = now(), attempts = max_attempts where id = :'RJOB';
+select public.ai_fail_job(:'RJOB', 'w-retry', 'provider_error', false);
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select public.retry_my_ai_feedback(:'RJOB');
+reset role;
+update public.ai_jobs set status = 'running', locked_by = 'w-retry', locked_at = now(), attempts = max_attempts where id = :'RJOB';
+select public.ai_fail_job(:'RJOB', 'w-retry', 'provider_error', false);
+select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and ref_id = :'RJOB'), 4, 'the student is told each time it fails (1 + 3 retries)');
+select t.eq((select count(*) from public.notifications where recipient_id = :'S2' and ref_id = :'RJOB' and body like 'Your answers are saved. Feedback isn''t available%'), 1, '...the last one does not offer another try');
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('select public.retry_my_ai_feedback(%L)', :'RJOB'), 'retries are capped at 3 per attempt');
+reset role;
+-- Feedback that was prepared cannot be queued again.
+update public.ai_jobs set status = 'running', locked_by = 'w-retry', locked_at = now() where id = :'RJOB';
+select public.ai_complete_job(:'RJOB', 'w-retry', 'm',
+  '[{"dimension":"structure","rating":"developing","confidence":"medium","evidence":["My talk"],"note":"n"}]',
+  '{"observation":"o","evidence":"e","impact":"i","improvement_action":"a","recommended_practice":"p"}', 'medium');
+update public.ai_jobs set student_retries = 0 where id = :'RJOB';
+select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated;
+select t.fails(format('select public.retry_my_ai_feedback(%L)', :'RJOB'), 'feedback that was prepared cannot be queued again');
+reset role;
+
+-- ---------- 34. Independent mentors' assigned students (0052) keep the 0038 hardening ----------
+-- 0052 redefines is_my_mentee after 0038; if it ever drops 0038's rules again, these fail.
+\set IM1 '00000000-0000-4000-8000-0000000000d1'
+\set IM2 '00000000-0000-4000-8000-0000000000d2'
+\set SX  '00000000-0000-4000-8000-0000000000d3'
+\set AM  '00000000-0000-4000-8000-0000000000d4'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+  (:'AM',  'am@x.test',  json_build_object('role','mentor','academy_id',:'AC_B')::jsonb, '{"full_name":"Academy Mentor"}'),
+  (:'IM1', 'im1@x.test', '{"role":"mentor"}', '{"full_name":"Independent One"}'),
+  (:'IM2', 'im2@x.test', '{"role":"mentor"}', '{"full_name":"Independent Two"}'),
+  (:'SX',  'sx@x.test',  '{"role":"student"}', '{"full_name":"Student No Academy"}');
+select t.eq((select count(*) from public.profiles where id in (:'IM1', :'IM2', :'SX') and academy_id is null), 3, 'the independent mentors and the student have no academy');
+-- Only a super admin assigns, and only a student with no academy to a mentor with no academy.
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+insert into public.mentor_students (mentor_id, student_id, assigned_by) values (:'IM1', :'SX', :'SUPER');
+select t.fails(format('insert into public.mentor_students (mentor_id, student_id, assigned_by) values (%L, %L, %L)', :'IM1', :'S1', :'SUPER'), 'an academy student cannot be assigned to an independent mentor');
+select t.fails(format('insert into public.mentor_students (mentor_id, student_id, assigned_by) values (%L, %L, %L)', :'AM', :'SX', :'SUPER'), 'an academy mentor cannot be given a directly assigned student');
+reset role;
+select set_config('request.jwt.claim.sub', :'IM1', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 1, 'the assigned independent mentor is the student''s mentor');
+select t.eq((select count(*) from public.profiles where id = :'SX'), 1, '...and reads the student''s profile');
+select t.eq((select case when public.is_my_mentee(:'S1') then 1 else 0 end), 0, '...but not an academy student');
+select t.fails(format('insert into public.mentor_students (mentor_id, student_id) values (%L, %L)', :'IM1', :'SX'), 'a mentor cannot assign students to themselves');
+reset role;
+select set_config('request.jwt.claim.sub', :'IM2', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 0, 'another independent mentor is not that student''s mentor');
+select t.eq((select count(*) from public.profiles where id = :'SX'), 0, '...and cannot read the profile');
+reset role;
+select set_config('request.jwt.claim.sub', :'AM', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 0, 'an academy mentor is not that student''s mentor');
+reset role;
+-- A suspended mentor loses the access at once (0038's rule, which 0052 must not undo).
+select set_config('app.trusted_change', 'on', false);
+update public.profiles set status = 'suspended' where id = :'IM1';
+select set_config('request.jwt.claim.sub', :'IM1', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 0, 'a suspended independent mentor is no longer the student''s mentor');
+select t.eq((select count(*) from public.profiles where id = :'SX'), 0, '...and cannot read the profile');
+reset role;
+update public.profiles set status = 'active' where id = :'IM1';
+-- When the student joins an academy the assignment disappears.
+update public.profiles set academy_id = :'AC_A' where id = :'SX';
+select set_config('app.trusted_change', 'off', false);
+select t.eq((select count(*) from public.mentor_students where student_id = :'SX'), 0, 'joining an academy ends the direct assignment');
 
 \echo
 \echo ALL CHECKS PASSED

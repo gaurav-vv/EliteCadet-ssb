@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Assigning students to independent mentors (migration 0034): super admin only, independent mentor +
+// Assigning students to independent mentors (migration 0052): super admin only, independent mentor +
 // academy-less student only, duplicates refused, every change audited.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

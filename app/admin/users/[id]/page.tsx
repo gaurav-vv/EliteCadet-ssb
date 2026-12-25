@@ -1,33 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
+import {
+  BackLink,
+  Facts,
+  History,
+  PageTitle,
+  RoleText,
+  StatusDot,
+} from "@/components/admin/people/people-parts";
 import { MentorStudentsPanel } from "@/components/admin/users/mentor-students-panel";
 import { UserAcademyAction } from "@/components/admin/users/user-academy-action";
 import { UserAccountActions } from "@/components/admin/users/user-account-actions";
-import { RoleTag, UserStatusTag } from "@/components/admin/users/user-tags";
-import { DetailHeader } from "@/components/ui/detail-header";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Section } from "@/components/mentor/mentee/mentee-sections";
 import { getAcademyOptions } from "@/lib/server/academies/service";
+import {
+  getUserDetail,
+  USERS_NOT_SET_UP_MESSAGE,
+} from "@/lib/server/users/service";
 import { getMentorAssignments } from "@/lib/server/mentor-assignments/service";
-import { getUserDetail } from "@/lib/server/users/service";
 import { formatDay } from "@/lib/utils/format-date";
 
 export const metadata: Metadata = { title: "User" };
 
-function InfoCard({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="glass-regular flex flex-col gap-1.5 rounded-card px-5 py-4">
-      <span className="text-[11px] font-bold tracking-[0.04em] text-ink-secondary uppercase">{label}</span>
-      <div className="text-sm text-ink">{children}</div>
-    </div>
-  );
-}
-
-export default async function UserDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function UserDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
-  const [result, academies] = await Promise.all([getUserDetail(id), getAcademyOptions()]);
+  const [result, academies] = await Promise.all([
+    getUserDetail(id),
+    getAcademyOptions(),
+  ]);
   // Only an independent mentor (a mentor with no academy) has directly assigned students.
   const independentMentor = result.ok && result.data?.user.role === "mentor" && !result.data.user.academyId;
   const assignments = independentMentor ? await getMentorAssignments(id) : null;
@@ -35,96 +41,113 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   if (!result.ok && result.error?.code === "not_found") notFound();
 
   return (
-    <div className="flex flex-col gap-6 pb-10">
-      <Link href="/admin/users" className="inline-flex w-fit items-center gap-1 text-[13px] text-ink-secondary no-underline hover:text-ink">
-        <ChevronLeft aria-hidden="true" size={16} />
-        All users
-      </Link>
+    <div className="field-manual flex flex-col gap-5 pb-10">
+      <BackLink href="/admin/users">All users</BackLink>
 
       {!result.ok || !result.data ? (
-        <RetryErrorState message={result.error?.message ?? "We couldn't load this user. Please try again."} />
+        <RetryErrorState
+          message={
+            result.error?.code === "not_set_up"
+              ? USERS_NOT_SET_UP_MESSAGE
+              : (result.error?.message ??
+                "We couldn't load this user. Please try again.")
+          }
+        />
       ) : (
         (() => {
           const { user, history, isSelf } = result.data;
           const name = user.fullName || user.email || "Unnamed account";
           return (
             <>
-              <h1 className="sr-only">{name}</h1>
-              <DetailHeader
-                name={name}
-                subtitle={user.email ?? "No email on file"}
-                statusTag={
-                  <span className="flex flex-wrap items-center gap-3">
-                    <RoleTag role={user.role} />
-                    <UserStatusTag status={user.status} />
-                  </span>
-                }
-              />
+              <div className="flex flex-col gap-3">
+                <PageTitle eyebrow="User" title={name} />
+                <p className="text-[16px] text-ink-secondary">
+                  {user.email ?? "No email on file"}
+                </p>
+                <div className="flex flex-wrap items-center gap-4">
+                  <RoleText role={user.role} />
+                  <StatusDot active={user.status === "active"} />
+                </div>
+              </div>
 
-              <section aria-label="Account details" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <InfoCard label="Academy">
-                  {user.academyId ? (
-                    <Link href={`/admin/academies/${user.academyId}`} className="text-ink">
-                      {user.academyName ?? "View academy"}
-                    </Link>
-                  ) : (
-                    <span className="text-ink-secondary">Not part of an academy</span>
-                  )}
-                </InfoCard>
-                <InfoCard label="Phone">{user.phone ?? <span className="text-ink-secondary">Not provided</span>}</InfoCard>
-                <InfoCard label="Last login">{formatDay(user.lastLoginAt) ?? <span className="text-ink-secondary">Never</span>}</InfoCard>
-                <InfoCard label="Joined">{formatDay(user.createdAt)}</InfoCard>
-                <InfoCard label="Sign-in method">Email and password</InfoCard>
-              </section>
+              <Section id="account" eyebrow="Account" title="Account details">
+                <Facts
+                  items={[
+                    {
+                      label: "Academy",
+                      value: user.academyId ? (
+                        <Link
+                          href={`/admin/academies/${user.academyId}`}
+                          className="font-semibold text-brand-accent no-underline hover:underline"
+                        >
+                          {user.academyName ?? "View academy"} →
+                        </Link>
+                      ) : (
+                        <span className="text-ink-secondary">
+                          Not part of an academy
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "Phone",
+                      value: user.phone ?? (
+                        <span className="text-ink-secondary">Not provided</span>
+                      ),
+                    },
+                    {
+                      label: "Last login",
+                      value: formatDay(user.lastLoginAt) ?? (
+                        <span className="text-ink-secondary">Never</span>
+                      ),
+                    },
+                    { label: "Joined", value: formatDay(user.createdAt) },
+                    { label: "Sign-in method", value: "Email and password" },
+                  ]}
+                />
+              </Section>
 
-              <section aria-labelledby="manage-heading" className="glass-regular flex flex-col gap-4 rounded-card px-6 py-5">
-                <h2 id="manage-heading" className="text-[18px] font-bold text-ink">
-                  Manage account
-                </h2>
+              <Section id="manage" eyebrow="Manage" title="Manage account">
                 {isSelf ? (
-                  <p className="text-sm text-ink-secondary">
-                    This is your own account. Another super admin has to change your role or status, so the platform can never be left without one.
+                  <p className="text-[15px] text-ink-secondary">
+                    This is your own account. Another super admin has to change
+                    your role or status, so the platform can never be left
+                    without one.
                   </p>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    <UserAccountActions userId={user.id} name={name} role={user.role} status={user.status} />
-                    {user.role !== "super_admin" && academies.ok && academies.data && (
-                      <UserAcademyAction userId={user.id} name={name} currentAcademyId={user.academyId} options={academies.data} />
-                    )}
+                    <UserAccountActions
+                      userId={user.id}
+                      name={name}
+                      role={user.role}
+                      status={user.status}
+                    />
+                    {user.role !== "super_admin" &&
+                      academies.ok &&
+                      academies.data && (
+                        <UserAcademyAction
+                          userId={user.id}
+                          name={name}
+                          currentAcademyId={user.academyId}
+                          options={academies.data}
+                        />
+                      )}
                   </div>
                 )}
-              </section>
+              </Section>
 
-              {independentMentor && (
-                assignments?.ok && assignments.data ? (
+              {independentMentor &&
+                (assignments?.ok && assignments.data ? (
                   <MentorStudentsPanel mentorId={user.id} mentorName={name} assigned={assignments.data} />
                 ) : (
                   <RetryErrorState message={assignments?.error?.message ?? "We couldn't load this mentor's students. Please try again."} />
-                )
-              )}
+                ))}
 
-              <section aria-labelledby="history-heading" className="flex flex-col gap-3">
-                <h2 id="history-heading" className="text-[18px] font-bold text-ink">
-                  Account history
-                </h2>
-                {history.length === 0 ? (
-                  <div className="glass-regular rounded-card">
-                    <EmptyState title="No admin changes yet" description="Role and status changes made by super admins appear here." />
-                  </div>
-                ) : (
-                  <ol className="glass-regular flex flex-col gap-4 rounded-card px-6 py-5">
-                    {history.map((entry) => (
-                      <li key={entry.id} className="relative border-l border-hairline pl-4">
-                        <span aria-hidden="true" className="absolute top-1.5 -left-[4px] size-2 rounded-full bg-ink-secondary" />
-                        <p className="text-sm text-ink">{typeof entry.details.summary === "string" ? entry.details.summary : entry.action}</p>
-                        <p className="text-[12px] text-ink-secondary">
-                          {formatDay(entry.createdAt)} · by {entry.actorName || "a super admin"}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
+              <Section id="history" eyebrow="History" title="Account history">
+                <History
+                  entries={history}
+                  empty="No admin changes yet. Role and status changes made by super admins appear here."
+                />
+              </Section>
             </>
           );
         })()

@@ -55,8 +55,8 @@ async function main() {
     }
   };
 
-  const routes = { evaluation: config.evaluation, question: config.question };
-  log.info("worker started", { worker: config.workerId, evaluation: config.evaluation.model, question: config.question.model, concurrency: config.concurrency });
+  const routes = { evaluation: config.evaluation, question: config.question, chat: config.chat };
+  log.info("worker started", { worker: config.workerId, evaluation: config.evaluation.model, question: config.question.model, chat: config.chat.model, concurrency: config.concurrency });
   while (!stopping) {
     let handled = 0;
     await sweepMeetings();

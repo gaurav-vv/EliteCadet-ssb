@@ -196,8 +196,9 @@ describe("importStudentChunk: other academies", () => {
     accounts({ blockedOther: ["theirs@x.co"], nonStudent: ["staff@x.co"] });
     const res = await importStudentChunk([row(2, "theirs@x.co"), row(3, "staff@x.co")], ORIGIN);
     expect(res.data?.rows.map((r) => r.result)).toEqual(["failed", "failed"]);
-    expect(res.data?.rows[0].message).toMatch(/another academy/);
-    expect(res.data?.rows[1].message).toMatch(/isn't a student/);
+    // Generic on purpose: never reveals that the email belongs to another academy (T109).
+    expect(res.data?.rows[0].message).toMatch(/can't be added to your academy/);
+    expect(res.data?.rows[1].message).toMatch(/can't be added to your academy/);
     expect(repo.inviteByEmail).not.toHaveBeenCalled();
   });
 

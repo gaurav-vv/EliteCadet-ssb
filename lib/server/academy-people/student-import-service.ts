@@ -79,7 +79,7 @@ export async function previewStudentImport(input: unknown): Promise<ServiceResul
     if (!account) return { row: row.row, outcome: "new", message: "New student: an invitation email will be sent." };
     if (account.role !== "student") return { row: row.row, outcome: "blocked", message: "That account isn't a student account." };
     if (account.academyId === admin.academyId) return { row: row.row, outcome: "member", message: "Already a student of your academy; will be skipped." };
-    if (account.academyId) return { row: row.row, outcome: "blocked", message: "That student already belongs to another academy." };
+    if (account.academyId) return { row: row.row, outcome: "blocked", message: "That account can't be added to your academy. Ask the platform team if you think it should be." };
     return { row: row.row, outcome: "join", message: "Has an account: will join your academy." };
   });
   return { ok: true, data: { rows: rowsOut } };

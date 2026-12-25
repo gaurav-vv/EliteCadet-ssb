@@ -669,7 +669,9 @@ what that role may manage.
   - Mentees, sessions and live meetings, assessments, evaluations and assigning content come from
     an academy's batches, so they stay empty, with a dashboard notice saying so.
   - A Super Admin can later move them into an academy, which makes them an academy mentor.
-  - Working with students without an academy is not part of the product yet.
+  - An independent mentor working with students who have no academy is not part of the product yet.
+    (This is about mentors. Students who sign up on their own, with no academy, **are** part of the
+    product: see §8a.3d.)
 - **Rules for both:**
   - Moving anyone into, out of, or between academies removes their batch memberships in the old
     academy in the same database transaction (0024).
@@ -759,6 +761,22 @@ batches, content or analytics.
   directly.
 - A mentor sees only their assigned batches' students; changing an id in the URL yields not-found.
 - Removing a student from an academy also removes them from its batches; their account is kept.
+
+### 8a.3d Guardian consent for students under 18 (T109; REMOVED 2026-12-24)
+
+**Decision (owner, 2026-12-24): "no guardian consent is required, remove that 18+ consent thing."**
+Students are no longer asked for a date of birth and nobody waits for a parent's or guardian's
+consent. The onboarding flow is the preferences step, then the diagnostic.
+
+- Migration `0051_remove_guardian_consent_gate.sql` makes the database gate inert: `consent_status_of`
+  answers `'ok'`, and the consent-gate trigger/check functions and the "consent needed" notification
+  do nothing. The `student_consents` table, its data and the record/withdraw/correct functions are
+  kept, so nothing is lost and the gate can be restored from 0037/0048/0049.
+- The consent pages, panels, actions and service were deleted from the app; the privacy notice and
+  terms no longer describe a consent step.
+- **Open for the owner:** India's DPDP Act 2023 (s.9) asks for verifiable parental consent before
+  processing a child's (under-18) data. Removing the step is a product decision with a legal
+  dimension; have the privacy notice and terms reviewed before launch.
 
 ### 8a.4 Content Management (Phase 4–5)
 
@@ -1161,6 +1179,89 @@ WebRTC, LiveKit Cloud, India region), instead of a pasted meeting link.
 - Outsiders can't join a room.
 - Joining marks attendance.
 - A recording is visible only to the session's people, and only within the retention period.
+
+### 8a.4i Problem set — competitive OIR practice (T119, owner request 2026-12-23)
+
+Owner: "a competitive journey website like LeetCode". Decided 2026-12-23: it lives **inside
+Practice** (no new top tab), starts with **OIR** questions (they have one correct answer, so ranking
+is fair), and has an **opt-in platform leaderboard**. WAT/SRT/TAT join later, once AI feedback runs.
+
+```text
+Practice → Problem set (list) → Problem (answer → Correct / Try again → solution) → Leaderboard
+```
+
+- **Content:** original EliteCadet questions only (`source = 'EliteCadet'`), in a bank flagged
+  `problem_set`. Nothing is copied from another site, book or board (see
+  `docs/ssb-library-stage1-research-report.md`: no official question bank exists). Each problem shows
+  "EliteCadet practice question — not an official SSB item".
+- **Each problem has:** a number, the question, 4 options, a difficulty (Easy / Medium / Hard),
+  topic tags, and a worked solution (stored as the item's guidance: topic + steps, editable in the
+  Super Admin bank editor).
+- **The list** filters by difficulty, topic and status (Solved / Tried / Not tried) and searches the
+  question text. Each row shows its status, difficulty, tags and acceptance (share of students who
+  tried it and solved it, shown only once 5 students have tried). A **daily problem** (same for
+  everyone on an IST day) sits on top.
+- **Answers are hidden** until the student solves the problem or asks for the solution after a
+  wrong try: the database never sends the correct option or solution before that. A problem solved
+  after viewing its solution is marked "Solved after solution" and doesn't count for the leaderboard.
+- **My stats:** solved count by difficulty, the problem-set streak (consecutive IST days with a
+  submission) and the last 12 weeks of activity. Only the student and their batch mentors see them.
+- **Leaderboard:** opt-in, off by default; shows **first name only** and solved count (all time and
+  this week). Ties go to whoever reached the count first. Turning it off removes the student
+  immediately. Under-18s without recorded guardian consent can't opt in (the consent gate, 0037).
+  It ranks practice, never readiness or selection.
+- **Limits:** 30 submissions a minute per student; a retried submit (same client key) returns the
+  original result.
+
+**Acceptance:**
+- No existing Practice page, bank, test or count changes.
+- A student can't read a problem's correct option or solution before solving it or revealing it,
+  through the app or the database API.
+- Acceptance and solved counts come from real submissions; nothing shown is invented.
+- A student who hasn't opted in never appears on the leaderboard; another academy sees only the
+  first names of students who opted in.
+- Every answer in the seeded set is checked by code before it ships.
+
+### 8a.4j Weekly contest (T121, owner request 2026-12-23)
+
+The competitive layer on top of the problem set (§8a.4i): one short, timed, ranked OIR contest every
+week, so students have a reason to come back on a fixed day.
+
+```text
+Practice → Weekly contest → Start → 20 questions, 30-minute timer → Finish → score + rank
+                                               → after the contest closes: answers + solutions
+```
+
+- **Schedule:** one contest per IST week. It opens **Saturday 00:00 IST** and closes **Monday 00:00
+  IST** (end of Sunday), so school students can take it any time over the weekend. Each student
+  gets **one attempt** with a **30-minute** personal timer, cut short if the contest closes first.
+- **Questions:** 20 original EliteCadet OIR questions (§8a.4i content rules) from a separate hidden
+  bank flagged `contest`, never from the problem set. Each week's contest is created automatically
+  from the next 20 questions that haven't been used in a contest; a question is used once. If fewer
+  than 20 are left, there is no contest that week and the page says so. The Super Admin adds
+  questions in the existing bank editor, and the Practice Banks page shows "Contest questions left:
+  N weeks" (a warning under 4 weeks). The seed holds 240 questions: 12 weeks of 7 easy, 9 medium
+  and 4 hard (audit 2026-12-24 item 26). A contest is still created on the first visit of the week.
+- **During the attempt:** one question at a time ("Question N of 20"), a question map, answers
+  saved as they are chosen and changeable until Finish or time-out. The timer runs on the server;
+  answers after the deadline are refused.
+- **Score and rank:** score = correct answers. Rank by score, then less time taken, then earlier
+  start. Score and rank show as soon as the student finishes; which answers were right, and the
+  worked solutions, open only once the contest closes (everyone can review a closed contest).
+- **Ranking list:** everyone who finished, ranked. Students who joined the problem-set leaderboard
+  show their **first name**; everyone else shows as "Cadet". It ranks practice, never readiness or
+  selection.
+- **Privacy and safety:** answers and entries are written only by database functions; a student and
+  their batch mentors can read the student's entries. Under-18s without recorded guardian consent
+  can't take part (the consent gate, 0037).
+
+**Acceptance:**
+- No problem-set or practice behaviour changes; contest questions never appear in the problem set.
+- A student can't read a contest's correct options or solutions before it closes, through the app or
+  the database API, and can't answer after their deadline or start twice.
+- Scores and ranks come from real answers; nothing shown is invented.
+- A student who hasn't joined the leaderboard never shows by name.
+- Every seeded answer is checked by code before it ships.
 
 ### 8a.5 Domain model
 

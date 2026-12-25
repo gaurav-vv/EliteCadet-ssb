@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-// Independent-mentor student assignments (migration 0034) against the LOCAL Supabase stack:
+// Independent-mentor student assignments (migration 0052) against the LOCAL Supabase stack:
 // `npm run dev:local` plus the local URL, anon key and service key in the environment. The API tests sign
 // in as real users and call the database directly, so they prove the RLS and triggers themselves, not just
 // the UI. It creates accounts, so it refuses to run against anything but a local stack.

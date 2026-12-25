@@ -2,10 +2,11 @@
 // row — no readiness score (status.md Decisions, T088). Mission and streak
 // come from saved practice (T083b).
 
+import type { ContestSummary } from "@/types/contests";
 import type { AttentionStudent, CategoryAverage, ProgressSummary, Recommendation } from "@/types/progress";
-import type { JourneyMission } from "@/types/practice";
+import type { JourneyDayProgress, JourneyMission } from "@/types/practice";
 import type { ReadinessProfile } from "@/types/readiness";
-import type { RoadmapAction } from "@/types/roadmap";
+import type { RoadmapAction, RoadmapFocus } from "@/types/roadmap";
 import type { SessionRecord } from "@/types/sessions";
 
 export interface ActivityEntry {
@@ -28,8 +29,26 @@ export interface StudentDashboard {
   today: RoadmapAction[];
   /** Readiness profile states (FR-DASH-02); null if it couldn't be loaded. */
   readiness: ReadinessProfile | null;
-  /** Consecutive IST days with practice, ending today or yesterday. */
-  streakDays: number;
+  /** Consecutive IST days with practice, ending today or yesterday; null if it couldn't be loaded. */
+  streakDays: number | null;
+  /**
+   * True when something Today's steps are built from couldn't be loaded, so an empty
+   * list must not be shown as "all done" (audit item 11).
+   */
+  stepsIncomplete: boolean;
+  /** Whether the student belongs to an academy (mentor reviews and sessions come with one). */
+  hasAcademy: boolean;
+  /** Problem-set problems solved; read only for students with no academy, null otherwise or if it failed. */
+  problemsSolved: number | null;
+  /** This week's contest; null when there is none or it couldn't be loaded. */
+  contest: ContestSummary | null;
+  /** The student's saved SSB date (YYYY-MM-DD), whole days from today in IST (0 = today, negative = passed); null when no date is saved or preferences couldn't be loaded. */
+  targetSsbDate: string | null;
+  daysToTarget: number | null;
+  /** Progress through each SSB day's self-paced practice; null when the journey couldn't be loaded. */
+  journeyDays: JourneyDayProgress[] | null;
+  /** The area with the most to gain right now (the plan's first focus area); null when there is none yet. */
+  focus: RoadmapFocus | null;
 }
 
 export interface MenteeRow {

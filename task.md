@@ -468,22 +468,26 @@ chart.
 
 # Phase 6 — Cross-Cutting Quality
 
-## T060 — Authorization audit — P0 — `[ ]`
+## T060 — Authorization audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 **Covers:** role permissions, resource ownership, academy isolation, direct URL access, manipulated
 IDs, expired sessions.
 **Acceptance:** every finding is either fixed or filed as a P0 bug in `status.md`. No client-only
 control remains on a sensitive path.
 **Tests:** the full security set in `AGENTS.md` §17.
 
-## T061 — State audit — P0 — `[ ]`
+## T061 — State audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 For every major feature: loading, empty, error, success, retry/recovery.
 **Acceptance:** no feature reaches production with an undefined state; no raw technical error surfaces.
 
-## T062 — Responsive audit — P0 — `[ ]`
+## T062 — Responsive audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 Desktop, laptop, tablet, mobile; navigation, capsules, tables, charts, forms, dialogs.
 **Acceptance:** no horizontal overflow at 320px; capsules adapt rather than shrink.
 
-## T063 — Accessibility audit — P0 — `[ ]`
+## T063 — Accessibility audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 Keyboard, focus, labels, semantic headings, button names, contrast (with glass applied), screen-reader
 structure, non-colour status, touch targets, reduced motion.
 **Acceptance:** no critical action or status depends on colour alone; all interactive capsules are
@@ -494,7 +498,8 @@ Initial load, dashboard requests, duplicate requests, large lists, charts, image
 blur cost (no stacked or animated `backdrop-filter`).
 **Acceptance:** measured numbers recorded in `status.md`; no invented targets.
 
-## T065 — Security audit — P0 — `[ ]`
+## T065 — Security audit — P0 — `[x]`
+**Status (2026-10-19):** run as part of T109; findings fixed or tracked there.
 No committed secrets, environment variables checked, server-side authorization, input validation,
 cross-academy isolation, sensitive API responses, safe error messages, rate limiting where required.
 
@@ -851,7 +856,7 @@ tests, build pass. **Follow-ups:** T092 super-admin demo-request list + form rat
 cropped reference photos with licensed high-resolution images.
 
 
-## T093 — File materials (PDFs and documents) in Supabase Storage — P1 — `[ ]`
+## T093 — File materials (PDFs and documents) in Supabase Storage — P1 — `[-]`
 **Spec:** `specs.md` §8a.4h. **Decided 2026-10-19:** Super Admin, Mentors and Academy Admins upload;
 students don't.
 **Requirements:**
@@ -866,6 +871,20 @@ students don't.
   size, and open through the signed link.
 **Acceptance:** `specs.md` §8a.4h. Database checks cover cross-academy and non-assigned access.
 **Needs:** a Supabase project (Storage can't be tested on plain Postgres).
+**Status:** built and tested offline (Storage rules checked on Postgres against a stand-in of the
+Storage tables; the real upload/download round trip needs a Supabase project):
+- `0027` (academy owner type, runs alone) + `0028`: file columns on `contents` (written only through
+  `attach_content_file` / super-admin `remove_content_file`), academy documents assigned to their
+  whole academy, the private `materials` bucket (50 MB, allowed types) and Storage RLS: readers get
+  only the current file of an item they can read; managers upload only to their own items' folders
+  with server-shaped names; replaced files can be cleaned up, current ones can't; nothing is public
+- upload (decision): prepare → browser uploads to a one-time signed URL → the server reads the first
+  bytes back, checks the real type and size, then attaches; mismatches are deleted
+- `/files/<id>` opens the current file through a 5-minute signed link
+- file panel on Super Admin and mentor content pages; Library rows and items show type and size;
+  `/academy/documents` (new nav item) for academy-wide documents
+- a draft may be empty; publishing needs text, a link or a file
+**Tests:** 315 database checks; 608 app tests.
 
 ## T094 — Live meeting rooms with LiveKit (WebRTC) — P1 — `[-]`
 **Progress 2026-10-20:**
@@ -931,7 +950,7 @@ students don't.
   - [ ] Product decision + migration: private post-session notes / interview evaluation for
     meetings (no existing table fits; `feedback` is per assessment attempt).
 
-## T106 — Email delivery + independent mentors — P0 — `[-]`
+## T115 — Email delivery + independent mentors (T106 on gaurav-vv) — P0 — `[-]`
 **Spec:** `specs.md` §8a.1 (mentor types), `docs/email.md`.
 - [x] Diagnosed: local email goes to Mailpit (never real inboxes); Mailpit loses mail on restart;
   hosted Supabase needs custom SMTP.
@@ -972,6 +991,23 @@ region).
 - Online sessions default to a room; a pasted link remains as a fallback.
 **Acceptance:** `specs.md` §8a.4h. Tests cover token scope (outsider, cancelled, outside window).
 **Needs:** a LiveKit Cloud project (free tier). Local testing works with `livekit-server --dev`.
+**Status:** built and tested offline (tokens and webhook signatures verified with the real LiveKit
+SDK and a test secret; the live call needs a LiveKit project):
+- `0029_live_rooms.sql`: `sessions.use_room` (default for online sessions; a pasted link remains);
+  `room_access()` (mentor still teaching the batch = host; students on the session with consent;
+  never cancelled; 15 min before to 30 min after); `session_room_presence` and service-role-only
+  `record_room_presence()` that marks students present from the room (never overriding a mentor's
+  mark)
+- fixed two existing bugs found here: the online-session constraint let a session through with no
+  link (NULL passes a CHECK), and creating a session through the API failed because its read
+  policy couldn't see the just-inserted row
+- server: 10-minute join tokens for one room (`lib/server/rooms`), host-only mute/remove,
+  `/api/livekit/webhook` (signature-checked) for attendance
+- UI: `/student/sessions/[id]/room`, `/mentor/sessions/[id]/room` (LiveKit's VideoConference: camera,
+  mic, screen share, chat; students join muted; host panel to mute/remove); "Join room" on session
+  lists; session form chooses built-in room or a link; Permissions-Policy allows camera, mic and
+  screen share for this site only
+**Tests:** 335 database checks; 620 app tests.
 
 ## T095 — Session recordings — P2 (PRD: after the MVP) — `[ ]`
 **Spec:** `specs.md` §8a.4h. **Depends on:** T093, T094. **Decided 2026-10-19:** record sessions.
@@ -1089,7 +1125,7 @@ FR-ONB-01/02, FR-PLAN-01.
 **Tests:** 147 database checks; 40 worker tests; 534 app tests.
 
 
-## T106 — Courses + content versioning + review workflow — P0 — `[ ]`
+## T106 — Courses + content versioning + review workflow — P0 — `[-]`
 FR-CONT-01.
 - Program → course → module → lesson structure, with text and video lessons.
 - Lifecycle: Draft → Review → Approved → Published → Deprecated → Archived.
@@ -1097,29 +1133,111 @@ FR-CONT-01.
 - SME review step with audit log. AI drafts are allowed but always reviewed.
 - Uses file materials (T093).
 **Needs (owner):** content authors and SME reviewers (§0.6.2).
+**Status:** built and tested offline:
+- migration `0022_courses.sql`: courses → modules → lessons → versioned `lesson_versions`; content
+  is frozen outside Draft (trigger); every move goes through `transition_lesson_version`, which
+  needs a reason to send back, refuses self-approval and audits each step; publishing retires the
+  previous version; `lesson_progress` pins the version read; four empty course shells seeded
+- Super Admin: `/admin/courses`, `/admin/courses/[id]`, `/admin/courses/lessons/[id]` (editor,
+  review actions, versions, history)
+- Student: `/student/learn`, course and lesson pages; "updated since you read it" when a newer
+  version is live; lesson completions count toward readiness (Library activity) and active days
+- Text lessons are plain text rendered as React (never HTML); video only from YouTube
+  (privacy-enhanced) or Vimeo (do-not-track)
+- Not yet: file materials inside lessons (waits for T093 uploads); lesson content itself (owner)
 
-## T107 — Structured mentor feedback + AI-prepared briefing — P0 — `[ ]`
+**Tests:** 177 database checks; 557 app tests.
+
+## T107 — Structured mentor feedback + AI-prepared briefing — P0 — `[-]`
 FR-MENT-01/02.
 - Mentor evaluation per rubric dimension (dimension → evidence → rating → recommendation), tagged
   as mentor-sourced and merged into the readiness profile.
 - AI briefing per student before a session: history, weak areas, recent activity.
+**Status:** built and tested offline:
+- migration `0023_mentor_feedback_briefing.sql`: `feedback.dimensions` (communication,
+  self-awareness, interview, psychology, GTO; each with rating, evidence and recommendation;
+  at least one to submit, checked by trigger); `readiness_signals` adds `mentor_dims` (counts only);
+  `session_briefings` with `request_briefing`, `session_briefing_roster`, internal `briefing_facts`
+  and worker-side `ai_complete_briefing`; job kind `session_briefing`
+- readiness: mentor ratings count as mentor evidence and lead over AI feedback (GTO now gets
+  evidence from mentors)
+- worker: `engine/briefing.ts` (facts-only input, labelled output, guardrail that catches named
+  selection predictions)
+- mentor: rating section on the evaluation form; "Student briefings" on each session;
+  `/mentor/sessions/[id]/briefing/[studentId]` (facts at once, AI summary when ready, facts-only
+  when the AI is unavailable). Students see the ratings on their feedback; never the briefing.
 
-## T108 — AI Mentor (grounded chat) — P0 — `[ ]`
+**Tests:** 205 database checks; 49 worker tests; 572 app tests.
+
+## T108 — AI Mentor (grounded chat) — P0 — `[-]`
 FR-AI-01/02.
 - Conversational guidance grounded in the approved knowledge base (T106), using retrieval.
 - Explains concepts, adjusts the plan, shows "why" on request.
 - Escalates to a mentor for disputed or high-stakes questions.
 - Memory layers with retention and deletion (§0.5). Rate-limited.
+**Status:** built and tested offline:
+- migration `0024_ai_mentor.sql`: conversations, messages and escalations (student-only reads;
+  mentors see only escalated questions); full-text retrieval over the live versions of published
+  lessons; the student's own facts (0023) and current roadmap go with each question; one reply in
+  flight and 30 questions a day; retry, rating, escalation, mentor answer, delete (with job
+  copies); `purge_ai_mentor_memory()` for retention
+- worker: `mentor_reply` jobs (`engine/mentor.ts`, `AI_CHAT_*` settings); replies citing a lesson
+  they weren't given are rejected as `ungrounded`; same selection/score guardrails
+- student: `/student/mentor` (AI Mentor nav), "Why?" evidence with lesson links, helpful rating,
+  "Ask my mentor", try again, delete, retention notice
+- mentor: `/mentor/questions` (Questions nav), answers appear in the student's conversation
+- "Adjusts the plan": the roadmap stays rule-based (T105); the AI Mentor explains it and suggests
+  actions from it, but cannot change it — changes come from new evidence or the student's own
+  preferences
+- Not yet: semantic (embedding) retrieval — full-text search is enough for the pilot's lesson
+  count; scheduling the purge job in the hosted database (T109)
 
-## T109 — MVP hardening + pilot launch — P0 — `[ ]`
+**Tests:** 241 database checks; 60 worker tests; 585 app tests.
+
+## T109 — MVP hardening + pilot launch — P0 — `[-]`
 - Run the audits: T060–T065 (authorization, state, responsive, accessibility, performance,
   security).
 - Hindi-ready UI strings.
 - Production environment with backups, monitoring and SMTP.
 - Privacy policy, terms and consent (students may be under 18).
 - Pilot with one academy.
+**Status:** code side done and verified offline; launch steps need the owner (docs/ops/production-runbook.md):
+- audits T060/T061/T062/T063/T065 run (static review + checks); every P0/P1 finding fixed or
+  tracked below; T064 needs a deployed environment to measure
+- guardian consent (`0025`): date of birth first; under-18s paused until their Academy Admin
+  records a signed parent/guardian form; enforced by a database trigger on every table a student
+  writes; audited; withdraw and date-of-birth correction
+- security (`0026` + app): memberships follow role/academy moves; helpers require an active
+  account and academy; suspension also blocks sign-in at Supabase Auth; removed mentors lose
+  briefings; invite metadata never applied to existing accounts; daily AI caps (10 interviews,
+  20 psychology evaluations); DB length limits; one message for add-student refusals; security
+  headers; invite links from `NEXT_PUBLIC_SITE_URL`; no raw constraint text in the UI
+- state: error boundaries per workspace, root 404 and global error; loading shells for student and
+  mentor; every flagged form survives a dropped connection (`lib/utils/safe-action.ts`)
+- accessibility/responsive: one focus ring (2px accent, 2px offset); text-grade status colours;
+  44px touch targets on touch screens; dialogs scroll; skip link; 320px fixes (auth pages, batch
+  names, metric labels, notification popover)
+- privacy notice and terms (`/privacy`, `/terms`) with owner placeholders; linked from sign-up and
+  the footer
+- Hindi-ready: `lib/i18n/messages.ts` (English source, Hindi falls back, `lang` only when complete);
+  shell, student/mentor/admin navigation, AI Mentor and consent strings moved
+- AI Mentor retention purge scheduled via `pg_cron` where enabled
+**Tracked follow-ups (not blocking the pilot unless noted):**
+- legal placeholders + legal review — **blocks the pilot** (owner)
+- T100 staging, production hosts, backups, monitoring, SMTP, CAPTCHA — owner, see the runbook
+- full Content-Security-Policy with nonces
+- ~~the header search box is not wired to anything yet~~ — done: it opens each role's main list (library, mentees, students, users) with `?q=`
+- move the remaining screens' strings into the dictionary (academy navigation done); Hindi
+  translation by a translator
+- `import "server-only"` guards (needs the `server-only` package)
+- co-mentors can edit each other's assessments and feedback in a shared batch — confirm intended
+- ~~suspending an academy does not block its members' sign-in~~ — done: members are blocked with
+  the academy and unblocked on reactivation unless suspended individually
+- T064 performance numbers once deployed
 
-## T110 — Add Mentor: manual profile + invite by email — P1 — `[-]`
+**Tests:** 285 database checks; 60 worker tests; 593 app tests.
+
+## T116 — Add Mentor: manual profile + invite by email (T110 on gaurav-vv) — P1 — `[-]`
 **Spec:** `specs.md` §8a.3c (academy mentors), `docs/email.md` → Adding mentors. **Depends on:** T106.
 **Requirements:**
 - Academy → Mentors offers two methods: **Invite by email** (existing Supabase Auth invite) and
@@ -1145,7 +1263,7 @@ are refused safely; invite failures are reported, never shown as sent.
   (`docs/email.md`); confirm "Email OTP Expiration" is 3600 s or update `INVITE_LINK_TTL_SECONDS`.
 - [ ] Super admin's independent-mentor invite still has no manual path or revoke (not requested).
 
-## T111 — Student Resources redesign + dashboard news images, dates and sources — P1 — `[-]`
+## T117 — Student Resources redesign (T111 on gaurav-vv) + dashboard news images, dates and sources — P1 — `[-]`
 **Spec:** user request 2026-10-25 (reference: `resources_ref.png`). **Depends on:** news feed work (2026-10-25).
 **Requirements:**
 - `/student/resources` to the reference: banner, category chips, Featured, All Resources (search via
@@ -1180,6 +1298,283 @@ news shows real dated items with real images where the source provides one; noth
   the hosted-DB dev server was available).
 
 # Phase 10 — PRD Phase 2 (P1), after the pilot
+
+## T117 — EliteCadet original SSB content (owner request 2026-12-10) — P1 — `[-]`
+Owner: "create all real modules for SSB … mark the label as Elite Cadet … add them in the proper
+database". Content is original, written for EliteCadet (no other platform's or publisher's questions).
+**Acceptance:** items live in `practice_banks` / `practice_items` (not in code); each item carries
+`source = 'EliteCadet'`; a timed test keeps its real size; the migration is idempotent and every OIR
+answer is correct.
+**Status:**
+- `[x]` `0045_elitecadet_content.sql`: `practice_items.source`; +30 interview, +6 conference, +12 GD,
+  +2 Group Planning scenarios, +16 lecturette topics (keys keep the `lec-e/m/h` difficulty prefix);
+  +19 verbal and +14 non-verbal OIR items in each of the practice and test banks (answers computed and
+  re-checked in code); new sets `wat-set-2` (60), `srt-set-2` (60), `tat-set-2` (12), `ppdt-set-2..6`
+  (1 picture each) — 269 items, 8 new banks
+- `[x]` Verified on a scratch PostgreSQL with the real 0014 tables and check trigger: runs twice with
+  no change, positions continue after existing items, a malformed MCQ is rejected
+- `[ ]` Applied to the hosted database (with the Mumbai migration)
+- `[ ]` Review by a mentor (Lt Col Ganesh Babu offered): accuracy and tone of interview/GD/GPE items
+**Why new sets, not bigger banks:** a timed test uses every active item in a bank, so adding words to
+`wat` would break the standard 60-word test.
+**Not yet:** a student cannot pick a set (T118); OIR non-verbal items are described in words, not drawn.
+
+## T118 — Choose a practice set (follow-up to T117) — P1 — `[ ]`
+Let a student pick Set 1 or Set 2 for WAT, SRT, TAT and PPDT, so the sets added by T117 are used.
+**Acceptance:** each test runs one set at its real size; the finished attempt records which set; the
+journey and progress counts treat a set like its original bank; tests cover the picker.
+
+## T119 — Problem set: competitive OIR practice (owner request 2026-12-23) — P1 — `[-]`
+**Spec:** `specs.md` §8a.4i. LeetCode-style problem list inside Practice, original OIR questions,
+opt-in platform leaderboard.
+**Acceptance:** as in §8a.4i, plus: database checks for answer hiding, idempotent submit, rate limit,
+reveal, opt-in and the consent gate; unit tests for filters, daily pick and stats; lint, typecheck and
+build pass.
+**Status:**
+- `[x]` `0046_problem_set.sql`: difficulty/tags columns, `problem_set` bank flag, submissions,
+  reveals, leaderboard opt-in, functions; 40 database checks pass (Postgres 17)
+- `[x]` Original OIR problem bank: 117 problems (45 easy, 52 medium, 20 hard, 12 topics), answers
+  checked by `scripts/content/generate_oir_problems.py`
+- `[x]` Pages: list, problem, leaderboard; link from Practice; 15 unit tests; checked in the browser
+  with sample data (desktop + mobile)
+- `[ ]` Clicked through as a real student against Supabase (needs 0046 applied)
+- `[ ]` Applied to the hosted database
+- `[ ]` Review of the questions by a mentor
+**Not yet (follow-ups):** editing difficulty and tags in the Super Admin bank editor (the solution
+text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
+mentee's problem stats; weekly contests.
+
+## T126 — Merge gaurav-vv/main (to 15 Nov) into the redesign branch (owner request 2026-12-25) — P1 — `[x]`
+**Spec:** `docs/MIGRATION_CHECKLIST.md`; the live project is run from Gaurav's repository, so the redesign has to land there.
+**Acceptance:** every upstream change is kept or deliberately replaced; typecheck, lint, unit tests, build and the database workflow check pass; the migration numbers do not clash.
+**Status:**
+- `[x]` 33 upstream commits merged; 27 conflicts resolved. Gaurav's logic kept in the redesigned screens: reset-password (confirm field, inline checks, double-submit guard, invited people signed straight in), forgot-password, login toast, mentor profile saved in the database, independent-mentor student assignment and "complete your profile" prompt, meeting rules (camera/mic for everyone, device-error handling), Academies nav + About page, hover-only prefetch on the top tabs, bottom bar and Home screens
+- `[x]` Migrations: his five (0034–0038) renumbered 0052–0056 (names and SQL kept); catch-up file regenerated to 0056
+- `[x]` Security fix found by the database check: 0052 redefines `is_my_mentee` after 0038 and would have undone 0038's same-academy and active-account rules; 0052 now keeps them, and his assignment helper also requires an active account
+- `[x]` Checks: typecheck, lint, 1,245 unit tests, production build; database workflow check 569 passes on PostgreSQL 17 (556 before the merge; 13 new checks for independent-mentor assignments, `workflow-check.sql` §34)
+- `[-]` NOT verified: signed-in screens in a browser (no database), Playwright e2e suite (needs the local Supabase stack), the live Vercel preview
+- Open owner decisions: spelling ("practise" vs "practice": 32 of this side's files use British "practise", Gaurav's side switched to "practice"); restyle the new mentor-students panel (`components/admin/users/mentor-students-panel.tsx`) in the Field Manual look; whether Gaurav's database already ran his migrations under the old numbers (checklist, last section)
+
+## T125 — Housekeeping fixes from the platform audit (owner request 2026-12-25) — P2 — `[x]`
+**Spec:** `docs/PLATFORM_GUIDE.md` §9 (gaps and risks), `AGENTS.md` §16 (audit logging) and §5 (fetch lives in `lib/api`).
+**Acceptance:** visible branding says EliteCadet; practice-bank edits are audit-logged; a public health check exists; unused starter files are removed; lint, typecheck, unit tests and build pass.
+**Status:**
+- `[x]` Page titles say EliteCadet, not SSB Academy (`app/layout.tsx`). The `package.json` and worker package names are unchanged (renaming touches lockfiles and deploy settings; not needed for users)
+- `[x]` Practice-bank edits (add, edit, hide/show, reorder, timer change and reset) write `audit_log` entries naming the bank and question key, never the question text. A failed log write is reported on the server and never blocks the edit. No migration needed (super admins may insert their own audit rows, 0005)
+- `[x]` `GET /api/health` (public, no data): app up, and whether the Supabase auth service answers (503 if it does not); check lives in `lib/api/health.ts`
+- `[x]` Removed the five unused Next.js starter images from `public/`
+- `[x]` Unit tests added (audit entries; health check)
+- Not done (needs an owner decision or a new dependency): error tracking (e.g. Sentry; new dependency and account), sign-up policy, renaming package names
+
+## T123 — Redesign every student and public page in direction A (owner request 2026-12-24) — P1 — `[-]`
+**Spec:** `AGENTS.md` §7.0 (Field Manual refinement). Owner chose direction A from three on the
+"EliteCadet redesign directions" design canvas.
+**Acceptance:** (1) clickable desktop and phone designs, with sample data, for every student page
+and the public site, landing, sign-up, login and onboarding, approved by the owner; (2) only then the
+real pages rebuilt to match, with no made-up numbers in production code, §7.0 rules kept, and
+typecheck, lint, unit tests and build passing.
+**Status:**
+- `[x]` Three directions designed (Home, Practice centre, timed OIR test, weekly contest); A chosen
+- `[x]` All student and public pages designed in A (143 screens on the canvas)
+- `[-]` Page by page (owner, 2026-12-24): a bulk build of 62 pages (bc28eb2..24226f1) was rolled back
+  at the owner's request. For each page in turn: a fresh, improved design shown as images (desktop
+  and phone) → owner approves or comments → only then that page is built. Order: student Home,
+  then Practice, Learn, Sessions, Me, then the public site
+- `[x]` Student Home: design approved (owner, 2026-12-24, version 2)
+- `[x]` Student Home: built (2026-12-24): countdown, "do this first" step with progress, five-day journey, where you stand, side cards. Field Manual tokens are scoped to pages that opt in (`.field-manual`), so unapproved pages are unchanged. tsc, lint, 1208 tests and build pass. Signed-in data views checked only with sample data because the hosted database is paused
+- `[x]` Student Practice: design approved (owner, 2026-12-24, v1)
+- `[x]` Student Practice: built (2026-12-24): one "do this first" card (a live contest takes it), five-day list, timed practice, problem set, mentor assessments and diagnostic. Resume says "question N" (the bank's first unanswered), not a test-specific word. tsc, lint, 1215 tests, build pass; seen with sample data only
+- `[x]` Home + Practice charts redesign (owner, 2026-12-24: "pages are text only"): readiness radar, progress rings, SSB weeks bar, seven-day streak row, calendar leaf, solved-by-level donut, 5-week activity grid. Drawn from existing numbers only; built in `components/charts/`. tsc, lint, 1219 tests, build pass; sample data only
+- `[x]` Student Learn built in the approved chart design (owner, 2026-12-24): overall lessons ring, next lesson to read (from the course for the weakest area), lessons done per area beside readiness state, course cards with rings and minutes left. Course summary gains `next` and `minutesLeft`. tsc, lint, 1116 unit tests, build pass; sample data only
+- `[x]` Student Sessions built in the approved design (owner, 2026-12-24): attendance ring, next session card with calendar leaf and countdown, seven-day strip, dated session cards with status in words, Upcoming/Past/Cancelled tabs; no-academy message kept. tsc, lint, 1124 unit tests, build pass; sample data only
+- `[x]` Student Me built in the approved chart design (owner, 2026-12-24): identity and SSB countdown, tiles for plan (daily-time bar), readiness (radar), assessments (due leaf), starting-point check (re-check timeline), notifications (feed) and profile chips, plus Sign out. tsc, lint, 1130 unit tests, build pass; sample data only
+- `[x]` Public landing page built in the approved design (owner, 2026-12-24, v11): hero with a photo and an example of the Home screen, feature strip, five-day rings, three example screens, role cards, three steps, closing call to action. Every visual is labelled as an example; no statistics. The header, footer, sign-up, login and request-demo pages are unchanged (the footer gained the AI note). tsc, lint, 1133 unit tests and build pass; e2e landing spec updated, not run (needs a browser run)
+- `[x]` Sign-up page built in the approved design (owner, 2026-12-24, v1): "what happens next" column with a photo, large student/academy cards (border, tint and check, not colour alone), the same fields and rules, confirm-your-email screen. Form logic, validation and messages unchanged. tsc, lint, 1134 unit tests and build pass
+- `[x]` Log-in page built in the approved design (owner, 2026-12-24, v1): "pick up where you left off" column with an example next-step card (labelled example), form card with notices and errors shown with an icon and text, same fields and rules. Form logic, redirects and messages unchanged. tsc, lint, 1136 unit tests and build pass
+- `[x]` Request-demo page built in the approved design (owner, 2026-12-24, v1): "what a demo covers" and "what happens next" column, interest options as cards (real radio inputs), field errors with icon and text, restyled sent state. Form logic, validation and the server action unchanged. tsc, lint, 1137 unit tests and build pass
+- `[x]` Forgot-password page built in the approved design (owner, 2026-12-24, v1): three-step "how it works" column, restyled form card, notices and sent state. Form logic and the neutral "if an account exists" wording unchanged. tsc, lint, 1139 unit tests and build pass
+- `[x]` Reset-password page built in the approved design (owner, 2026-12-24, v1): "where you are" column, restyled form with a show/hide password button and an 8-character hint, restyled expired-link state. Reset logic unchanged. tsc, lint, 1141 unit tests and build pass
+- `[x]` Accept-invite page built in the approved design (owner, 2026-12-24, v1): "what happens next" column and a restyled card for the valid and incomplete-link states. Token check, plain-link button and redirect unchanged. tsc, lint, 1141 unit tests and build pass
+- `[x]` Guardian consent (the 18+ step) removed on the owner's instruction, 2026-12-24: onboarding no longer asks for a date of birth or waits for consent; migration 0051 makes the DB gate inert (data kept); consent pages, panels, actions, service, types and tests deleted; privacy and terms copy updated. tsc, lint, 1129 unit tests and build pass
+- `[x]` T124 `supabase/tests/workflow-check.sql` rewritten for 0051 (sections 20, 30, 31, the problem, contest and retry assertions): students are never paused, no consent notifications. Ran against all 51 migrations on a throwaway local Postgres 17: ALL CHECKS PASSED (557)
+- `[ ]` Owner to confirm the privacy notice and terms (DPDP s.9, under-18s) with whoever advises on compliance before launch
+- `[x]` Onboarding built in the approved design (owner, 2026-12-24, v2, no consent screens): two-step progress bar, one card with the set-up form, error banner and icons on field errors, full-width selects, paper ground for flow pages. Save logic unchanged. tsc, lint, 1129 unit tests and build pass
+- `[x]` Privacy and terms built in the approved design (owner, 2026-12-24, v1): shared `LegalPage` with a sticky "On this page" box (anchor links) beside six numbered sections, box under the title on phones. Wording unchanged except "including your date of birth" removed from the terms. Placeholders and legal review still open. tsc, lint, 1129 unit tests, build pass
+
+## T122 — Audit fixes: P0 and P1 (owner approval 2026-12-24) — P0 — `[-]`
+**Spec:** `docs/audits/2026-12-24-student-ux-audit.md` (items 1–26; item 2 was fixed earlier in
+2d772b2). Owner decisions: an under-18 with no academy stays in the product and a Super Admin records
+the guardian's consent ("it is for all"); a timed test resumes after a reload with the time still
+running; AI feedback retries are capped at 3 per attempt; students with no academy keep the Sessions
+tab with an honest empty state; contest names keep reusing the problem-set leaderboard opt-in, with
+clearer wording.
+**Acceptance:** each approved item's fix as written in the audit; §7.0 look; no made-up numbers or
+contacts; AI never a selection verdict; student input survives failures; DB workflow check, unit
+tests, typecheck, lint and production build pass; renderable pages checked at desktop and 375px.
+**Status:**
+- `[x]` Group A — database, consent and safety (items 1, 12, 23, 24, 26): migrations 0048, 0049;
+  0047 seed now 240 questions (12 weeks); Super Admin records consent on `/admin/users/[id]`;
+  `getMyStreak` returns `null` on failure; plain error messages; consent gate on live meetings,
+  chat, GD and interview turns; "Contest questions left" on `/admin/practice`
+- `[x]` Group B — Home, Practice centre, weekly contest (items 6, 7, 8, 9, 11, 13, 14, 15, 18, 19,
+  25): primary button size; Home step order; honest stats; live contest card; contest answer saving,
+  finish confirm, focus and announcements; start progress; stacked ranking on phones; opt-in wording
+- `[x]` Group C — practice tasks and test runners (items 3, 4, 5, 17, 21, 22): right/wrong answers;
+  drafts on the device with Resume (time keeps running) and a leave-page guard; per-question bank
+  saves; bank heading, resume point and end card; time announcer; SDT/SRT label
+- `[x]` Group D — Sessions, Assessments, Progress for students with no academy (item 16)
+- `[x]` Group F — AI feedback retry (item 10): migration 0050, Try again (3 per attempt), failure
+  notification, "Still preparing" with Check again
+- `[x]` Group G — selected chip shown by border, tint, weight and a check icon (item 20)
+- `[x]` DB workflow check 604 passed; app 1,195 passed; typecheck, lint, production build clean
+- `[ ]` Checked as a real signed-in student, mentor and Super Admin against Supabase (hosted project
+  paused; 0045–0050 not applied)
+- `[ ]` Applied to the hosted database (`supabase/catchup/production_catchup_0005_0050.sql`)
+**Not yet (follow-ups):**
+- `components/consent/dob-form.tsx` still says "your academy can correct it"; should say "your
+  academy or the EliteCadet team". `app/(public)/privacy/page.tsx` should say the EliteCadet team
+  records consent for students with no academy (it also still has the grievance-officer
+  placeholders). `components/consent/consent-panel.tsx` copy says "Academy Admin".
+- Lecturette, GPE, diagnostic and mock interview/conference drafts use `sessionStorage` (survive a
+  reload, not a closed tab): pass the user id from those pages so they can use `localStorage`.
+- `hooks/use-countdown.ts` counts with `setTimeout`, so a background tab can run slow until a reload
+  corrects the clock from `startedAt`. The leave guard uses `window.confirm()`, not an in-app dialog.
+- Interview, diagnostic and GD feedback reads select only `status`, so they show no Try again yet;
+  widen those selects and the 0050 failure trigger. A dedicated `ai_feedback_failed` notification
+  kind; `types/ai.ts` `retry` field on the `unavailable` state.
+- Progress stat cards still show to students with no academy (`components/progress/progress-views.tsx`).
+- `components/auth/signup-form.tsx` wraps the chips in `role="radiogroup"` while the chips are
+  toggle buttons; inline chips elsewhere still use `rounded-pill` and `sm:min-h-0`.
+- Contest ranking wording says "score and rank"; it also shows time taken.
+
+## T121 — Weekly contest (owner request 2026-12-23) — P1 — `[-]`
+**Spec:** `specs.md` §8a.4j. A timed, ranked weekly OIR contest on top of the problem set.
+**Acceptance:** as in §8a.4j, plus: database checks for answer hiding, one attempt, the deadline,
+automatic weekly creation, ranking and the consent gate; unit tests for the timer and parsing;
+lint, typecheck and build pass.
+**Status:**
+- `[x]` `0047_weekly_contest.sql` and 60 original contest questions (3 weeks)
+- `[x]` Contest page, attempt page with timer, review after close; link from Practice
+- `[ ]` Checked as a real student against Supabase (hosted project paused; 0045–0047 not applied)
+**Not yet (follow-ups):** Super Admin scheduling (custom times, picking questions); badges.
+
+## T120 — Practice centre page (owner request 2026-12-23) — P1 — `[-]`
+Redesign `/student/practice` as one practice centre that answers "what do I practise now?" first.
+**Acceptance:** "Up next" step (the first unfinished self-paced bank) highlighted, the only filled
+button; journey %, practice streak and problems solved from real data; the five SSB days with a
+state (Done / Up next / In progress / Not started / Guides and tasks) and per-day progress; timed
+tests; today's problem, next problems to try and solved-by-level; each block fails on its own with a
+plain message; no horizontal overflow at 375px; §7.0 look (PageSection, white/grey, warm = "do this
+first" only); lint, typecheck, build and unit tests pass.
+**Status:**
+- `[x]` `components/practice/practice-centre.tsx` (data-free view), `lib/practice/centre.ts`
+  (helpers, 4 unit tests), page loads journey, streak, problem list and stats in parallel
+- `[x]` Checked in the browser with sample data: desktop 1440px, mobile 375px (no overflow), new
+  student, problem-set load failure
+- `[ ]` Checked as a real signed-in student against Supabase (the problem blocks need 0046 applied;
+  until then they show "We couldn't load the problem set" and the rest of the page works)
+
+## T114 — GTO Group Discussion with simulated participants — P1 — `[-]`
+PRD §11.3, §18.7; FR-GTO-03 (AI-simulated participants for solo GD practice, clearly labelled as
+simulated) and FR-GTO-02 (say what needs real practice).
+**Status:** built and tested offline:
+- `0033_group_discussion.sql`: a `gd` bank of 8 topics (editable in Practice Banks); discussions
+  of moderator, student and three simulated participants; the student makes 5 points; after each
+  one a `gd_turn` worker job writes one or two replies; if it gives up (or the student chooses
+  "Move on") the moderator moves the discussion on; the 5th point ends it and queues `gto-gd`
+  feedback on the student's points only, each with what was said just before; 6 discussions a day;
+  notification link; also fixes the mentor-review notification link for Lecturette and planning
+  feedback (`ai_feedback_link()`)
+- worker: `engine/discussion.ts` (fixed personas, JSON output, rejects coaching/assessing the
+  student, long replies, repeated speakers, banned claims); `gto-gd` rubric (relevance, substance,
+  building on others, moving the discussion forward, clarity)
+- app: `/student/practice/gto/gd` (topics, honest note on simulated participants and what needs a
+  real group, past discussions) and `/student/practice/gto/gd/[id]` ("Your point N of 5", the
+  others replying, Move on, feedback); mentors see a mentee's discussions and can review the
+  feedback; readiness maps `gto-gd` to GTO
+**Not yet:** voice; real multi-student discussions (P2, PRD §11.3).
+**Tests:** 387 database checks (26 new); 74 worker tests (12 new); 661 app tests (13 new).
+
+## T113 — Simple step-by-step interface — P0 — `[x]`
+Owner request (2026-10-20): "keep it step by step … understandable and simple", using
+trinetra.jambagrad.com as the reference for structure and look. AGENTS.md §7.0.
+**Acceptance:** each role has at most 5 top tabs (bottom bar on mobile); each role's Home is a short
+numbered list of what to do next; pages use the label → heading → sentence sections; multi-part
+tasks show "Step N of M"; no horizontal overflow at 375px; no feature lost in the merge.
+**Status:**
+- `[x]` shell: top tabs, "More" menu, mobile bottom bar, light header and wordmark; sidebar removed
+- `[x]` tokens and fonts in `.workspace-app`; `PageSection` / `BigStat`
+- `[x]` Student: Home (today's steps, `lib/student/today.ts`), Learn, Practice, Sessions, Me,
+  Resources (defence news moved here from the old dashboard)
+- `[x]` Student: every page has a label saying where it sits ("Me · Your plan", "Practice · Day 3");
+  `PageHeader` takes an `eyebrow`; `StepIndicator` ("Step N of M") in Lecturette and the GPE;
+  onboarding/diagnostic already "Step 1/2 of 2"; question tests already "Item N of M"
+- `[x]` Mentor: 5 tabs (Home, Mentees + Questions, Assessments + Review submissions, Sessions,
+  Content + Library); Home "Needs you today" (`lib/mentor/today.ts`: today's session, reviews,
+  students' questions, flagged students); `SectionLinks` row for the pages inside a tab; profile and
+  notifications in the header
+- `[x]` Academy Admin: 13 → 5 tabs (Home, People = Students/Batches/Mentors, Progress =
+  Performance/Assessments/Reports, Sessions, Content = Library/Documents); Home lists what needs
+  attention (existing `buildTasks`), five numbers, this week, trend; settings in the account menu;
+  the never-built "Activities" item dropped
+- `[x]` Super Admin: 8 → 4 tabs (Home, People = Users/Academies, Content = Library/Courses/Practice
+  banks/Requests, Analytics); Home lists requests to quote or start and lessons in review
+  (`lib/admin/today.ts`), platform numbers, newest accounts
+- `[x]` Public site and auth pages: `.site-public` re-pointed to the same tokens (green actions,
+  serif headings, mono labels, one accent); sign-in forms labelled; onboarding, forbidden and not
+  found wrapped in `.flow-page`; base radius 6px so buttons and inputs match
+**Tests:** `student-today.test.ts`, `mentor-today.test.ts`, `admin-today.test.ts`, `workspace-nav.test.ts`; runner tests assert the step labels.
+
+## T112 — GTO digital practice: Group Planning Exercise — P1 — `[-]`
+PRD §11.3, §18.7; FR-GTO-01 (digital planning exercises with structured feedback) and FR-GTO-02
+(hard rule: label what needs physical practice).
+**Status:** built and tested offline:
+- `0032_gto_planning.sql`: six original GPE scenarios (`gpe` bank, editable in Practice Banks); a
+  submitted plan is queued for AI feedback with the `gto-gpe` v1 rubric; notifications and the daily
+  cap extended from 0031's versions (database checks guard every notification kind and the cap)
+- worker rubric `gto-gpe`: problems spotted, priorities, people and resources, times and distances,
+  clarity; judged only against the scenario; never about personality; always points to practising
+  the group discussion and outdoor tasks with real people
+- `/student/practice/gto`: every GTO task labelled "Practise here", "Read and prepare" or "Physical
+  task", with what can be prepared here and what needs real practice; `/student/practice/gto/gpe`:
+  5 minutes reading, 10 minutes writing with the situation visible, then feedback; Day 3's Group
+  Planning module opens it; a "Timed practice with feedback" list on the Practice page
+- GPE feedback counts toward the GTO readiness dimension
+- the Lecturette runner now uses the existing `useCountdown` hook (one timer abstraction)
+**Next (FR-GTO-03):** Group Discussion / GPE discussion with AI-simulated participants, clearly
+labelled as simulated — a multi-turn worker job like the AI interview.
+**Tests:** 361 database checks; 62 worker tests; 635 app tests.
+
+## T111 — Lecturette practice — P1 — `[-]`
+PRD §0.3 (Phase 2: "Lecturette practice (preparation + speaking timers, topic bank)").
+**Status:** built and tested offline:
+- `0031_lecturette.sql`: 24 topics in three levels (editable in Practice Banks); a submitted
+  Lecturette is queued for AI feedback (rubric `lecturette` v1), shares the daily practice-feedback
+  cap and notifies the student
+- fixed while testing: 0031 had rebuilt the feedback-notification function from an older version and
+  dropped the interview and diagnostic notifications; restored, and a database check now guards all
+  four kinds
+- worker rubric: structure, substance, balance, clarity of the plan, use of the three minutes;
+  never comments on voice or accent; always recommends rehearsing aloud in front of people
+- `/student/practice/lecturette`: four chits (one easier, two medium, one harder) → 3-minute
+  preparation with notes → timed talk aloud (not recorded; warning at 30 s left; stops at 3:30) →
+  short recap → AI feedback at `/student/practice/lecturette/results/[id]` (mentors see and can
+  review it on the mentee page); Day 3's Lecturette module now opens it; counts toward
+  Communication in readiness
+**Tests:** 356 database checks; 61 worker tests; 630 app tests.
+
+## T110 — Mentor review of AI evaluations — P1 — `[-]`
+PRD §10.6, §12.12; specs.md §0.1 ("AI and mentor evaluations are both kept … the mentor's is marked
+final; the AI's is never silently overwritten").
+**Status:** built and tested offline:
+- `0030_ai_evaluation_reviews.sql`: one review per AI evaluation (agree / partly / disagree, a note,
+  per-dimension corrections with reasons), written only by the student's mentors through
+  `review_ai_evaluation`; the AI row is never changed; changes audited with the previous review;
+  the student is notified; readiness uses corrected ratings (as high confidence)
+- every AI evaluation read now includes its review (`EVAL_COLUMNS`); students see "Your mentor's
+  view" first and corrected ratings as "Mentor: X" beside the AI's; the review form on the mentor's
+  practice and interview pages
+**Tests:** 350 database checks; 624 app tests.
 
 T093 file materials · T094 video rooms · mentor override of AI evaluations · messaging and
 announcements · GTO digital practice · Lecturette · Mock SSB · voice capture · spaced repetition ·
@@ -1227,3 +1622,33 @@ If building more features conflicts with making the core workflow reliable:
 
 **Student Practice → AI Feedback → Improvement**, supported by
 **Mentor Guidance + Academy Visibility**.
+- `[x]` Mentor Home built in the approved design (owner, 2026-12-24, v1): numbered today steps (first one warm, one filled button), batches panel with three numbers and flagged list, "not on a batch yet" state. Step order and data unchanged. Other mentor pages (Mentees, Assessments, Sessions, Content) still to design and approve one at a time
+- `[x]` Mentees built in the approved design (owner, 2026-12-24, v1): ruled table on desktop, one card per mentee on a phone, same filters and data, open-question count on the Questions tab (new, from `listEscalations`). Remaining mentor pages: Assessments, Sessions, Content and the mentee, question and evaluation detail pages
+- `[x]` Assessments tab built in the approved design (owner, 2026-12-24, v1): Set assessments (ruled table, cards on a phone, one filled New assessment button) and Review submissions (status pills, ruled list, one filled Review button). Same data and filters. Remaining mentor pages: Sessions, Content, and the detail and form pages (mentee, question, evaluation, assessment new/detail)
+- `[x]` Mentor Sessions built in the approved design (owner, 2026-12-24, v1): day-grouped cards with date tile, rounded filter pills, Schedule session as the one filled button, My availability outlined. Remaining mentor pages: Content, and the detail and form pages (mentee, question, evaluation, assessment, session, live room, briefing, availability)
+- `[x]` Mentor Content tab built in the approved design (owner, 2026-12-24, v1): My content (ruled table, cards on a phone, one filled New content button) and Library (ruled rows), rounded category pills. Counts show as "(6)" as before. Remaining mentor pages are the detail and form pages: mentee, question, evaluation, assessment (new/detail), session (detail, room, briefing, new, availability), content (new, detail, templates, requests), profile, notifications
+- `[x]` Mentor mentee detail page built in the approved design (owner, 2026-12-24, v1): identity card, section links, Progress, Readiness, Practice, AI sessions and Assessments as white panels. Remaining mentor pages: question, evaluation, assessment (new/detail), session (detail, room, briefing, new, availability), content (new, detail, templates, requests), profile, notifications
+- `[x]` Mentor assessment pages built in the approved design (owner, 2026-12-24, v1): New assessment, Assessment detail (questions and submissions), Review a submission (answers, evaluation form, locked reviewed view). Remaining mentor pages: question, session (detail, room, briefing, new, availability), content (new, detail, templates, requests), library item, profile, notifications
+- `[x]` Mentor session pages built in the approved design (owner, 2026-12-25, v1): Schedule a session, Session detail (live-room panel, briefings, attendance, edit), My availability, Briefing. The live video room itself is not redesigned. Remaining mentor pages: question, content (new, detail, templates, requests), library item, profile, notifications, the live room
+- `[x]` Mentor content form pages built in the approved design (owner, 2026-12-25, v1): New content, Edit content (publish/archive, file, shared with), Starter templates, Content requests. Remaining mentor pages: question, library item, profile, notifications, the live room
+- `[x]` Mentor profile built in the approved design (owner, 2026-12-25, v1): name saves to the account; specialization and bio are labelled "saved on this device only" and start empty (the made-up default text is gone). Remaining mentor pages: question, library item, notifications, the live room
+- `[x]` Mentor notifications built in the approved design (owner, 2026-12-25, v1): opt-in `fieldManual` prop on the shared `NotificationsPage`; Student, Academy and Super Admin keep the old look until designed. Remaining mentor pages: question, library item, the live room
+- `[x]` Mentor questions page built in the approved design (owner, 2026-12-25, v1): tabs with waiting count, white question cards, restyled answer form. Remaining mentor pages: library item, the live room
+- `[x]` Mentor library item built in the approved design (owner, 2026-12-25, v1): opt-in `fieldManual` prop on the shared `LibraryItem`; Student and Academy unchanged. Remaining mentor page: the live room
+- `[x]` Academy Home built in the approved design (owner, 2026-12-25, v1): steps, six numbers, flagged list. Sessions/activity lists and score charts removed from Home (their own pages remain). Remaining: all other Academy pages and Super Admin
+- `[x]` Academy Students list built in the approved design (owner, 2026-12-25, v1). Remaining Academy: batches, batch detail, mentors, student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
+- `[x]` Academy Batches list built in the approved design (owner, 2026-12-25, v1). Remaining Academy: batch detail, mentors, student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
+- `[x]` Academy Mentors page built in the approved design (owner, 2026-12-25, v1). Remaining Academy: batch detail, student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
+- `[x]` Academy batch detail built in the approved design (owner, 2026-12-25, v1). Remaining Academy: student detail, Progress/Sessions/Content pages, settings, notifications; then Super Admin
+- `[x]` Academy student detail built in the approved design (owner, 2026-12-25, v1). Remaining Academy: Progress/Sessions/Content pages, settings, notifications; then Super Admin
+- `[x]` Academy Progress tab built in the approved design (owner, 2026-12-25, v1): Performance, Assessments, Reports. Remaining Academy: Sessions pages, Content pages, settings, notifications; then Super Admin
+- `[x]` Academy Sessions pages built in the approved design (owner, 2026-12-25, v1): list, schedule a meeting, session detail. Live room unchanged. Remaining Academy: Content pages, settings, notifications; then Super Admin
+- `[x]` Academy Content tab built in the approved design (owner, 2026-12-25, v1): Library, library item, Documents, document detail (Resources already redone). Remaining Academy: settings, notifications; then Super Admin
+- `[x]` Academy settings and notifications built in the approved design (owner, 2026-12-25, v1). The Academy workspace is now fully redone except the live video room; remaining: Super Admin, student notifications switch
+- `[x]` Super Admin Home built in the approved design (owner, 2026-12-25, v1). Remaining Super Admin: People (users, academies and details), Content (library, courses, practice banks, requests), Analytics, notifications
+- `[x]` Super Admin People tab built in the approved design (owner, 2026-12-25, v1): users, academies, user detail, academy detail. Remaining Super Admin: Content (library, courses, practice banks, requests), Analytics, notifications
+- `[x]` Super Admin Content tab built in the approved design (owner, 2026-12-25, v1): library, add/edit content, courses, course, lesson, practice banks, bank, requests. Remaining Super Admin: Analytics, notifications
+- `[x]` Super Admin Analytics and notifications built in the approved design (owner, 2026-12-25, v1). Every Super Admin page is now redone. Remaining: mentor live video room, student notifications switch
+- `[x]` Student notifications switched to the approved Field Manual look (one-line `fieldManual`). Remaining: mentor live video room
+- `[x]` Live video room (shared by mentor, academy, student) restyled in the approved look: page, session card, join/waiting/ended panels, chat/people panel. Stage, controls bar and LiveKit logic unchanged. Every page in the T123 redesign is now done
+- `[-]` Verified 2026-12-25: typecheck, lint, 1,129 unit tests and the production build pass; public pages checked in the browser (desktop and phone, no console errors). **Signed-in pages NOT verified against a real database** (hosted project paused); T123 stays open until someone clicks through each role on a live or local database

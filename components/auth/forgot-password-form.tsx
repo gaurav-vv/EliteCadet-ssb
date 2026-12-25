@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { CircleAlert, Info, MailCheck } from "lucide-react";
 import { Toast } from "@/components/academy/shared/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,14 +71,15 @@ export function ForgotPasswordForm({ reason }: { reason?: string }) {
   if (status === "sent") {
     return (
       <>
-        <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
-          <h1 className="text-xl font-semibold text-ink">Check your email</h1>
-          <p className="text-sm text-ink-secondary">
-            If an account exists for {email.trim()}, we&apos;ve sent a link to reset your password. The link works once and expires after an hour.
+        <div className="glass-regular flex flex-col items-start gap-3 px-5 py-8 sm:px-9 sm:py-10">
+          <MailCheck aria-hidden="true" className="size-9 text-brand-accent" />
+          <h1 className="text-[1.75rem] font-bold text-ink">Check your email</h1>
+          <p className="text-base leading-relaxed text-ink-secondary">
+            If an account exists for <strong className="text-ink">{email.trim()}</strong>, we&apos;ve sent a link to reset your password. The link works once and expires after an hour.
           </p>
           <LocalMailboxNote />
-          <Button asChild variant="outline" size="sm">
-            <Link href="/login">Back to login</Link>
+          <Button asChild variant="outline" className="mt-2">
+            <Link href="/login">Back to log in</Link>
           </Button>
         </div>
         {toast && <Toast message={RESET_SENT_TOAST} tone="success" onDismiss={() => setToast(false)} />}
@@ -86,21 +88,24 @@ export function ForgotPasswordForm({ reason }: { reason?: string }) {
   }
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-8 py-10">
-      <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-xl font-semibold text-ink">Reset your password</h1>
-        <p className="text-sm text-ink-secondary">Enter your email and we&apos;ll send you a reset link.</p>
+    <div className="glass-regular flex flex-col gap-6 px-5 py-8 sm:px-9 sm:py-10">
+      <div className="flex flex-col gap-1.5">
+        <p className="eyebrow">Forgot password</p>
+        <h2 className="text-[26px] font-bold text-ink sm:text-[30px]">Reset your password</h2>
+        <p className="text-[15px] text-ink-secondary">Enter your email and we&apos;ll send you a reset link.</p>
       </div>
 
       {reason && REASON_MESSAGES[reason] && status !== "error" && (
-        <Alert>
-          <AlertDescription>{REASON_MESSAGES[reason]}</AlertDescription>
+        <Alert className="border-[#c4d8cb] bg-[#eef4f0] text-brand-accent">
+          <Info aria-hidden="true" />
+          <AlertDescription className="font-semibold text-brand-accent">{REASON_MESSAGES[reason]}</AlertDescription>
         </Alert>
       )}
 
       {status === "error" && errorMessage && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{errorMessage}</AlertDescription>
+        <Alert variant="destructive" role="alert" className="border-[#f0b8b2] bg-[#fdecea]">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription className="font-semibold">{errorMessage}</AlertDescription>
         </Alert>
       )}
 
@@ -123,20 +128,20 @@ export function ForgotPasswordForm({ reason }: { reason?: string }) {
             disabled={status === "loading"}
           />
           {emailError && (
-            <p id="email-error" role="alert" className="text-[12px] text-danger">
+            <p id="email-error" role="alert" className="text-[12.5px] font-semibold text-danger">
               {emailError}
             </p>
           )}
         </div>
-        <Button type="submit" disabled={status === "loading"} aria-busy={status === "loading"}>
+        <Button type="submit" disabled={status === "loading"} aria-busy={status === "loading"} className="h-12 w-full text-base">
           {status === "loading" ? "Sending…" : "Send reset link"}
         </Button>
       </form>
 
       <p className="text-center text-sm text-ink-secondary">
         Remembered it?{" "}
-        <Link href="/login" className="text-brand-accent hover:underline">
-          Back to login
+        <Link href="/login" className="font-semibold text-brand-accent hover:underline">
+          Back to log in
         </Link>
       </p>
     </div>

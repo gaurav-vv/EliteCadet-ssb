@@ -36,6 +36,11 @@
   --status-warning-bg: rgba(255, 159, 10, 0.12);
   --status-danger: #ff3b30;
   --status-danger-bg: rgba(255, 59, 48, 0.12);
+  /* Text-grade status colours: the bright ones above fail 4.5:1 as text on
+     white, so status TEXT uses these; the bright ones stay for dots/fills (T063). */
+  --status-success-text: #167a35;
+  --status-warning-text: #8f5600;
+  --status-danger-text: #c0271b;
 
   /* Glass material tiers — never a fourth (§7.2) */
   --glass-thin-bg: rgba(255, 255, 255, 0.55);
@@ -139,6 +144,9 @@
   --color-warning-bg: var(--status-warning-bg);
   --color-danger: var(--status-danger);
   --color-danger-bg: var(--status-danger-bg);
+  --color-success-text: var(--status-success-text);
+  --color-warning-text: var(--status-warning-text);
+  --color-danger-text: var(--status-danger-text);
 
   --color-day2-tat: var(--day2-tat);
   --color-day2-wat: var(--day2-wat);
@@ -407,27 +415,46 @@
 }
 
 /*
- * Workspace design language: navy sidebar, white cards, indigo primary,
- * restrained gold. Introduced for Academy on 2026-09-24 and extended to every
- * signed-in workspace (Student, Mentor, Academy, Super Admin) on 2026-10-07 at
- * the user's request, matching their reference image (status.md, Decisions).
- * Scoped to the .workspace-app wrapper that WorkspaceLayout renders, so the
- * public site and auth pages keep the Glass UI v3 material. It re-points
+ * Workspace design language: white cards on a light page, one top menu.
+ * Introduced for Academy on 2026-09-24, extended to every signed-in workspace
+ * on 2026-10-07, restyled to the owner's reference site on 2026-10-20
+ * (status.md, Decisions).
+ * Scoped to the .workspace-app wrapper that WorkspaceLayout renders and, since
+ * 2026-10-20, the .site-public / .flow-page wrappers of the public site, auth
+ * pages and onboarding, so the whole product is one look. It re-points
  * existing tokens (surface, radius, materials): glass materials become solid
  * white hairline-bordered cards, so shared components match without
  * per-component changes. The --academy-* token names are historical.
  */
-.workspace-app {
-  --surface-base: #f5f6fb;
-  --hairline: #e4e7f1;
-  --radius-card: 16px;
-  --radius-panel: 20px;
-  --academy-navy: #0e1836;
-  --academy-navy-raised: #17244d;
-  --academy-navy-line: rgba(255, 255, 255, 0.1);
-  --academy-nav-fg: rgba(255, 255, 255, 0.72);
-  --academy-nav-fg-strong: #ffffff;
-  --academy-gold: #d4b15f;
+.workspace-app,
+.site-public,
+.flow-page {
+  /* 2026-10-20 (owner): simple, step-by-step look from the owner's reference
+     site — navy text on white, forest-green actions, serif headings, mono
+     section labels, alternating white/grey bands, a top menu (no sidebar). */
+  --ink: #0b2545;
+  --ink-secondary: #4a5a70;
+  --surface-base: #f8f9fa;
+  --hairline: #e3e8ef;
+  --brand-accent: #1b4d2e;
+  --brand-accent-2: #1b4d2e;
+  --brand-accent-fg: #ffffff;
+  --primary: var(--brand-accent);
+  --primary-foreground: #ffffff;
+  --ring: var(--brand-accent);
+  --accent: rgba(27, 77, 46, 0.06);
+  --accent-foreground: var(--brand-accent);
+  /* Orange marks "your next step" only; text in orange uses the darker shade (contrast). */
+  --accent-warm: #e46c0a;
+  --accent-warm-text: #a14b05;
+  --accent-warm-bg: #fdf1e6;
+  --radius: 6px;
+  --radius-control: 6px;
+  --radius-button: 6px;
+  --radius-card: 10px;
+  --radius-panel: 12px;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--ink);
   /* Text-grade status colours: the base status colours fail 4.5:1 as text on white */
   --academy-success-text: #167a35;
   --academy-warning-text: #8f5600;
@@ -440,24 +467,379 @@
   --academy-chart-ppdt: #3b82f6;
   background: var(--surface-base);
 }
+.workspace-app h1,
+.workspace-app h2,
+.site-public h1,
+.site-public h2,
+.flow-page h1,
+.flow-page h2 {
+  font-family: var(--font-serif), Georgia, serif;
+  letter-spacing: -0.01em;
+}
+/* Small uppercase section label above a heading ("TODAY", "YOUR PROGRESS"). */
+.workspace-app .eyebrow,
+.site-public .eyebrow,
+.flow-page .eyebrow {
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brand-accent);
+}
 .workspace-app .glass-thin,
 .workspace-app .glass-regular,
-.workspace-app .glass-thick {
+.workspace-app .glass-thick,
+.site-public .glass-thin,
+.site-public .glass-regular,
+.site-public .glass-thick,
+.flow-page .glass-thin,
+.flow-page .glass-regular,
+.flow-page .glass-thick {
   background: #ffffff;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border: 1px solid var(--hairline);
   box-shadow: var(--shadow-soft);
 }
+/* Selected filter chip (sign-up role, problem filters, leaderboard period):
+   must beat the solid-card border/background above, and differ by border,
+   tint and weight, not text colour alone (§7.0, §7.10, §7.12). */
+.workspace-app .filter-chip[data-active="true"],
+.site-public .filter-chip[data-active="true"],
+.flow-page .filter-chip[data-active="true"] {
+  border-color: var(--brand-accent);
+  background: rgba(27, 77, 46, 0.08);
+  color: var(--brand-accent);
+  font-weight: 600;
+}
 .workspace-app .glass-hover-lift:hover {
   border-color: color-mix(in srgb, var(--brand-accent) 35%, var(--hairline));
 }
 .workspace-app .row-hover-tint:hover {
-  background: rgba(74, 85, 232, 0.04);
+  background: rgba(27, 77, 46, 0.05);
+}
+.workspace-app .row-hover-tint[data-selected="true"] {
+  background: rgba(27, 77, 46, 0.08);
+}
+/* Problem set (T119): answer states must beat the solid-card border/background above (§7.12). */
+.workspace-app .problem-option[data-selected="true"] {
+  border-color: var(--brand-accent);
+}
+.workspace-app .problem-option[data-correct="true"] {
+  border-color: var(--status-success);
+  background: var(--status-success-bg);
+}
+.workspace-app .problem-option[data-incorrect="true"] {
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+}
+/* Practice centre (T120): label tones and the one tile hover used on the page. */
+.workspace-app .eyebrow[data-tone="warm"] {
+  color: var(--accent-warm-text);
+}
+.workspace-app .eyebrow[data-tone="muted"] {
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+.workspace-app .practice-tile {
+  transition:
+    border-color var(--motion-duration) var(--motion-easing),
+    box-shadow var(--motion-duration) var(--motion-easing);
+}
+.workspace-app .practice-tile:hover {
+  border-color: rgba(27, 77, 46, 0.35);
+  box-shadow: var(--shadow-sm);
+}
+.workspace-app .practice-tile[data-next="true"] {
+  border-color: var(--accent-warm);
+}
+.workspace-app .practice-tile .practice-tile-arrow {
+  transition: transform var(--motion-duration) var(--motion-easing);
+}
+.workspace-app .practice-tile:hover .practice-tile-arrow {
+  transform: translateX(2px);
+  color: var(--brand-accent);
+}
+/* Weekly contest (T121): the timer turns warm in the last 5 minutes (with "left" as text), and
+   the question map marks answered and current questions (also announced in each button's label). */
+.workspace-app .contest-timer {
+  color: var(--ink);
+  background: var(--surface-base);
+}
+.workspace-app .contest-timer[data-low="true"] {
+  color: var(--accent-warm-text);
+  background: var(--accent-warm-bg);
+}
+.workspace-app .contest-map-btn {
+  border-color: var(--hairline);
+  background: #ffffff;
+  color: var(--ink);
+}
+.workspace-app .contest-map-btn[data-answered="true"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+.workspace-app .contest-map-btn[data-current="true"] {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 1px;
+}
+/* Field Manual (T123, AGENTS.md §7.0): the warm paper look, opted into one approved page at a time.
+   A page's root renders <div className="field-manual">; the workspace around it picks the tokens up
+   via :has(), so the header, page ground and cards change together. Pages not yet approved are
+   untouched. When every page is approved, these move up into the base token block. */
+.workspace-app:has(.field-manual),
+.site-public:has(.field-manual),
+.flow-page:has(.field-manual) {
+  --surface-base: #f7f5ef;
+  --hairline: #e3dfd3;
+  --rule: #eeeae0;
+  --tint-selected: #eef4f0;
+}
+/* Landing page (T123): the same paper ground and warm hairline as the workspace pages. */
+.site-public:has(.field-manual) {
+  --site-bg-soft: #f7f5ef;
+  --site-line: #e3dfd3;
+  background: #f7f5ef;
+}
+/* Onboarding and other standalone flow pages (T123): the same paper ground. */
+.flow-page:has(.field-manual) {
+  background: #f7f5ef;
+}
+/* Account-type cards on the sign-up form (T123). Selected = 2px green border, tint and a filled check. */
+.role-card {
+  border: 1px solid var(--hairline);
+  background: #ffffff;
+}
+.role-card:hover {
+  border-color: color-mix(in srgb, var(--brand-accent) 35%, var(--hairline));
+}
+.role-card:focus-visible,
+.role-card:has(input:focus-visible) {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+.role-card[data-active="true"] {
+  border: 2px solid var(--brand-accent);
+  padding: calc(0.875rem - 1px);
+  background: var(--tint-selected, #eef4f0);
+}
+.role-card-icon {
+  background: var(--tint-selected, #eef4f0);
+}
+.role-card[data-active="true"] .role-card-icon {
+  background: #ffffff;
+}
+.role-card-dot {
+  border: 2px solid #c9c4b4;
+  background: #ffffff;
+}
+.role-card[data-active="true"] .role-card-dot {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+}
+.step-circle {
+  display: inline-flex;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1.5px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+}
+.step-circle[data-size="lg"] {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+.step-circle[data-size="sm"] {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.step-circle[data-tone="first"] {
+  border-color: var(--accent-warm);
+  background: var(--accent-warm);
+  color: #ffffff;
+}
+.step-circle[data-tone="done"] {
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: #ffffff;
+}
+.step-circle[data-tone="here"] {
+  border-color: var(--brand-accent);
+  color: var(--brand-accent);
+  box-shadow: 0 0 0 4px var(--tint-selected, #eef4f0);
+}
+.step-circle[data-tone="muted"] {
+  border-color: var(--hairline);
+  border-width: 2px;
+  color: var(--ink-secondary);
+}
+.do-first {
+  border: 1px solid var(--accent-warm);
+  border-radius: var(--radius-card);
+  background: var(--accent-warm-bg);
+}
+.field-manual .rule > * + * {
+  border-top: 1px solid var(--rule, var(--hairline));
+}
+/* Mentor lists (T123): the search box takes the 6px control radius of the approved design. */
+.field-manual [role="search"] label {
+  border-radius: 6px;
+}
+/* Session filter pills (T123): rounded, the active one filled green, as in the approved Sessions design.
+   Stateful look lives in CSS, not component utilities (AGENTS.md §7.12). */
+.field-manual nav[aria-label="Session filter"],
+.field-manual nav[aria-label="Content categories"] {
+  gap: 10px;
+}
+.field-manual nav[aria-label="Session filter"] a,
+.field-manual nav[aria-label="Content categories"] a {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.field-manual nav[aria-label="Session filter"] a[aria-current="page"],
+.field-manual nav[aria-label="Content categories"] a[aria-current="page"] {
+  background: var(--brand-accent);
+  border-color: var(--brand-accent);
+  color: #fff;
+}
+.field-manual nav[aria-label="Content categories"] a[aria-current="page"] span {
+  color: #fff;
+}
+.field-manual .label-muted {
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.field-manual .label-warm {
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-warm-text);
+}
+.field-manual .eyebrow {
+  letter-spacing: 0.14em;
+}
+/* Journey track (Home): a rail behind the five day nodes, vertical on phones, horizontal from md up. */
+.journey-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.journey-track::before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 30px;
+  bottom: 26px;
+  width: 2px;
+  background: var(--hairline);
+}
+.journey-track > li {
+  position: relative;
+  z-index: 1;
+}
+@media (min-width: 768px) {
+  .journey-track {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .journey-track::before {
+    top: 36px;
+    left: 10%;
+    right: 10%;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+  }
+}
+.journey-meter {
+  height: 6px;
+  width: 100%;
+  max-width: 140px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--rule, var(--hairline));
+}
+.journey-meter > i {
+  display: block;
+  height: 100%;
+  background: var(--brand-accent);
+}
+/* Readiness state words: a dot plus the words, never colour alone. */
+.state-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.state-tag::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.state-tag[data-state="strong"] {
+  color: var(--status-success-text);
+}
+.state-tag[data-state="improving"] {
+  color: var(--brand-accent);
+}
+.state-tag[data-state="needs_attention"] {
+  color: var(--status-warning-text);
+}
+.state-tag[data-state="not_enough_evidence"] {
+  font-weight: 400;
+}
+.state-tag[data-state="not_enough_evidence"]::before {
+  background: transparent;
+  border: 1.5px solid var(--ink-secondary);
+}
+.progress-warm {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f0dcc6;
+}
+.progress-warm > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--brand-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-app .practice-tile:hover .practice-tile-arrow {
+    transform: none;
+  }
 }
 
 .academy-tint {
-  background: rgba(74, 85, 232, 0.1);
+  background: rgba(27, 77, 46, 0.08);
   color: var(--brand-accent);
 }
 .academy-tint[data-tone="success"] {
@@ -491,33 +873,6 @@
 }
 .academy-progress-fill[data-tone="danger"] {
   background: var(--status-danger);
-}
-
-.workspace-sidebar {
-  background: var(--academy-navy);
-  color: var(--academy-nav-fg);
-}
-.workspace-nav-item {
-  transition:
-    background var(--motion-duration) var(--motion-easing),
-    color var(--motion-duration) var(--motion-easing);
-}
-.workspace-nav-item[data-active="true"] {
-  background: var(--brand-accent);
-  color: var(--academy-nav-fg-strong);
-  box-shadow: var(--shadow-glow-accent);
-}
-.workspace-nav-item[data-active="false"][data-disabled="false"]:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--academy-nav-fg-strong);
-}
-.workspace-nav-item[data-disabled="true"] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.workspace-sidebar :focus-visible {
-  outline: 2px solid var(--academy-gold);
-  outline-offset: 2px;
 }
 
 /* Ambient background wash (§2 / §7.1) — one persistent instance in the root
@@ -565,7 +920,11 @@
  */
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand-accent);
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground;
@@ -584,20 +943,25 @@
  * the reference: dark navy text/buttons, restrained blue, green and gold
  * heading accents, pale blue / warm neutral panels, small radii.
  */
+/* 2026-10-20: re-pointed to the one product look (AGENTS.md §7.0): navy text,
+   forest-green actions and a single accent; the three heading accents are now
+   the same green. Token names kept so the page code is unchanged. */
 .site-public {
-  --site-navy: #0b1a38;
-  --site-navy-hover: #172a52;
-  --site-text: #1f2b40;
-  --site-muted: #5f6f87;
-  --site-line: #e3e7ee;
+  --site-navy: #0b2545;
+  --site-navy-hover: #163a63;
+  --site-action: #1b4d2e;
+  --site-action-hover: #143b23;
+  --site-text: #0b2545;
+  --site-muted: #4a5a70;
+  --site-line: #e3e8ef;
   --site-bg: #ffffff;
-  --site-bg-soft: #f9fafc;
-  --site-card: #f2f6fa;
-  --site-panel-blue: #e8f1fc;
-  --site-panel-warm: #f6ede3;
-  --site-accent-blue: #0b62e6;
-  --site-accent-green: #05704b;
-  --site-accent-gold: #a8762a;
+  --site-bg-soft: #f8f9fa;
+  --site-card: #f8f9fa;
+  --site-panel-blue: #f1f5f2;
+  --site-panel-warm: #f8f9fa;
+  --site-accent-blue: #1b4d2e;
+  --site-accent-green: #1b4d2e;
+  --site-accent-gold: #1b4d2e;
   --site-danger: #c0271b;
   --site-radius-sm: 6px;
   --site-radius-md: 10px;
@@ -628,11 +992,11 @@
   outline-offset: 2px;
 }
 .site-btn-primary {
-  background: var(--site-navy);
+  background: var(--site-action);
   color: #ffffff;
 }
 .site-btn-primary:hover {
-  background: var(--site-navy-hover);
+  background: var(--site-action-hover);
 }
 .site-btn-secondary {
   background: #ffffff;
@@ -640,7 +1004,7 @@
   color: var(--site-navy);
 }
 .site-btn-secondary:hover {
-  border-color: var(--site-navy);
+  border-color: var(--site-action);
 }
 .site-btn-sm {
   min-height: 40px;
@@ -658,22 +1022,23 @@
 }
 
 .site-eyebrow {
-  font-size: 0.8125rem;
+  font-family: var(--font-label), ui-monospace, monospace;
+  font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--site-muted);
+  color: var(--site-action);
 }
 
 /* Hero photo fades into the page on wide screens, as in the reference. */
 .site-hero-fade {
-  background: linear-gradient(90deg, var(--site-bg-soft) 0%, rgba(249, 250, 252, 0.7) 12%, rgba(249, 250, 252, 0) 30%);
+  background: linear-gradient(90deg, var(--site-bg-soft) 0%, rgba(248, 249, 250, 0.7) 12%, rgba(248, 249, 250, 0) 30%);
 }
 .site-panel-fade-blue {
-  background: linear-gradient(90deg, var(--site-panel-blue) 0%, rgba(232, 241, 252, 0) 35%);
+  background: linear-gradient(90deg, var(--site-panel-blue) 0%, rgba(241, 245, 242, 0) 35%);
 }
 .site-panel-fade-warm {
-  background: linear-gradient(90deg, var(--site-panel-warm) 0%, rgba(246, 237, 227, 0) 40%);
+  background: linear-gradient(90deg, var(--site-panel-warm) 0%, rgba(248, 249, 250, 0) 40%);
 }
 
 .site-input {

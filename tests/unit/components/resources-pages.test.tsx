@@ -18,10 +18,10 @@ const main = async (params: Record<string, string> = {}) => render(await Resourc
 const hrefs = (root: HTMLElement) => within(root).getAllByRole("link").map((l) => l.getAttribute("href"));
 
 describe("/student/resources", () => {
-  it("opens with search, then the category tabs — no banner, no second heading row — then Featured", async () => {
+  it("opens with its heading, then search, then the category tabs — no banner — then Featured", async () => {
     const { container } = await main();
-    // The "Resources" h1 is in the workspace header on this page (workspace-header.test.tsx).
-    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    // One "Resources" h1 at the top of the page (the simple header has no search or title).
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Resources"]);
     const search = screen.getByRole("search", { name: "Search resources" });
     const tabs = screen.getByRole("navigation", { name: "Resource categories" });
     const featured = screen.getByRole("region", { name: "Featured Resources" });

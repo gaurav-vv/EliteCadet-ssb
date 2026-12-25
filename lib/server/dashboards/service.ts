@@ -13,9 +13,11 @@ import { countStartingWithin, isIstToday, isPendingReview, monthlyAverages, scor
 import { attentionReason, averagePct, categoryAverages, sortAttention, summarize } from "@/lib/server/progress/compute";
 import { getMyJourneyProgress } from "@/lib/server/practice/journey-progress";
 import { getMyStreak } from "@/lib/server/practice/service";
+import { getCurrentContest } from "@/lib/server/contests/service";
+import { getMyProblemStats } from "@/lib/server/problems/service";
 import { getMyReadiness } from "@/lib/server/readiness/service";
 import { getMyDiagnosticOverview } from "@/lib/server/diagnostic/service";
-import { buildRoadmap } from "@/lib/server/roadmap/compute";
+import { buildRoadmap, daysUntil } from "@/lib/server/roadmap/compute";
 import { getMyPreferences } from "@/lib/server/student/preferences";
 import { getAcademyPerformance, getMyProgress, PROGRESS_SUMMARY_COLUMNS, toScorePoint } from "@/lib/server/progress/service";
 import { getAcademySessions, getMySessions, getMyStudentSessions } from "@/lib/server/sessions/service";
@@ -38,8 +40,27 @@ export async function getStudentDashboard(nowIso: string): Promise<ServiceResult
   // (its recommendations use them), instead of being fetched again inside it.
   const assessmentsRequest = getStudentAssessments();
   const sessionsRequest = getMyStudentSessions("upcoming", nowIso);
-  const [progress, sessions, assessments, journey, streakDays, readiness, preferences, diagnostic] = await Promise.all([getMyProgress(nowIso, { assessments: assessmentsRequest, sessions: sessionsRequest }), sessionsRequest, assessmentsRequest, getMyJourneyProgress(), getMyStreak(nowIso), getMyReadiness(nowIso), getMyPreferences(), getMyDiagnosticOverview(nowIso)]);
+  const hasAcademy = Boolean(me.profile.academyId);
+  // Students with no academy see problems solved instead of mentor reviews (audit item 15),
+  // so only they pay for that read.
+  const [progress, sessions, assessments, journey, streakDays, readiness, preferences, diagnostic, contest, problemStats] = await Promise.all([
+    getMyProgress(nowIso, { assessments: assessmentsRequest, sessions: sessionsRequest }),
+    sessionsRequest,
+    assessmentsRequest,
+    getMyJourneyProgress(),
+    getMyStreak(nowIso),
+    getMyReadiness(nowIso),
+    getMyPreferences(),
+    getMyDiagnosticOverview(nowIso),
+    getCurrentContest(),
+    hasAcademy ? null : getMyProblemStats(),
+  ]);
   if (!progress.ok || !progress.data) return progress as ServiceResult<never>;
+  const solved = problemStats?.ok && problemStats.data ? problemStats.data.solved : null;
+  const roadmap =
+    preferences.ok && preferences.data && diagnostic.ok && diagnostic.data
+      ? buildRoadmap({ preferences: preferences.data, diagnostic: diagnostic.data, readiness: readiness.ok ? (readiness.data ?? null) : null, recommendations: progress.data.recommendations, mission: journey.ok && journey.data ? journey.data.mission : null, nowIso })
+      : null;
 
   const activity: ActivityEntry[] = [];
   for (const a of assessments.data ?? []) {
@@ -62,13 +83,20 @@ export async function getStudentDashboard(nowIso: string): Promise<ServiceResult
       recentActivity: activity.sort((a, b) => b.at.localeCompare(a.at)).slice(0, ACTIVITY_LIMIT),
       // A failed journey read hides the mission card rather than failing the dashboard.
       mission: journey.ok && journey.data ? journey.data.mission : null,
-      streakDays,
+      // null means the streak couldn't be loaded (never shown as 0).
+      streakDays: typeof streakDays === "number" ? streakDays : null,
       readiness: readiness.ok && readiness.data ? readiness.data : null,
+      // Any of these failing means Today's steps may be missing something.
+      stepsIncomplete: !assessments.ok || !sessions.ok || !journey.ok || !preferences.ok || !preferences.data || !diagnostic.ok || !diagnostic.data || !contest.ok,
+      hasAcademy,
+      problemsSolved: solved ? solved.easy + solved.medium + solved.hard : null,
+      contest: contest.ok ? (contest.data ?? null) : null,
       // The roadmap's Daily Mission; empty if its inputs couldn't be loaded.
-      today:
-        preferences.ok && preferences.data && diagnostic.ok && diagnostic.data
-          ? buildRoadmap({ preferences: preferences.data, diagnostic: diagnostic.data, readiness: readiness.ok ? (readiness.data ?? null) : null, recommendations: progress.data.recommendations, mission: journey.ok && journey.data ? journey.data.mission : null, nowIso }).today
-          : [],
+      today: roadmap?.today ?? [],
+      targetSsbDate: preferences.ok && preferences.data ? (preferences.data.targetSsbDate ?? null) : null,
+      daysToTarget: preferences.ok && preferences.data ? daysUntil(preferences.data.targetSsbDate ?? null, nowIso) : null,
+      journeyDays: journey.ok && journey.data ? journey.data.days : null,
+      focus: roadmap?.focus[0] ?? null,
     },
   };
 }

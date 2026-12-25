@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { createItemAction, updateItemAction } from "@/lib/actions/practice";
 import type { AdminPracticeItem, PracticeItemInput, PracticeItemKind } from "@/types/practice";
+import { safeAction } from "@/lib/utils/safe-action";
 
 type Errors = Partial<Record<keyof PracticeItemInput, string>>;
 
@@ -29,7 +30,7 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
       {hint && <p id={`${id}-hint`} className="text-[12px] text-ink-secondary">{hint}</p>}
       {children}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-[13px] text-danger">
+        <p id={`${id}-error`} role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}
@@ -56,7 +57,7 @@ export function PracticeItemForm({ slug, kind, item, onDone }: { slug: string; k
     e.preventDefault();
     setPending(true);
     setMessage(null);
-    const result = item ? await updateItemAction(slug, item.id, values) : await createItemAction(slug, values);
+    const result = await safeAction(item ? updateItemAction(slug, item.id, values) : createItemAction(slug, values));
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
@@ -104,7 +105,7 @@ export function PracticeItemForm({ slug, kind, item, onDone }: { slug: string; k
           </Button>
         )}
         {message && (
-          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger"}>
+          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>
             {message.text}
           </p>
         )}

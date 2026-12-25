@@ -1,5 +1,10 @@
 # Migration readiness: hosted project `ibdlhzdrchcggmtnwbyj`
 
+> **Renumbered on merge (2026-12-25).** These five migrations were `0034`–`0038` on the `gaurav-vv/main` side. The redesign branch
+> already used `0034`–`0051` for different migrations, so they are now `0052`–`0056` (same SQL, same order; none of the
+> other migrations touch the same objects). If a database already ran them under the old numbers, see `docs/MIGRATION_CHECKLIST.md`.
+
+
 Checked 2026-10-30. Nothing was run against the hosted database except read-only REST and Auth reads.
 
 ## Correction to earlier notes
@@ -12,7 +17,7 @@ database. **That was an assumption, not a finding.** What is actually known is b
 - `origin/main` already contains migrations `0001`-`0033`, byte-identical to this branch
   (`git diff origin/main HEAD -- supabase/` is empty). There are no duplicate or missing version numbers
   (`tests/unit/lib/migrations-layout.test.ts` enforces it), and the duplicate `0022` was renumbered to `0026`.
-- The performance work described above added **no new migration**. (Migration `0034`, added later for
+- The performance work described above added **no new migration**. (Migration `0052`, added later for
   independent-mentor student assignments, is covered in its own section below.)
 
 ## On the hosted database (probed through its REST API, read-only)
@@ -73,11 +78,11 @@ select version from supabase_migrations.schema_migrations order by version;
 6. Re-run the probe (`node tests/performance/scripts/` is local-only; use the queries above) and the
    staging plan's smoke run.
 
-## Migration 0034: independent-mentor student assignments (new, NOT applied to the hosted project)
+## Migration 0052: independent-mentor student assignments (new, NOT applied to the hosted project)
 
-`supabase/migrations/0034_mentor_students.sql` is additive and forward-only. It was applied and tested **only
+`supabase/migrations/0052_mentor_students.sql` is additive and forward-only. It was applied and tested **only
 on the local Supabase stack**. The hosted project is past `0004`, so the catch-up file does **not** apply to
-it: run `0034` on its own, once, after `0033` is in place.
+it: run `0052` on its own, once, after `0051` is in place.
 
 What it adds: table `mentor_students` (a super admin assigns students to an independent mentor), view
 `assigned_students`, functions `is_assigned_mentee` and `cleanup_independent_assignments`, two triggers, and
@@ -104,12 +109,12 @@ stay batch-only.
    touch any other data, but restore `is_my_mentee` to its `0014` body first.
 
 If the hosted project were ever rebuilt from scratch at `0004`, `supabase/catchup/production_catchup_0005_0038.sql`
-(regenerated with `bash supabase/catchup/build.sh`) includes `0034`.
+(regenerated with `bash supabase/catchup/build.sh`) includes `0052`.
 
-## Migration 0035: academy admin notifications (new, NOT applied to the hosted project)
+## Migration 0053: academy admin notifications (new, NOT applied to the hosted project)
 
-`supabase/migrations/0035_academy_notifications.sql` is additive and forward-only, applied and tested **only on
-the local Supabase stack**. Run it on its own, once, after `0034` (the catch-up file is not for this project).
+`supabase/migrations/0053_academy_notifications.sql` is additive and forward-only, applied and tested **only on
+the local Supabase stack**. Run it on its own, once, after `0052` (the catch-up file is not for this project).
 
 It adds one enum value (`notification_kind` gets `invite_accepted`) and two triggers that write ordinary rows to
 `public.notifications` for the **active admins of the academy concerned only**: a mentor or student of the academy
@@ -126,9 +131,9 @@ column, policy or function is changed. Existing notifications and the students' 
 5. **Rollback:** the commented block at the top of the migration file (drop the two triggers and functions).
    A Postgres enum value cannot be dropped; the unused value is harmless.
 
-## Migration 0036: student_progress in one pass (new, NOT applied to the hosted project)
+## Migration 0054: student_progress in one pass (new, NOT applied to the hosted project)
 
-`supabase/migrations/0036_student_progress_single_pass.sql` replaces **one view definition**
+`supabase/migrations/0054_student_progress_single_pass.sql` replaces **one view definition**
 (`public.student_progress`): same columns, names, types, order, `security_invoker` setting and rows for every
 caller; it only changes how the numbers are computed (one grouped pass per table instead of eight correlated
 subqueries per student). No table, policy, function or data changes. Applied and tested **only locally**.
@@ -146,9 +151,9 @@ academy admin, a mentor and a student was identical before and after.
    same query faster). The application change that pages through results (`lib/supabase/read-all.ts`) is independent.
 5. **Rollback:** the commented block at the top of the migration file restores the previous definition.
 
-## Migration 0037: academy performance functions (new, NOT applied to the hosted project)
+## Migration 0055: academy performance functions (new, NOT applied to the hosted project)
 
-`supabase/migrations/0037_academy_performance_functions.sql` **adds two read-only functions**,
+`supabase/migrations/0055_academy_performance_functions.sql` **adds two read-only functions**,
 `academy_progress_rows()` and `academy_score_points()`. No table, view, policy or data changes; the views and every
 policy stay as they are. The academy dashboard and performance pages call them so the caller's access is checked
 once instead of on every row.
@@ -167,9 +172,9 @@ once instead of on every row.
    (same rows, slower) until the migration is applied.
 5. **Rollback:** the commented `drop function` lines at the top of the migration file.
 
-## Migration 0038: student performance functions (new, NOT applied to the hosted project)
+## Migration 0056: student performance functions (new, NOT applied to the hosted project)
 
-`supabase/migrations/0038_student_performance_functions.sql` **adds four read-only functions**: `my_progress_summary()`,
+`supabase/migrations/0056_student_performance_functions.sql` **adds four read-only functions**: `my_progress_summary()`,
 `my_score_points()`, `my_assessments()` and `my_sessions(filter, now)`. No table, view, policy or data changes. The
 student Dashboard, Progress, Roadmap, Assessments and Sessions pages call them, so a student's access is checked once
 instead of once per row, and assessments + attempt + feedback (and sessions + host name) come back in one request instead of two.

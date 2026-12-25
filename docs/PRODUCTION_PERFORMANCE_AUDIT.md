@@ -74,7 +74,7 @@ Counts below are from reading the code unless marked Measured.
 Data: one academy of 300 students, 12 batches, 8 mentors, 72 assessments, 1,800 attempts, 1,435 reviewed scores,
 120 sessions, 2,400 attendance rows (`npm run perf:seed-dashboards`). Local only.
 
-### 1. `student_progress` was O(students x subqueries)  (fixed, migration 0036)
+### 1. `student_progress` was O(students x subqueries)  (fixed, migration 0054)
 
 | | Before | After |
 |---|---:|---:|

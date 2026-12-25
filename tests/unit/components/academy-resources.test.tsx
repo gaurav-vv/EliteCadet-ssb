@@ -15,6 +15,7 @@ import AcademyReadingPage from "@/app/academy/resources/reading/page";
 import { GET as academyDownload } from "@/app/academy/resources/downloads/[slug]/route";
 import { GET as studentDownload } from "@/app/student/resources/downloads/[slug]/route";
 import StudentResourcesPage from "@/app/student/resources/page";
+import { CONTENT_LINKS } from "@/lib/academy/sections";
 import { ACADEMY_NAVIGATION } from "@/lib/academy/navigation";
 import { roleForPath } from "@/lib/auth/redirect";
 import { getResource } from "@/lib/api/resources";
@@ -36,12 +37,10 @@ describe("where the academy section lives", () => {
     expect(resourcesBase()).toBe("/student/resources");
   });
 
-  it("adds Resources to the academy sidebar, next to the existing Library", () => {
-    const labels = ACADEMY_NAVIGATION.map((i) => i.label);
-    expect(labels).toContain("Resources");
-    expect(labels).toContain("Library");
-    expect(labels.indexOf("Resources")).toBe(labels.indexOf("Library") - 1);
-    expect(ACADEMY_NAVIGATION.find((i) => i.label === "Resources")).toMatchObject({ href: "/academy/resources", availability: "available" });
+  it("puts Resources under the Content tab, next to the Library", () => {
+    const content = ACADEMY_NAVIGATION.find((i) => i.href === "/academy/library");
+    expect(content?.match).toContain("/academy/resources");
+    expect(CONTENT_LINKS.map((l) => l.href)).toEqual(expect.arrayContaining(["/academy/library", "/academy/resources"]));
   });
 
   it("is protected like the rest of /academy: only an academy admin may open it", () => {

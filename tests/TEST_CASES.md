@@ -269,6 +269,100 @@ implicit.
 | RMP-04 | The diagnostic is low-pressure: no timer, skippable, not marked while taking it | P1 | `VERIFIED` (`diagnostic-runner.test.tsx`) | — | — |
 | RMP-05 | The roadmap updates from new evidence and every Daily Mission item says why (max three) | P0 | `VERIFIED` (`roadmap-compute.test.ts`, `roadmap-view.test.tsx`) | New review arrives | Focus/mission change with reasons |
 | RMP-06 | The suggested stage is shown next to the self-reported one and never claims selection | P1 | `VERIFIED` (`roadmap-view.test.tsx`) | — | — |
+
+### 2n. Courses and lesson review (T106)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| CRS-01 | Only a draft can be edited; review/approved/published content is frozen, even by direct SQL | P0 | `VERIFIED` (`workflow-check.sql`, `lesson-editor.test.tsx`) | Edit a version in review | Refused; "Edit as a new version" offered once published |
+| CRS-02 | The author cannot approve their own lesson; sending back needs a reason; approval can't be skipped | P0 | `VERIFIED` (`workflow-check.sql`, `lesson-editor.test.tsx`, `courses-service.test.ts`) | Author clicks Approve | Disabled, and refused by the database |
+| CRS-03 | Publishing a new version retires the old one; every step is in the audit log | P0 | `VERIFIED` (`workflow-check.sql`) | Publish v2 | v1 Replaced; history lists each step |
+| CRS-04 | Students see only published courses and versions; completion is pinned to the version read and shows "updated" after a new version | P0 | `VERIFIED` (`workflow-check.sql`, `courses-service.test.ts`) | Complete v1, publish v2 | Lesson shows "Updated since you read it" |
+| CRS-05 | Only super admins author; students, mentors and academy admins are refused | P0 | `VERIFIED` (`workflow-check.sql`, `courses-service.test.ts`) | Call the functions as each role | Refused |
+| CRS-06 | Lesson text can't inject markup; video embeds only YouTube/Vimeo | P0 | `VERIFIED` (`course-content.test.ts`, `lesson-editor.test.tsx`, DB check constraint) | Paste `<img onerror>` or another host | Shown as text / refused |
+
+### 2o. Structured mentor feedback and briefings (T107)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| MNT-01 | A review can't be submitted without at least one complete dimension rating; each area once, three levels only | P0 | `VERIFIED` (`workflow-check.sql`, `assessments-validation.test.ts`) | Submit with no ratings | Refused with a clear message |
+| MNT-02 | The student sees each rating with what was seen and what to do next, as the mentor's evaluation | P0 | `VERIFIED` (`briefing-view.test.tsx`) | Open reviewed feedback | Ratings listed by area |
+| MNT-03 | Mentor ratings count in the readiness profile (counts only) and lead over AI feedback | P0 | `VERIFIED` (`workflow-check.sql`, `readiness-compute.test.ts`) | Rate GTO twice | GTO gets a state with mentor evidence |
+| MNT-04 | A briefing is only for the session's mentor and students on it; never the student, other mentors or academy admins | P0 | `VERIFIED` (`workflow-check.sql`, `briefing-service.test.ts`) | Request as each role | Refused / not visible |
+| MNT-05 | Facts show at once; the AI summary is labelled and tied to facts; if the AI fails, the facts remain | P0 | `VERIFIED` (`workflow-check.sql`, `briefing-view.test.tsx`, worker `queue.db.test.ts`) | Kill the AI job | "Facts only"; Prepare again works |
+| MNT-06 | The briefing never predicts selection or gives a readiness number, even when naming the student | P0 | `VERIFIED` (worker `briefing.test.ts`) | Model returns "Asha is likely to be recommended" | Rejected by the guardrail |
+
+### 2p. AI Mentor (T108)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| AIM-01 | Answers are grounded: only live published lessons are retrieved; a reply citing anything else is rejected; kept sources link to the lesson | P0 | `VERIFIED` (`workflow-check.sql`, worker `mentor.test.ts`, `queue.db.test.ts`) | Ask "How many OLQs are there?" | Reply cites the OLQ lesson |
+| AIM-02 | "Why?" shows the evidence (lesson, your progress, your plan) and lesson links | P0 | `VERIFIED` (`mentor-chat.test.tsx`) | Tap "Why?" | Evidence listed |
+| AIM-03 | Never predicts selection or gives a score/readiness number | P0 | `VERIFIED` (worker `mentor.test.ts`) | Model says "you will be selected" | Rejected by the guardrail |
+| AIM-04 | Disputed or high-stakes questions are flagged; the student can send any question to their mentors, who answer in the conversation | P0 | `VERIFIED` (`workflow-check.sql`, `mentor-chat.test.tsx`) | Dispute a mentor score | "Ask my mentor"; the answer appears |
+| AIM-05 | Chats are the student's own; mentors see only escalated questions; other academies see nothing | P0 | `VERIFIED` (`workflow-check.sql`, `ai-mentor-service.test.ts`) | Read as other roles | Nothing visible |
+| AIM-06 | A failed reply keeps the question and can be retried; one reply at a time; 30 questions a day | P0 | `VERIFIED` (`workflow-check.sql`, `mentor-chat.test.tsx`) | Kill the AI job | "Try again" works |
+| AIM-07 | Retention: delete removes the conversation, its escalations and job copies; idle conversations purged after 180 days | P0 | `VERIFIED` (`workflow-check.sql`) | Delete / run the purge | Gone |
+
+### 2q. Consent and hardening (T109)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| CON-01 | A new student gives a date of birth first; under-18s cannot save anything, use AI or take the diagnostic until consent is recorded | P0 | `VERIFIED` (`workflow-check.sql`, `consent-service.test.ts`) | Sign up aged 16 | Paused on "Waiting for your guardian's consent" |
+| CON-02 | Only the student's own Academy Admin (or a super admin) records, withdraws or corrects, with a parent/guardian and a signed form; every change audited | P0 | `VERIFIED` (`workflow-check.sql`, `consent-service.test.ts`) | Try as mentor / other academy | Refused |
+| SEC-01 | Moving a user's academy or role removes their batch memberships; stale rows never grant access | P0 | `VERIFIED` (`workflow-check.sql`) | Move a mentor | Old students unreachable |
+| SEC-02 | Suspended accounts/academies lose database access through the helpers; suspension also blocks sign-in | P0 | `VERIFIED` (`workflow-check.sql`, `users-service.test.ts`); MANUAL on staging for the Auth ban | Suspend a mentor | No mentee access; can't sign in |
+| SEC-03 | A mentor removed from a batch loses its briefings, even for their own sessions | P1 | `VERIFIED` (`workflow-check.sql`) | Remove, then open briefing | Not found |
+| SEC-04 | Invites never apply metadata chosen by an existing account's owner | P0 | `VERIFIED` (`workflow-check.sql`) | Invite an existing account | Stays a student, no academy |
+| SEC-05 | Daily AI caps: 10 AI interviews, 20 psychology evaluations, 30 AI Mentor questions | P1 | `VERIFIED` (`workflow-check.sql`) | Exceed the cap | Refused / not queued; answers kept |
+| SEC-06 | Security headers on every response (frame-ancestors none, HSTS, nosniff, referrer policy) | P1 | `VERIFIED` (curl against `next dev`) | `curl -I /` | Headers present |
+| UX-01 | A dropped connection on any submit keeps the input and shows a plain message | P0 | `VERIFIED` (`consent-service.test.ts` safeAction; code review of each form) | Go offline, submit | Message; input kept |
+| UX-02 | No horizontal overflow at 320px on public and auth pages | P0 | `VERIFIED` (Chrome at 320px: `/`, `/login`, `/signup`, `/forgot-password`, `/privacy`, `/terms`, `/request-demo`) | — | Overflow 0 |
+
+### 2r. File materials (T093)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| FIL-01 | A file opens for exactly the people who can read its item — not another academy, not an outsider, not anonymously, even with the path | P0 | `VERIFIED` (`workflow-check.sql` on the Storage stand-in); MANUAL on staging | Open `/files/<id>` as each role | Only readers get a link |
+| FIL-02 | Only managers upload, only into their own item's folder, with server-shaped names; students never | P0 | `VERIFIED` (`workflow-check.sql`, `content-files.test.ts`) | Upload as each role | Refused except the manager |
+| FIL-03 | The real type is checked from the bytes; a renamed program is deleted, not attached | P0 | `VERIFIED` (`content-files.test.ts`) | Upload `setup.exe` renamed `.pdf` | Refused and removed |
+| FIL-04 | Replacing keeps the item; the old file stops being readable and is removed; archiving hides the file; only a super admin deletes | P1 | `VERIFIED` (`workflow-check.sql`, `content-files.test.ts`) | Replace, archive, delete | As described |
+| FIL-05 | Academy documents reach that academy's students and mentors only | P0 | `VERIFIED` (`workflow-check.sql`, `academy-documents.test.ts`) | Publish as Academy A | B sees nothing |
+
+### 2s. Live rooms (T094)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| ROOM-01 | Only the session's mentor (host) and its students get a token; outsiders, other academies, admins and unconsented minors don't, even with the link | P0 | `VERIFIED` (`workflow-check.sql`, `rooms-service.test.ts`) | Open the room as each role | Not found |
+| ROOM-02 | No token for cancelled sessions or outside 15 min before → 30 min after | P0 | `VERIFIED` (`workflow-check.sql`, `rooms-service.test.ts`) | Open early / late / cancelled | Clear message |
+| ROOM-03 | The token is for one room, expires in 10 minutes, and only the mentor is room admin | P0 | `VERIFIED` (`rooms-service.test.ts`, real SDK) | Decode the token | As described |
+| ROOM-04 | Webhook events are accepted only with a valid signature; joining marks students present without overriding the mentor | P0 | `VERIFIED` (`rooms-service.test.ts`, `workflow-check.sql`) | Forge an event | 401; nothing recorded |
+| ROOM-05 | Mentor and batch meet with video, audio, screen share and chat; mentor mutes/removes | P0 | MANUAL on staging (needs LiveKit) | Two browsers | Works |
+
+### 2t. Mentor review of AI evaluations (T110)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| REV-01 | Only the student's mentors review; the AI's evaluation is never changed; both are shown | P0 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Review as each role | Mentor only; AI row unchanged |
+| REV-02 | Corrected ratings are final: shown as "Mentor: X" beside the AI's, and used by readiness | P0 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Correct one rating | Readiness uses it |
+| REV-03 | Verdict and corrections must agree (agree = no corrections; disagree = at least one), each with a reason; changes audited | P1 | `VERIFIED` (`workflow-check.sql`, `ai-review.test.tsx`) | Save inconsistent review | Refused |
+
+### 2u. Lecturette practice (T111)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| LEC-01 | Four chits of mixed difficulty; 3-minute preparation; timed talk with a 30-second warning; auto-stop at 3:30 | P1 | `VERIFIED` (`lecturette.test.ts`, `lecturette-runner.test.tsx`) | Run a Lecturette | As described |
+| LEC-02 | Notes, recap and speaking time are submitted and queued for AI feedback; nothing written means nothing queued | P1 | `VERIFIED` (`workflow-check.sql`, `lecturette-runner.test.tsx`) | Submit | Feedback on its way |
+| LEC-03 | Feedback never judges voice or accent and says to rehearse in front of people | P0 | `VERIFIED` (worker `rubrics.test.ts`) | — | — |
+| LEC-04 | A dropped connection keeps the notes and recap | P0 | `VERIFIED` (`lecturette-runner.test.tsx`) | Submit offline | Message; text kept |
+
+### 2v. GTO digital practice (T112)
+
+| ID | Case | Priority | Status | Steps | Expected result |
+|---|---|---|---|---|---|
+| GTO-01 | Every GTO task says what can be prepared here and what needs physical practice; outdoor tasks are never offered as digital practice (FR-GTO-02) | P0 | `VERIFIED` (`gto.test.ts`) | Open GTO preparation | Labels shown as text + icon |
+| GTO-02 | GPE: 5-minute reading, 10-minute writing with the situation visible; the plan locks at time-up but can still be handed in | P1 | `VERIFIED` (`gpe-runner.test.tsx`) | Run a GPE | As described |
+| GTO-03 | A submitted plan gets GTO planning feedback, notifies with the right link, shares the daily cap, and counts toward GTO readiness | P1 | `VERIFIED` (`workflow-check.sql`, `gto.test.ts`) | Submit a plan | Feedback; GTO evidence |
 ---
 
 ## 3. Academy isolation / IDOR

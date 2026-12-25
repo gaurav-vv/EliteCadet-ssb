@@ -28,7 +28,7 @@ export default async function MenteeInterviewPage({ params }: { params: Promise<
             <h1 className="text-[28px] font-bold text-ink">{MODE[result.data.mode]}</h1>
             <p className="text-[14px] text-ink-secondary">{result.data.status === "active" ? "In progress" : "Completed"}{result.data.topic ? ` · ${result.data.topic}` : ""}</p>
           </div>
-          {result.data.status === "completed" && <AiFeedbackView state={result.data.feedback} audience="mentor" />}
+          {result.data.status === "completed" && <AiFeedbackView state={result.data.feedback} audience="mentor" reviewable />}
           <Transcript turns={result.data.turns} showReasons />
         </>
       )}

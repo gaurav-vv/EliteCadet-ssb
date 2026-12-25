@@ -11,6 +11,7 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6 pb-10">
       <div>
+        <p className="eyebrow">Me · Profile</p>
         <h1 className="text-[28px] font-bold text-ink">Profile</h1>
         <p className="text-sm text-ink-secondary">Your preparation details. Your roadmap updates when you change them.</p>
       </div>

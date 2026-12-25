@@ -94,9 +94,8 @@ export async function addAcademyStudent(input: { email?: unknown; fullName?: unk
       return { ok: true, data: { id: invited.data.id, name: named.fullName, invited: true } };
     }
     case "23505":
-      return { ...fail("validation_error", "That student already belongs to another academy."), field: "email" };
     case "23514":
-      return { ...fail("validation_error", "That account isn't a student account."), field: "email" };
+      return { ...fail("validation_error", "That account can't be added to your academy. Ask the platform team if you think it should be."), field: "email" };
     default:
       return mapDbError(existing.error, "We couldn't add the student. Please try again.");
   }
@@ -260,6 +259,25 @@ export async function resendMentorInvite(mentorId: unknown, origin: string): Pro
   if (!canRevoke(access)) return fail("validation_error", access === "suspended" ? "This mentor is suspended." : "This mentor has already activated their account. They can log in or use “Forgot password”.");
   const result = await inviteAcademyMentor({ email: mentor.email, fullName: mentor.fullName || mentor.email }, origin);
   return result.ok ? result : { ok: false, error: result.error };
+}
+
+// An invite link the admin copies and shares themselves (WhatsApp, SMS), for
+// when invite emails can't be sent (no SMTP or no domain yet). Same rules as
+// "Resend invite": only this academy's never-activated mentors. The link opens
+// /accept-invite, which needs a tap before the one-time token is used, so a
+// chat app's link preview can't use it up. Expires like an emailed link.
+export async function createMentorInviteLink(mentorId: unknown, origin: string): Promise<ServiceResult<{ name: string; url: string }>> {
+  const found = await pendingMentor(mentorId);
+  if (!found.ok || !found.data) return found as ServiceResult<never>;
+  const { admin, mentor, access } = found.data;
+  if (!canRevoke(access)) return fail("validation_error", access === "suspended" ? "This mentor is suspended." : "This mentor has already activated their account. They can log in or use “Forgot password”.");
+  const token = await repo.createPasswordSetupToken(mentor.email);
+  if (token.error || !token.data) {
+    if (token.error?.code === "admin_unavailable") return fail("not_set_up", INVITE_UNAVAILABLE);
+    return fail("server_error", "We couldn't create an invite link. Please try again.");
+  }
+  await repo.auditAsService({ actorId: admin.id, action: "mentor.invite_link_created", targetId: mentor.id, details: { summary: "Mentor invite link created to share by hand" } });
+  return { ok: true, data: { name: mentor.fullName || mentor.email, url: `${origin}/accept-invite?token_hash=${encodeURIComponent(token.data.tokenHash)}` } };
 }
 
 // Revoke = delete the never-activated account: its invite link stops working

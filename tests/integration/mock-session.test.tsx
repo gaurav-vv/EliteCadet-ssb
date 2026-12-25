@@ -47,6 +47,7 @@ function renderMock(kind: "interview" | "conference" = "interview", initialLast:
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   actions.submit.mockReset();
   actions.review.mockReset();
   actions.submit.mockResolvedValue({ ok: true, data: { id: "11111111-1111-4111-8111-111111111111", correct: null, total: 8, submittedAt: "2026-10-08T00:00:00Z" } });
@@ -71,7 +72,7 @@ describe("MockSession", () => {
 
     expect(screen.getByText("Tell us about yourself.")).toBeInTheDocument();
     expect(screen.getByText("Item 1 of 8")).toBeInTheDocument();
-    await user.type(screen.getByRole("textbox", { name: "Your response" }), "I am a cadet from Pune.");
+    await user.type(screen.getByRole("textbox", { name: /Your response/ }), "I am a cadet from Pune.");
     for (let i = 0; i < 7; i++) await user.click(screen.getByRole("button", { name: "Next question" }));
     await user.click(screen.getByRole("button", { name: "Finish" }));
 
@@ -140,7 +141,7 @@ describe("MockSession", () => {
     const user = userEvent.setup();
     renderMock("conference");
     await user.click(screen.getByRole("button", { name: "Start mock conference" }));
-    await user.type(screen.getByRole("textbox", { name: "Your response" }), "Composed answer");
+    await user.type(screen.getByRole("textbox", { name: /Your response/ }), "Composed answer");
     for (let i = 0; i < 3; i++) await user.click(screen.getByRole("button", { name: "Next question" }));
     await user.click(screen.getByRole("button", { name: "Finish" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't submit");

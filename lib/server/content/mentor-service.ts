@@ -10,6 +10,7 @@ import { canTransition, isContentStatus, validateContentInput, type ContentField
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { isUuid } from "@/lib/server/users/validation";
 import { CONTENT_STATUSES, type ContentAssignment, type ContentCategoryCounts, type ContentInput, type ContentListParams, type ContentListResult, type ContentRecord } from "@/types/content";
+import { EMPTY_PUBLISH } from "@/lib/server/content/service";
 
 type Result<T> = ServiceResult<T> & { fieldErrors?: ContentFieldErrors };
 
@@ -82,6 +83,7 @@ export async function changeMyContentStatus(id: string, status: unknown): Promis
   if (!found.data) return fail("not_found", NOT_FOUND);
   if (!canTransition(found.data.status, status)) return fail("validation_error", `Content that is ${CONTENT_STATUSES[found.data.status].toLowerCase()} can't move to ${CONTENT_STATUSES[status].toLowerCase()}.`);
   const updated = await repo.updateContent(id, { status }, me.id, mine(me));
+  if (updated.error?.code === "23514") return fail("validation_error", EMPTY_PUBLISH);
   if (updated.error) return mapDbError(updated.error);
   if (updated.data === 0) return fail("not_found", NOT_FOUND);
   return { ok: true, data: null };

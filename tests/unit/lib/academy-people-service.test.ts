@@ -90,9 +90,12 @@ describe("addAcademyStudent", () => {
 
   it("never takes another academy's student, nor a non-student account", async () => {
     vi.mocked(repo.addExistingStudent).mockResolvedValue({ data: null, error: { code: "23505" } });
-    expect((await service.addAcademyStudent({ email: "a@x.co" }, "http://x")).error?.message).toMatch(/another academy/);
+    const other = (await service.addAcademyStudent({ email: "a@x.co" }, "http://x")).error?.message;
     vi.mocked(repo.addExistingStudent).mockResolvedValue({ data: null, error: { code: "23514" } });
-    expect((await service.addAcademyStudent({ email: "a@x.co" }, "http://x")).error?.message).toMatch(/isn't a student/);
+    const nonStudent = (await service.addAcademyStudent({ email: "a@x.co" }, "http://x")).error?.message;
+    // One answer for both, so an admin learns nothing about other academies' accounts.
+    expect(other).toMatch(/can't be added to your academy/);
+    expect(nonStudent).toBe(other);
     expect(repo.inviteByEmail).not.toHaveBeenCalled();
   });
 

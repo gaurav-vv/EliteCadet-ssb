@@ -2,14 +2,16 @@
 // The journey structure (lib/practice/journey.ts) against the banks seeded
 // by supabase/migrations/0014_practice.sql — catches a module pointing at a
 // bank that doesn't exist, and checks the progress/mission rules.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getAllModules, getModuleDetail, getModulesForDay, getPracticeBankModules, SSB_DAYS } from "@/lib/practice/journey";
 import { buildJourneyProgress } from "@/lib/server/practice/journey-progress";
 
-const SQL = readFileSync(path.resolve(__dirname, "../../../supabase/migrations/0014_practice.sql"), "utf8");
-const seededSlugs = new Set([...SQL.matchAll(/^\s+\('([a-z0-9-]+)', '[^']+', '(?:response|mcq)'\)/gm)].map((m) => m[1]));
+const MIGRATIONS = path.resolve(__dirname, "../../../supabase/migrations");
+// Banks are seeded by 0014, plus later ones (e.g. Lecturette, 0031).
+const SQL = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(path.join(MIGRATIONS, f), "utf8")).join("\n");
+const seededSlugs = new Set([...SQL.matchAll(/\('([a-z0-9-]+)', '[^']+', '(?:response|mcq)'\)/g)].map((m) => m[1]));
 
 describe("journey structure", () => {
   it("has days 1 to 5, each with uniquely-id'd modules", () => {
@@ -22,7 +24,7 @@ describe("journey structure", () => {
   });
 
   it("every bank module names a bank seeded by 0014, with the matching kind", () => {
-    expect(seededSlugs.size).toBe(11);
+    expect(seededSlugs.has("lecturette")).toBe(true);
     for (const m of getAllModules().filter((x) => x.kind === "bank")) {
       expect(m.bank?.slug, m.id).toBeDefined();
       expect(seededSlugs.has(m.bank!.slug), `${m.id} -> ${m.bank!.slug}`).toBe(true);

@@ -1,0 +1,45 @@
+import Link from "next/link";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "cn";
+
+export interface NextStep {
+  title: string;
+  why: string;
+  href: string;
+}
+
+// "1 → 2 → 3": what to do next, in order, the first one highlighted with a
+// single clear button (AGENTS.md §7.0). Every role's Home uses it.
+export function NextSteps({ steps, doneText }: { steps: NextStep[]; doneText: string }) {
+  if (steps.length === 0) {
+    return (
+      <div className="flex items-center gap-3 rounded-card bg-surface-base px-5 py-4 text-sm text-ink">
+        <CheckCircle2 aria-hidden="true" size={20} className="text-brand-accent" />
+        {doneText}
+      </div>
+    );
+  }
+  return (
+    <ol className="grid gap-4 md:grid-cols-3">
+      {steps.map((s, i) => (
+        <li key={s.href} className={cn("relative flex flex-col gap-3 rounded-card border p-5", i === 0 ? "border-(--accent-warm) bg-(--accent-warm-bg)" : "border-hairline bg-white")}>
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-[14px] font-bold", i === 0 ? "bg-(--accent-warm) text-white" : "bg-surface-base text-ink")}>
+              {i + 1}
+            </span>
+            <span className="eyebrow">{i === 0 ? `Step ${i + 1} · Start here` : `Step ${i + 1}`}</span>
+          </div>
+          <p className="text-[16px] font-semibold text-ink">{s.title}</p>
+          <p className="text-[13px] text-ink-secondary">{s.why}</p>
+          <Button asChild size="primary" variant={i === 0 ? "default" : "outline"} className="mt-auto w-fit no-underline">
+            <Link href={s.href}>
+              {i === 0 ? `Start step ${i + 1}` : "Open"}
+              <ArrowRight aria-hidden="true" size={16} />
+            </Link>
+          </Button>
+        </li>
+      ))}
+    </ol>
+  );
+}

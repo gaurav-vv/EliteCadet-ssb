@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { setBankTimingAction } from "@/lib/actions/practice";
 import { PRACTICE_TIMING, timingLabel, type TimingConfig } from "@/lib/practice/config";
 import type { PsychologyTestType } from "@/types/practice";
+import { safeAction } from "@/lib/utils/safe-action";
 
 // Super Admin: the timer students get for this psychology test (FR-PSY-01).
 // The shape follows the test (one timer per item, or one for the whole test).
@@ -23,7 +24,7 @@ export function TimerForm({ test, current }: { test: PsychologyTestType; current
 
   async function save(timing: TimingConfig | null) {
     setPending(true);
-    const result = await setBankTimingAction(test, timing);
+    const result = await safeAction(setBankTimingAction(test, timing));
     setPending(false);
     setMessage(result.ok ? { ok: true, text: timing ? "Timer saved. Students get it on their next attempt." : "Back to the standard timer." } : { ok: false, text: result.error?.message ?? "We couldn't save the timer." });
     if (result.ok) router.refresh();
@@ -76,7 +77,7 @@ export function TimerForm({ test, current }: { test: PsychologyTestType; current
           </Button>
         )}
         {message && (
-          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger"}>
+          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-[13px] text-ink" : "text-[13px] text-danger-text"}>
             {message.text}
           </p>
         )}

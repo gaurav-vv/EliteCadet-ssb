@@ -9,10 +9,15 @@ export default async function MentorProfilePage() {
   const result = await getMyMentorProfile();
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-6 pb-10">
-      <div>
-        <h1 className="text-[28px] font-bold text-ink">Profile</h1>
-        <p className="text-sm text-ink-secondary">Update how you appear to your mentees.</p>
+    <div className="field-manual mx-auto flex max-w-[820px] flex-col gap-5 pb-10">
+      <div className="flex flex-col gap-2.5">
+        <p className="eyebrow">Account</p>
+        <h1 className="text-[29px] leading-tight font-bold text-ink sm:text-[40px]">
+          Profile
+        </h1>
+        <p className="max-w-[640px] text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]">
+          Your name, as your students and academy see it.
+        </p>
       </div>
       {!result.ok || !result.data ? (
         <RetryErrorState message={result.error?.message ?? "We couldn't load your profile. Please try again."} />

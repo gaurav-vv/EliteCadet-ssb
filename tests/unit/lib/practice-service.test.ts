@@ -154,9 +154,82 @@ describe("Super Admin editing", () => {
     expect(db.calls).toHaveLength(1);
   });
 
+  it("logs who created, hid and reordered a question, naming the key but never the text (T125)", async () => {
+    db.queue.push({ data: { item_kind: "mcq" }, error: null }, { data: { id: ITEM }, error: null });
+    await service.createItem("oir-verbal-test", { prompt: "Secret wording", options: "Rifle\nHelmet", correct: "2" });
+    const created = db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0];
+    expect(created).toMatchObject({ actor_id: ME, action: "practice.item_created", target_type: "practice_item", target_id: ITEM });
+    expect(created.details.bank).toBe("oir-verbal-test");
+    expect(JSON.stringify(created)).not.toContain("Secret wording");
+
+    db.calls = [];
+    db.queue.push({ data: [{ id: ITEM, bank_slug: "wat", key: "wat-1" }], error: null });
+    await service.setItemActive(ITEM, false);
+    expect(db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0]).toMatchObject({ action: "practice.item_hidden", details: { bank: "wat", key: "wat-1" } });
+
+    db.calls = [];
+    db.rpc.mockResolvedValue({ data: null, error: null });
+    await service.moveItem(ITEM, "down");
+    expect(db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0]).toMatchObject({ action: "practice.item_moved", details: { direction: "down" } });
+  });
+
+  it("logs timer changes against the bank, and a failed log never blocks the edit", async () => {
+    db.rpc.mockResolvedValue({ data: null, error: null });
+    db.queue.push({ data: null, error: { code: "42501" } });
+    const res = await service.setBankTiming("srt", null);
+    expect(res.ok).toBe(true);
+    expect(db.calls.find((c) => c.table === "audit_log")!.q.insert.mock.calls[0][0]).toMatchObject({ action: "practice.timer_reset", target_id: null, details: { bank: "srt" } });
+  });
+
   it("reorders through the atomic database function", async () => {
     db.rpc.mockResolvedValue({ data: null, error: null });
     expect((await service.moveItem(ITEM, "up")).ok).toBe(true);
     expect(db.rpc).toHaveBeenCalledWith("practice_move_item", { p_item: ITEM, p_direction: -1 });
+  });
+});
+
+describe("streak", () => {
+  const NOW = "2026-10-08T06:00:00Z";
+
+  it("counts days in a row from saved answers and submitted attempts", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    db.queue.push({ data: [{ updated_at: "2026-10-08T01:00:00Z" }], error: null }, { data: [{ submitted_at: "2026-10-07T10:00:00Z" }], error: null });
+    expect(await service.getMyStreak(NOW)).toBe(2);
+  });
+
+  it("0 means no streak yet; null means it couldn't be loaded (never a fake 0)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    db.queue.push({ data: [], error: null }, { data: [], error: null });
+    expect(await service.getMyStreak(NOW)).toBe(0);
+    db.queue.push({ data: null, error: { code: "57014" } }, { data: [], error: null });
+    expect(await service.getMyStreak(NOW)).toBeNull();
+    db.queue.push({ data: [], error: null }, { data: null, error: { code: "08006" } });
+    expect(await service.getMyStreak(NOW)).toBeNull();
+    vi.mocked(getActor).mockResolvedValue(actor("mentor") as never);
+    expect(await service.getMyStreak(NOW)).toBeNull();
+  });
+});
+
+describe("contest question supply", () => {
+  it("is for super admins only", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student") as never);
+    expect((await service.getContestSupply()).error?.code).toBe("unauthorized");
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("reports unused questions and the weekly contests they cover", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("super_admin") as never);
+    db.rpc.mockResolvedValue({ data: { unused: 220, perContest: 20, weeks: 11, thisWeekCreated: true }, error: null });
+    expect((await service.getContestSupply()).data).toEqual({ unused: 220, perContest: 20, weeks: 11, thisWeekCreated: true });
+    expect(db.rpc).toHaveBeenCalledWith("contest_questions_left");
+  });
+
+  it("never shows a made-up number when the answer is missing or malformed", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("super_admin") as never);
+    db.rpc.mockResolvedValue({ data: { unused: "lots" }, error: null });
+    expect((await service.getContestSupply()).ok).toBe(false);
+    db.rpc.mockResolvedValue({ data: null, error: { code: "42883", message: "function does not exist" } });
+    expect((await service.getContestSupply()).error?.code).toBe("server_error");
   });
 });

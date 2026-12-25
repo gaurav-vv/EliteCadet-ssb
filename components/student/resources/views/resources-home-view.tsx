@@ -76,20 +76,14 @@ export async function ResourcesHomeView({
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      {audience === "academy" && (
-        <PageHeader
-          title="Resources"
-          subtitle="Study material the platform provides to students, shown here exactly as students see it."
-        />
-      )}
-      {/* The "Resources" h1 sits in the workspace header on this page, level
-          with the profile (searchPageTitle in app/student/layout.tsx), so the
-          page opens with search and the category tabs, spanning the whole
-          content area; the two columns (library | shortcuts sidebar) start
-          below them, side by side. */}
+      <PageHeader
+        eyebrow={audience === "academy" ? "Content" : "Learn · Resources"}
+        title="Resources"
+        subtitle={audience === "academy" ? "Study material the platform provides to students, shown here exactly as students see it." : "Guides, articles and videos for each part of the SSB, to help you prepare beyond practice."}
+      />
       <div className="flex flex-col gap-3">
-        {/* Takes the header search's place on this page: same ?q= flow, keeps
-            the chosen category and sort, and starts again from page 1. */}
+        {/* Search: same ?q= flow, keeps the chosen category and sort, and
+            starts again from page 1. */}
         <form
           action={home}
           method="get"

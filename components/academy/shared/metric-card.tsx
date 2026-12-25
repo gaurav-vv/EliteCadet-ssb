@@ -17,7 +17,7 @@ export function MetricCard({ metric }: MetricCardProps) {
       <IconTile icon={metric.icon} tone={metric.tone} />
       <span className="flex min-w-0 flex-col">
         <span className="text-[28px] leading-none font-bold text-ink tabular-nums">{metric.value}</span>
-        <span className="mt-1.5 text-[14px] leading-tight font-medium whitespace-nowrap text-ink">{metric.label}</span>
+        <span className="mt-1.5 text-[14px] leading-tight font-medium text-ink">{metric.label}</span>
         <span className="text-[12px] text-ink-secondary">{metric.detail}</span>
       </span>
     </Link>

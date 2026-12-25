@@ -10,6 +10,7 @@ import { readPiq } from "@/lib/student/piq-storage";
 import type { PiqInput } from "@/lib/practice/piq-questions";
 import type { InterviewMode, InterviewTopic } from "@/types/interview";
 import { cn } from "cn";
+import { safeAction } from "@/lib/utils/safe-action";
 
 const MODES: { value: InterviewMode; title: string; detail: string }[] = [
   { value: "guided", title: "Guided", detail: "5 questions at your own pace, with the reason behind each follow-up." },
@@ -35,7 +36,7 @@ export function InterviewStart({ topics }: { topics: InterviewTopic[] }) {
   async function start() {
     setPending(true);
     setError(null);
-    const result = await startInterviewAction(mode, mode === "topic" ? topic : null, usePiq ? piq : null);
+    const result = await safeAction(startInterviewAction(mode, mode === "topic" ? topic : null, usePiq ? piq : null));
     if (result.ok && result.data) router.push(`/student/practice/interview/ai/${result.data.id}`);
     else {
       setPending(false);
@@ -82,7 +83,7 @@ export function InterviewStart({ topics }: { topics: InterviewTopic[] }) {
         </label>
       )}
       {error && (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[13px] text-danger-text">
           {error}
         </p>
       )}

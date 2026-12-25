@@ -11,7 +11,8 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/student" }));
 
-import { WorkspaceNavigation } from "@/components/layout/workspace/workspace-navigation";
+import { BottomTabs } from "@/components/layout/workspace/bottom-tabs";
+import { TopNav } from "@/components/layout/workspace/top-nav";
 import { IntentPrefetchLink } from "@/components/ui/intent-prefetch-link";
 
 describe("IntentPrefetchLink", () => {
@@ -54,42 +55,43 @@ describe("IntentPrefetchLink", () => {
   });
 });
 
-describe("WorkspaceNavigation", () => {
+describe("workspace navigation", () => {
   const items = [
-    { href: "/student", label: "Dashboard", icon: "dashboard" as const, availability: "available" as const },
+    { href: "/student", label: "Home", icon: "dashboard" as const, availability: "available" as const },
     { href: "/student/practice", label: "Practice", icon: "practice" as const, availability: "available" as const },
     { href: "/student/progress", label: "Progress", icon: "progress" as const, availability: "available" as const },
     { href: "/student/soon", label: "Later", icon: "reports" as const, availability: "soon" as const },
   ];
 
-  it("renders every available item as a link, marks the current one, and prefetches none on render", () => {
-    render(<WorkspaceNavigation items={items} label="Student" />);
+  it("top tabs: every available item is a link, the current one is marked, and none prefetch on render", () => {
+    render(<TopNav items={items} label="Student" />);
     expect(screen.getByRole("navigation", { name: "Student" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Practice" })).not.toHaveAttribute("aria-current");
-    for (const name of ["Dashboard", "Practice", "Progress"]) {
+    for (const name of ["Home", "Practice", "Progress"]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("data-prefetch", "off");
     }
   });
 
-  it("prefetches only the item the person points at", () => {
-    render(<WorkspaceNavigation items={items} label="Student" />);
+  it("top tabs: prefetch only the item the person points at", () => {
+    render(<TopNav items={items} label="Student" />);
     fireEvent.mouseEnter(screen.getByRole("link", { name: "Progress" }));
     expect(screen.getByRole("link", { name: "Progress" })).toHaveAttribute("data-prefetch", "default");
     expect(screen.getByRole("link", { name: "Practice" })).toHaveAttribute("data-prefetch", "off");
   });
 
-  it("keeps a 'soon' item as a disabled, non-navigating entry", () => {
-    render(<WorkspaceNavigation items={items} label="Student" />);
-    const soon = screen.getByTitle("Later — coming soon");
-    expect(soon).toHaveAttribute("aria-disabled", "true");
-    expect(soon).not.toHaveAttribute("href");
+  it("top tabs: a 'coming soon' item is not shown as a link", () => {
+    render(<TopNav items={items} label="Student" />);
+    expect(screen.queryByRole("link", { name: "Later" })).toBeNull();
   });
 
-  it("still calls onNavigate (closes the mobile drawer) when an item is clicked", () => {
-    const onNavigate = vi.fn();
-    render(<WorkspaceNavigation items={items} label="Student" onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole("link", { name: "Practice" }));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
+  it("bottom tabs: none prefetch on render; the one touched does", () => {
+    render(<BottomTabs items={items} label="Student" />);
+    for (const name of ["Home", "Practice", "Progress"]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("data-prefetch", "off");
+    }
+    fireEvent.touchStart(screen.getByRole("link", { name: "Practice" }));
+    expect(screen.getByRole("link", { name: "Practice" })).toHaveAttribute("data-prefetch", "default");
+    expect(screen.getByRole("link", { name: "Progress" })).toHaveAttribute("data-prefetch", "off");
   });
 });

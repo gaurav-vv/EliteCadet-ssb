@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { setContentDoneAction } from "@/lib/actions/progress";
+import { safeAction } from "@/lib/utils/safe-action";
 
 export function MarkDoneButton({ contentId, initialDone }: { contentId: string; initialDone: boolean }) {
   const [done, setDone] = useState(initialDone);
@@ -12,7 +13,7 @@ export function MarkDoneButton({ contentId, initialDone }: { contentId: string; 
 
   const toggle = () =>
     start(async () => {
-      const result = await setContentDoneAction(contentId, !done);
+      const result = await safeAction(setContentDoneAction(contentId, !done));
       if (result.ok) {
         setDone(!done);
         setError(null);
@@ -25,7 +26,7 @@ export function MarkDoneButton({ contentId, initialDone }: { contentId: string; 
         {done && <Check aria-hidden="true" size={16} />}
         {done ? "Done — counted in your progress" : "Mark as done"}
       </Button>
-      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+      {error && <p role="alert" className="text-[13px] text-danger-text">{error}</p>}
     </div>
   );
 }

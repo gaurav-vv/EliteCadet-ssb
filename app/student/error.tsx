@@ -1,7 +1,7 @@
 "use client";
 
-import { RouteError } from "@/components/layout/route-error";
+import { RouteError } from "@/components/ui/route-error";
 
-export default function StudentError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  return <RouteError error={error} reset={reset} homeHref="/student" />;
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return <RouteError reset={reset} home="/student" digest={error.digest} />;
 }

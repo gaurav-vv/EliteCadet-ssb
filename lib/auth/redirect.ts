@@ -72,7 +72,7 @@ export function isPasswordSetupSession(accessToken: string | undefined): boolean
 
 // Pages a signed-in user should never be sent back to after logging in —
 // following them would just show the login form again (or a dead end).
-const AUTH_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", "/forbidden"];
+const AUTH_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", "/accept-invite", "/forbidden"];
 
 function isAuthPage(pathname: string): boolean {
   return AUTH_PAGES.includes(pathname) || pathname.startsWith("/auth/") || pathname.startsWith("/dev-preview");

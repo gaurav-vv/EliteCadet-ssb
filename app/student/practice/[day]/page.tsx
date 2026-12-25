@@ -31,7 +31,8 @@ export default async function SsbDayPage({ params }: { params: Promise<{ day: st
         <Link href="/student/practice" className="text-xs text-brand-accent hover:underline">
           ← Practice
         </Link>
-        <h1 className="mt-1 text-[28px] font-bold text-ink">Day {dayMeta.dayNumber}</h1>
+        <p className="eyebrow mt-3">Practice · The 5 SSB days</p>
+        <h1 className="text-[28px] font-bold text-ink">Day {dayMeta.dayNumber}</h1>
         <p className="text-[14px] text-ink-secondary">{dayMeta.description}</p>
         <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-ink-secondary">{dayMeta.longDescription}</p>
       </div>

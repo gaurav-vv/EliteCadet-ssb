@@ -15,9 +15,9 @@ const dotClass: Record<StatusTone, string> = {
 };
 
 const textClass: Record<StatusTone, string> = {
-  success: "text-success",
-  warning: "text-warning",
-  danger: "text-danger",
+  success: "text-success-text",
+  warning: "text-warning-text",
+  danger: "text-danger-text",
   neutral: "text-ink-secondary",
 };
 

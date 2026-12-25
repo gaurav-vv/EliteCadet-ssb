@@ -3,7 +3,7 @@
 // reads follow RLS (the student, and the mentors of their batch).
 
 import { getMyMentee } from "@/lib/server/academy-people/service";
-import { feedbackState } from "@/lib/server/ai/feedback";
+import { feedbackState, EVAL_COLUMNS } from "@/lib/server/ai/feedback";
 import { getActor } from "@/lib/server/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
@@ -91,7 +91,7 @@ async function loadInterview(sessionId: string, studentId: string): Promise<Serv
   const [turns, jobs, evaluations] = await Promise.all([
     supabase.from("interview_turns").select("id, seq, question, kind, follow_up_type, answer, answered_at").eq("session_id", sessionId).order("seq"),
     supabase.from("ai_jobs").select("status").eq("subject_type", "interview_session").eq("subject_id", sessionId).limit(1),
-    supabase.from("ai_evaluations").select("dimensions, feedback, overall_confidence, created_at").eq("subject_type", "interview_session").eq("subject_id", sessionId).limit(1),
+    supabase.from("ai_evaluations").select(EVAL_COLUMNS).eq("subject_type", "interview_session").eq("subject_id", sessionId).limit(1),
   ]);
   const failed = turns.error ?? jobs.error ?? evaluations.error;
   if (failed) return mapDbError(failed, "We couldn't load this interview. Please try again.");
@@ -142,7 +142,7 @@ async function listFor(studentId: string, limit: number): Promise<ServiceResult<
   const [jobs, evaluations] = ids.length
     ? await Promise.all([
         supabase.from("ai_jobs").select("subject_id, status").eq("subject_type", "interview_session").in("subject_id", ids),
-        supabase.from("ai_evaluations").select("subject_id, dimensions, feedback, overall_confidence, created_at").eq("subject_type", "interview_session").in("subject_id", ids),
+        supabase.from("ai_evaluations").select(`subject_id, ${EVAL_COLUMNS}`).eq("subject_type", "interview_session").in("subject_id", ids),
       ])
     : [{ data: [] }, { data: [] }];
   const jobBy = new Map(((jobs.data ?? []) as Row[]).map((j) => [j.subject_id as string, j]));

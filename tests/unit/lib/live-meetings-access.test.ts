@@ -5,7 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), queue: [] as unknown[], eqCalls: [] as [string, unknown][] }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: db.from, rpc: db.rpc }) }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ from: db.from, rpc: db.rpc }),
+}));
 vi.mock("@/lib/server/auth/guard", () => ({ getActor: vi.fn() }));
 vi.mock("@/lib/server/academy-people/repository", () => ({ findMyBatchIds: vi.fn() }));
 vi.mock("@/lib/server/meetings/livekit", () => ({
@@ -133,6 +135,12 @@ describe("hosts", () => {
     expect(res.ok).toBe(true);
     expect(db.rpc).not.toHaveBeenCalledWith("start_live_meeting", expect.anything());
     expect(livekit.createJoinToken).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: STUDENT, role: "student", name: "Person" }));
+  });
+
+  it("lets a host join a live meeting", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("academy_admin", ADMIN));
+    db.queue.push({ data: meetingRow({ actual_started_at: new Date().toISOString() }), error: null });
+    expect((await meetings.joinMeeting(MEETING)).ok).toBe(true);
   });
 
   it("returns the server start time for the room timer, and the profile name as the display name", async () => {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { CircleAlert, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -100,23 +101,24 @@ export function ResetPasswordForm() {
 
   if (link === "checking") {
     return (
-      <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center" role="status">
-        <h1 className="text-xl font-semibold text-ink">Checking your reset link…</h1>
+      <div className="glass-regular flex flex-col items-start gap-3 px-5 py-8 sm:px-9 sm:py-10" role="status">
+        <h2 className="text-[26px] font-bold text-ink">Checking your reset link…</h2>
       </div>
     );
   }
 
   if (link === "invalid") {
     return (
-      <div className="glass-regular flex flex-col items-center gap-3 px-8 py-10 text-center">
-        <h1 className="text-xl font-semibold text-ink">This link has expired or was already used</h1>
-        <p className="text-sm text-ink-secondary">
+      <div className="glass-regular flex flex-col items-start gap-3 px-5 py-8 sm:px-9 sm:py-10">
+        <Clock aria-hidden="true" className="size-9 text-brand-accent" />
+        <h2 className="text-[1.75rem] font-bold text-ink">This link has expired or was already used</h2>
+        <p className="text-[15.5px] leading-relaxed text-ink-secondary">
           Reset and invite links work once and expire after an hour, and only the newest reset link works. If you opened this page without a link, there is nothing to reset here. Request a new link and open it from the newest email. If it still fails, open it in the same browser where you asked for it. For an invite, ask whoever invited you to send it again.
         </p>
-        <Button asChild size="sm">
+        <Button asChild className="mt-2">
           <Link href="/forgot-password">Request a new link</Link>
         </Button>
-        <Link href="/login" className="text-sm text-brand-accent hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 items-center text-sm text-brand-accent hover:underline">
           Back to login
         </Link>
       </div>
@@ -126,19 +128,21 @@ export function ResetPasswordForm() {
   const loading = status === "loading";
 
   return (
-    <div className="glass-regular flex flex-col gap-6 px-8 py-10">
-      <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-xl font-semibold text-ink">Set a new password</h1>
-        <p className="text-sm text-ink-secondary">Choose a password you don&apos;t use anywhere else.</p>
+    <div className="glass-regular flex flex-col gap-6 px-5 py-8 sm:px-9 sm:py-10">
+      <div className="flex flex-col gap-1.5">
+        <p className="eyebrow">Reset password</p>
+        <h2 className="text-[26px] font-bold text-ink sm:text-[30px]">Set a new password</h2>
+        <p className="text-[15px] text-ink-secondary">Choose a password you don&apos;t use anywhere else.</p>
       </div>
 
       {status === "error" && errorMessage && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{errorMessage}</AlertDescription>
+        <Alert variant="destructive" role="alert" className="border-[#f0b8b2] bg-[#fdecea]">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription className="font-semibold">{errorMessage}</AlertDescription>
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="password">New password</Label>
           <PasswordInput
@@ -155,11 +159,11 @@ export function ResetPasswordForm() {
             }}
             disabled={loading}
           />
-          <p id="password-hint" className="text-[12px] text-ink-secondary">
+          <p id="password-hint" className="text-[12.5px] text-ink-secondary">
             At least 6 characters.
           </p>
           {fieldErrors.password && (
-            <p id="password-error" role="alert" className="text-[12px] text-danger">
+            <p id="password-error" role="alert" className="text-[12.5px] font-semibold text-danger">
               {fieldErrors.password}
             </p>
           )}
@@ -182,13 +186,13 @@ export function ResetPasswordForm() {
             disabled={loading}
           />
           {fieldErrors.confirm && (
-            <p id="confirm-error" role="alert" className="text-[12px] text-danger">
+            <p id="confirm-error" role="alert" className="text-[12.5px] font-semibold text-danger">
               {fieldErrors.confirm}
             </p>
           )}
         </div>
 
-        <Button type="submit" disabled={loading} aria-busy={loading}>
+        <Button type="submit" disabled={loading} aria-busy={loading} className="h-12 w-full text-base">
           {loading ? "Saving…" : "Save new password"}
         </Button>
       </form>

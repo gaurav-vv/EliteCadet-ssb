@@ -1,26 +1,33 @@
 import type { Metadata } from "next";
-import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
-import { SessionAgenda } from "@/components/sessions/session-agenda";
-import { SessionFilterTabs } from "@/components/sessions/session-filter-tabs";
-import { PageHeader } from "@/components/ui/page-header";
+import { SessionsHome } from "@/components/student/sessions-home";
+import { getActor } from "@/lib/server/auth/guard";
+import { getStudentDashboard } from "@/lib/server/dashboards/service";
 import { getMyStudentSessions } from "@/lib/server/sessions/service";
 import { parseSessionFilter } from "@/lib/server/sessions/validation";
 
 export const metadata: Metadata = { title: "Sessions" };
 
-// Sessions for the student's batch, or ones they were selected for (RLS).
+// Sessions for the student's batch, or ones they were selected for (RLS). A student with no
+// academy has no batch or mentor, so they get one honest line and a way back to Practice.
+// Each block loads on its own: a failed attendance count never hides the sessions.
 export default async function StudentSessionsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const filter = parseSessionFilter((await searchParams).view);
-  const result = await getMyStudentSessions(filter, new Date().toISOString());
+  const nowIso = new Date().toISOString();
+  // getActor reuses the profile the layout already read (memoised per request).
+  const [upcoming, listed, dash, actor] = await Promise.all([getMyStudentSessions("upcoming", nowIso), filter === "upcoming" ? null : getMyStudentSessions(filter, nowIso), getStudentDashboard(nowIso), getActor()]);
+  const list = filter === "upcoming" ? upcoming : listed;
+  const summary = dash.ok && dash.data ? dash.data.summary : null;
   return (
-    <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Sessions" subtitle="Your batch's sessions with your mentors. Times are in IST." />
-      <SessionFilterTabs active={filter} hrefFor={(f) => (f === "upcoming" ? "/student/sessions" : `/student/sessions?view=${f}`)} />
-      {!result.ok || !result.data ? (
-        <RetryErrorState message={result.error?.message ?? "We couldn't load your sessions. Please try again."} />
-      ) : (
-        <SessionAgenda sessions={result.data} show={{ mentor: true, link: true }} hrefFor={(s) => `/student/sessions/${s.id}`} empty={filter === "upcoming" ? { title: "No upcoming sessions", description: "When your mentor schedules one, it appears here." } : { title: "Nothing here", description: "Nothing to show for this view." }} />
-      )}
-    </div>
+    <SessionsHome
+      upcoming={upcoming.ok ? upcoming.data : undefined}
+      list={list?.ok ? list.data : undefined}
+      error={list?.error?.message}
+      filter={filter}
+      present={summary ? summary.sessionsPresent : null}
+      absent={summary ? summary.sessionsAbsent : null}
+      nowIso={nowIso}
+      noAcademy={actor !== null && !actor.profile.academyId}
+      email={actor?.email ?? null}
+    />
   );
 }

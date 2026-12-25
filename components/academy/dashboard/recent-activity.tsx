@@ -10,7 +10,7 @@ function formatWhen(iso: string): string {
 
 export function RecentActivity({ activity }: { activity: ActivityEntry[] }) {
   return (
-    <ChartCard title="Recent Activity" action={{ label: "View All", href: "/academy/students" }}>
+    <ChartCard title="Recent activity" action={{ label: "View all", href: "/academy/students" }}>
       {activity.length === 0 ? (
         <EmptyState icon={<History aria-hidden="true" size={22} />} title="No activity yet" description="Students' assessment submissions show up here." />
       ) : (

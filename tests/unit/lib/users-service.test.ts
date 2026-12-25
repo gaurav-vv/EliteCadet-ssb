@@ -15,6 +15,7 @@ vi.mock("@/lib/server/users/repository", () => ({
   findRecentUsers: vi.fn(),
   updateUserRole: vi.fn(),
   updateUserStatus: vi.fn(),
+  setSignInBlocked: vi.fn().mockResolvedValue(true),
   insertAudit: vi.fn().mockResolvedValue({ data: null, error: null }),
   findAuditForTarget: vi.fn().mockResolvedValue({ data: [], error: null }),
 }));
@@ -78,11 +79,13 @@ describe("getUserList", () => {
     expect(repo.findUsers).toHaveBeenLastCalledWith(expect.anything(), 2);
   });
 
-  it("maps a missing migration to setup guidance", async () => {
+  it("flags a missing migration as not_set_up with the plain message (the page adds the setup text)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(authorize).mockResolvedValue(actor);
     vi.mocked(repo.findUsers).mockResolvedValue({ data: null, error: { code: "42703" } });
     const res = await getUserList(params);
-    expect(res.error).toEqual({ code: "not_set_up", message: USERS_NOT_SET_UP_MESSAGE });
+    expect(res.error).toEqual({ code: "not_set_up", message: "We couldn't load users. Please try again." });
+    expect(USERS_NOT_SET_UP_MESSAGE).toMatch(/0005_users_rbac/);
   });
 });
 
@@ -142,7 +145,9 @@ describe("changeUserStatus", () => {
     vi.mocked(repo.findUserById).mockResolvedValue({ data: user(), error: null });
     vi.mocked(repo.updateUserStatus).mockResolvedValue({ data: 1, error: null });
     expect((await changeUserStatus(OTHER, "suspended")).ok).toBe(true);
-    expect(repo.insertAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.suspended", targetId: OTHER }));
+    expect(repo.insertAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.suspended", targetId: OTHER, details: expect.objectContaining({ signInBlockUpdated: true }) }));
+    // Suspension also blocks sign-in at Supabase Auth, so old sessions can't keep using the API.
+    expect(repo.setSignInBlocked).toHaveBeenCalledWith(OTHER, true);
   });
 
   it("refuses suspending yourself", async () => {
@@ -163,5 +168,23 @@ describe("mapDbError", () => {
     const res = mapDbError({ code: "XX000", message: "relation secret_table blew up" });
     expect(res.error?.code).toBe("server_error");
     expect(res.error?.message).not.toMatch(/secret_table/);
+  });
+
+  it("never shows SQL file names or setup steps; logs the code on the server instead", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const code of ["42703", "42P01", "PGRST205"]) {
+      const res = mapDbError({ code, message: "relation public.x does not exist" }, "We couldn't load your progress. Please try again.");
+      expect(res.error).toEqual({ code: "not_set_up", message: "We couldn't load your progress. Please try again." });
+      expect(res.error?.message).not.toMatch(/supabase|migration|\.sql/i);
+    }
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("code=42P01"));
+  });
+
+  it("treats a malformed value (22P02) as not found", () => {
+    expect(mapDbError({ code: "22P02", message: "invalid input syntax for type uuid" }, "x").error?.code).toBe("not_found");
+  });
+
+  it("falls back to the caller's message for anything else", () => {
+    expect(mapDbError({ code: "XX000" }, "We couldn't save that. Please try again.").error).toEqual({ code: "server_error", message: "We couldn't save that. Please try again." });
   });
 });

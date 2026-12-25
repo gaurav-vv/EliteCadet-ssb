@@ -4,7 +4,7 @@ test.describe("Landing page", () => {
   test("every section, nav link and CTA points at a real route or section", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Your SSB Journey with the Right Guidance" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your SSB journey, one clear step at a time" })).toBeVisible();
     for (const id of ["students", "mentors", "academies", "how-it-works"]) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }
@@ -15,14 +15,14 @@ test.describe("Landing page", () => {
     }
 
     const ctas: [string, string][] = [
-      ["Request a Demo", "/request-demo"],
-      ["Sign Up / Login", "/signup"],
-      ["Explore as a Student", "/signup"],
-      ["Join as a Mentor", "/request-demo?interest=mentor"],
-      ["Explore for Academies", "/signup?as=academy"],
+      ["Request a demo", "/request-demo"],
+      ["Sign up free", "/signup"],
+      ["Start as a student", "/signup"],
+      ["Join as a mentor", "/request-demo?interest=mentor"],
+      ["Explore for academies", "/signup?as=academy"],
     ];
     for (const [name, href] of ctas) {
-      await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+      await expect(page.getByRole("link", { name, exact: true }).first()).toHaveAttribute("href", href);
     }
     // No invented usage statistics on the page.
     await expect(page.getByText(/\d+K\+|\d+%|\d\.\d\/5/)).toHaveCount(0);

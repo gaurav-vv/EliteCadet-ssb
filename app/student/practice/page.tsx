@@ -1,44 +1,43 @@
 import type { Metadata } from "next";
-import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
-import { ContinueJourneyCard } from "@/components/practice/continue-journey-card";
-import { JourneyProgressRing } from "@/components/practice/journey-progress-ring";
-import { ListPanel, ListRow } from "@/components/ui/list-panel";
-import { PageHeader } from "@/components/ui/page-header";
-import { SSB_DAYS } from "@/lib/practice/journey";
+import { PracticeCentre } from "@/components/practice/practice-centre";
+import { openAssessments } from "@/lib/practice/centre";
+import { istDay } from "@/lib/problems/catalog";
+import { getStudentAssessments } from "@/lib/server/assessments/service";
+import { getCurrentContest } from "@/lib/server/contests/service";
+import { getMyDiagnosticOverview } from "@/lib/server/diagnostic/service";
 import { getMyJourneyProgress } from "@/lib/server/practice/journey-progress";
+import { getMyStreak } from "@/lib/server/practice/service";
+import { getMyProblemStats, getProblemList } from "@/lib/server/problems/service";
 
 export const metadata: Metadata = { title: "Practice" };
 
+// The practice centre (T120, redesigned T123): what to practise next, the five SSB days, timed
+// tests, the problem set, and the mentor's assessments and the diagnostic. Each block loads on
+// its own, so one failure (say, the problem set) never hides the rest of the page.
 export default async function PracticePage() {
-  const progress = await getMyJourneyProgress();
-
+  const nowIso = new Date().toISOString();
+  const [journey, streak, problems, stats, contest, assessments, diagnostic] = await Promise.all([
+    getMyJourneyProgress(),
+    getMyStreak(nowIso),
+    getProblemList(),
+    getMyProblemStats(),
+    getCurrentContest(),
+    getStudentAssessments(),
+    getMyDiagnosticOverview(nowIso),
+  ]);
   return (
-    <div className="flex flex-col gap-6 pb-10">
-      <PageHeader title="Practice" subtitle="Your 5-day SSB preparation journey. Answers are saved to your account." />
-
-      {!progress.ok || !progress.data ? (
-        <RetryErrorState message={progress.error?.message ?? "We couldn't load your progress. Please try again."} />
-      ) : (
-        <>
-          <div className="glass-regular px-6 py-6">
-            <JourneyProgressRing progress={progress.data.overall} />
-          </div>
-          <ContinueJourneyCard mission={progress.data.mission} />
-        </>
-      )}
-
-      <ListPanel>
-        {SSB_DAYS.map((day) => (
-          <ListRow key={day.id} href={`/student/practice/${day.id}`}>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium text-ink">
-                Day {day.dayNumber} — {day.title}
-              </span>
-              <span className="text-xs text-ink-secondary">{day.description}</span>
-            </span>
-          </ListRow>
-        ))}
-      </ListPanel>
-    </div>
+    <PracticeCentre
+      journey={journey.ok ? journey.data : undefined}
+      journeyError={journey.error?.message}
+      streak={typeof streak === "number" ? streak : null}
+      problems={problems.ok ? problems.data : undefined}
+      problemsError={problems.error?.message}
+      stats={stats.ok ? stats.data : undefined}
+      today={istDay(nowIso)}
+      contest={contest.ok ? contest.data : undefined}
+      assessments={assessments.ok && assessments.data ? openAssessments(assessments.data) : undefined}
+      diagnostic={diagnostic.ok && diagnostic.data ? { takenAt: diagnostic.data.baseline?.submittedAt ?? null, nextAllowedAt: diagnostic.data.nextAllowedAt } : undefined}
+      nowMs={Date.parse(nowIso)}
+    />
   );
 }

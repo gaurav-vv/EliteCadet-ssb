@@ -2,35 +2,37 @@ import { WorkspaceLayout } from "@/components/layout/workspace/workspace-layout"
 import { getCurrentUserAndProfile } from "@/lib/auth/session";
 import { getMyUnreadCount } from "@/lib/server/notifications/service";
 import type { WorkspaceNavItem } from "@/lib/navigation/workspace";
+import { pageLang, toLocale, translator, type MessageKey } from "@/lib/i18n/messages";
+import { getMyPreferences } from "@/lib/server/student/preferences";
 
-const NAV_ITEMS: WorkspaceNavItem[] = [
-  { href: "/student", label: "Dashboard", icon: "dashboard", availability: "available" },
-  { href: "/student/roadmap", label: "Roadmap", icon: "mission", availability: "available" },
-  { href: "/student/practice", label: "Practice", icon: "practice", availability: "available" },
-  { href: "/student/sessions", label: "Sessions", icon: "sessions", availability: "available" },
-  { href: "/student/assessments", label: "Assessments", icon: "evaluations", availability: "available" },
-  { href: "/student/progress", label: "Progress", icon: "progress", availability: "available" },
-  { href: "/student/resources", label: "Resources", icon: "resources", availability: "available" },
-  { href: "/student/library", label: "Library", icon: "content", availability: "available" },
-  { href: "/student/profile", label: "Profile", icon: "profile", availability: "available" },
+// Five tabs (2026-10-20, owner): every student page belongs to one of them.
+const NAV: (Omit<WorkspaceNavItem, "label"> & { key: MessageKey })[] = [
+  { href: "/student", key: "nav.home", icon: "dashboard", availability: "available" },
+  { href: "/student/learn", key: "nav.learn", icon: "lecture", availability: "available", match: ["/student/library", "/student/resources", "/student/mentor"] },
+  { href: "/student/practice", key: "nav.practice", icon: "practice", availability: "available", match: ["/student/assessments", "/student/diagnostic"] },
+  { href: "/student/sessions", key: "nav.sessions", icon: "sessions", availability: "available" },
+  { href: "/student/me", key: "nav.me", icon: "profile", availability: "available", match: ["/student/progress", "/student/roadmap", "/student/profile", "/student/notifications"] },
 ];
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
-  const [{ profile }, unreadCount] = await Promise.all([getCurrentUserAndProfile(), getMyUnreadCount()]);
+  const [{ profile }, unreadCount, prefs] = await Promise.all([getCurrentUserAndProfile(), getMyUnreadCount(), getMyPreferences()]);
+  const locale = toLocale(prefs.ok ? prefs.data?.preferredLanguage : "en");
+  const t = translator(locale);
   const name = profile?.fullName || "Student";
 
   return (
     <WorkspaceLayout
+      locale={locale}
+      lang={pageLang(locale)}
       workspaceLabel="Student"
       roleLabel="Student"
-      items={NAV_ITEMS}
+      items={NAV.map(({ key, ...n }) => ({ ...n, label: t(key) }))}
       userName={name}
       displayName={name}
       contextName="Student"
-      searchPlaceholder="Search resources, guides, articles…"
-      searchLabel="Search resources, guides and articles"
-      searchAction="/student/resources"
-      searchPageTitle="Resources"
+      searchPlaceholder="Search the library…"
+      searchLabel="Search the library"
+      searchHref="/student/library"
       profileHref="/student/profile"
       profileLabel="Profile"
       unreadCount={unreadCount}

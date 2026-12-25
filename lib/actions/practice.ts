@@ -5,6 +5,7 @@
 
 import { revalidatePath } from "next/cache";
 import * as service from "@/lib/server/practice/service";
+import { retryMyFeedback } from "@/lib/server/ai/feedback";
 import type { PracticeItemInput } from "@/types/practice";
 
 export async function saveAnswerAction(slug: string, key: string, patch: unknown) {
@@ -22,6 +23,12 @@ export async function submitAttemptAction(slug: string, mode: "test" | "mock", c
 
 export async function saveMockReviewAction(attemptId: string, review: unknown) {
   return service.saveMyMockReview(attemptId, review);
+}
+
+// AI feedback that failed for good: queue it again (ownership and the
+// 3-tries cap are checked in the database, 0050). The page re-reads on success.
+export async function retryFeedbackAction(jobId: string) {
+  return retryMyFeedback(jobId);
 }
 
 // ---- Super Admin --------------------------------------------------------------------

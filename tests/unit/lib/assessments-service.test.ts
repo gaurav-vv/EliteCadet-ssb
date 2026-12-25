@@ -65,10 +65,11 @@ describe("mentor", () => {
   it("saves feedback as an upsert on attempt_id (one per attempt), and refuses once reviewed", async () => {
     const attempt = { id: T, assessment_id: A, student_id: "s", answers: [], status: "submitted", feedback: null };
     db.queue.push({ data: attempt, error: null }, { data: assessmentRow(), error: null }, { data: null, error: null });
-    expect((await service.saveFeedback(T, { score: "8", strengths: "Calm", improvementAreas: "Speed" }, true)).ok).toBe(true);
+    const ratings = [{ dimension: "gto", rating: "developing", evidence: "Assigned roles", recommendation: "Use every material" }];
+    expect((await service.saveFeedback(T, { score: "8", strengths: "Calm", improvementAreas: "Speed", dimensions: ratings }, true)).ok).toBe(true);
     const upsert = db.calls.find((c) => c.method === "upsert");
     expect(upsert?.table).toBe("feedback");
-    expect(upsert?.args[0]).toMatchObject({ attempt_id: T, mentor_id: ME, status: "reviewed", score: 8 });
+    expect(upsert?.args[0]).toMatchObject({ attempt_id: T, mentor_id: ME, status: "reviewed", score: 8, dimensions: ratings });
     expect(upsert?.args[1]).toEqual({ onConflict: "attempt_id" });
 
     db.queue.push({ data: { ...attempt, feedback: { id: "f", status: "reviewed" } }, error: null }, { data: assessmentRow(), error: null });
