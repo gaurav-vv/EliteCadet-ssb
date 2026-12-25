@@ -1344,6 +1344,17 @@ build pass.
 text is already editable as guidance); WAT/SRT/TAT problems once AI feedback runs; mentor view of a
 mentee's problem stats; weekly contests.
 
+## T126 — Merge gaurav-vv/main (to 15 Nov) into the redesign branch (owner request 2026-12-25) — P1 — `[x]`
+**Spec:** `docs/MIGRATION_CHECKLIST.md`; the live project is run from Gaurav's repository, so the redesign has to land there.
+**Acceptance:** every upstream change is kept or deliberately replaced; typecheck, lint, unit tests, build and the database workflow check pass; the migration numbers do not clash.
+**Status:**
+- `[x]` 33 upstream commits merged; 27 conflicts resolved. Gaurav's logic kept in the redesigned screens: reset-password (confirm field, inline checks, double-submit guard, invited people signed straight in), forgot-password, login toast, mentor profile saved in the database, independent-mentor student assignment and "complete your profile" prompt, meeting rules (camera/mic for everyone, device-error handling), Academies nav + About page, hover-only prefetch on the top tabs, bottom bar and Home screens
+- `[x]` Migrations: his five (0034–0038) renumbered 0052–0056 (names and SQL kept); catch-up file regenerated to 0056
+- `[x]` Security fix found by the database check: 0052 redefines `is_my_mentee` after 0038 and would have undone 0038's same-academy and active-account rules; 0052 now keeps them, and his assignment helper also requires an active account
+- `[x]` Checks: typecheck, lint, 1,245 unit tests, production build; database workflow check 569 passes on PostgreSQL 17 (556 before the merge; 13 new checks for independent-mentor assignments, `workflow-check.sql` §34)
+- `[-]` NOT verified: signed-in screens in a browser (no database), Playwright e2e suite (needs the local Supabase stack), the live Vercel preview
+- Open owner decisions: spelling ("practise" vs "practice": 32 of this side's files use British "practise", Gaurav's side switched to "practice"); restyle the new mentor-students panel (`components/admin/users/mentor-students-panel.tsx`) in the Field Manual look; whether Gaurav's database already ran his migrations under the old numbers (checklist, last section)
+
 ## T125 — Housekeeping fixes from the platform audit (owner request 2026-12-25) — P2 — `[x]`
 **Spec:** `docs/PLATFORM_GUIDE.md` §9 (gaps and risks), `AGENTS.md` §16 (audit logging) and §5 (fetch lives in `lib/api`).
 **Acceptance:** visible branding says EliteCadet; practice-bank edits are audit-logged; a public health check exists; unused starter files are removed; lint, typecheck, unit tests and build pass.

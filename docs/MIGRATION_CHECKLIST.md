@@ -1,6 +1,6 @@
-# Migration checklist: bringing the hosted database up to 0051
+# Migration checklist: bringing the hosted database up to 0056
 
-Written 25 Dec 2026 from the headers of `supabase/migrations/0001…0051`. The migration files are the source of truth; this is a checklist for applying them. Nothing here has been run against a hosted database.
+Written 25 Dec 2026 from the headers of `supabase/migrations/0001…0056` (updated after merging `gaurav-vv/main`, whose five migrations are now 0052–0056). The migration files are the source of truth; this is a checklist for applying them. Nothing here has been run against a hosted database.
 
 ## Before you start
 1. **Use a test project first** (a new Supabase project), not the live one. Apply everything there, click through the app, then repeat on production.
@@ -19,9 +19,9 @@ Write down the highest migration that is **fully** present. The last recorded ev
 ## Step 2: Choose the route
 | Situation | Route |
 |---|---|
-| Database has only 0001–0004 | Paste `supabase/catchup/production_catchup_0005_0051.sql` once in the SQL Editor. It is one all-or-nothing transaction with pre-checks (any error rolls everything back) |
-| Database is at some number N between 0005 and 0050 | Apply the individual files `N+1` … `0051` in order (table below), one at a time, in the SQL Editor or with `supabase db push` |
-| New empty project | Apply `0001` … `0051` in order |
+| Database has only 0001–0004 | Paste `supabase/catchup/production_catchup_0005_0056.sql` once in the SQL Editor. It is one all-or-nothing transaction with pre-checks (any error rolls everything back) |
+| Database is at some number N between 0005 and 0055 | Apply the individual files `N+1` … `0056` in order (table below), one at a time, in the SQL Editor or with `supabase db push` |
+| New empty project | Apply `0001` … `0056` in order |
 
 Rules: apply **in numeric order**; **0004 must run on its own** (a new enum value cannot be used in the same transaction); run each file once; after each, check for errors before the next.
 
@@ -75,10 +75,15 @@ Rules: apply **in numeric order**; **0004 must run on its own** (a new enum valu
 | 0048 | consent_no_academy | Consent for students without an academy | Superseded by 0051 but still applied in order |
 | 0049 | consent_gate_live_and_turns | Consent gate on meetings and AI turns | Superseded by 0051 |
 | 0050 | ai_feedback_retry | Student can retry failed AI feedback (3 per attempt) | |
-| 0051 | remove_guardian_consent_gate | Removes the consent requirement (owner decision, 24 Dec) | Last |
+| 0051 | remove_guardian_consent_gate | Removes the consent requirement (owner decision, 24 Dec) | |
+| 0052 | mentor_students | Independent mentors get directly assigned students (was 0034 on Gaurav's side) | Redefines `is_my_mentee` and keeps 0038's hardening; needs 0038 first |
+| 0053 | academy_notifications | Academy admins are told when invited people join and when mentors schedule sessions (was 0035) | |
+| 0054 | student_progress_single_pass | `student_progress` view rebuilt in one pass, faster (was 0036) | Replaces one view definition |
+| 0055 | academy_performance_functions | Two read-only functions for academy performance (was 0037) | |
+| 0056 | student_performance_functions | Four read-only functions behind the student Home/Progress reads (was 0038) | The app calls these; deploy the database before the app. Last |
 
 ## Step 4: After applying
-1. Re-run the audit queries: every migration up to 0051 should now report present.
+1. Re-run the audit queries: every migration up to 0056 should now report present.
 2. In the SQL Editor run `supabase/snippets/audit_self_granted_roles.sql`: it must list only staff you expect.
 3. Create the first super admin if none exists (`supabase/snippets/grant_super_admin.sql`; person signs up first; do two).
 4. Supabase dashboard → Authentication: check sign-up, email confirmation, CAPTCHA, SMTP, redirect URLs, password rules (see `docs/PLATFORM_GUIDE.md` §9).
@@ -90,3 +95,12 @@ Rules: apply **in numeric order**; **0004 must run on its own** (a new enum valu
 ## If something fails
 - Stop at the first error; do not skip a migration.
 - The catch-up file rolls back fully. Individual files may leave a half-applied state: read the error, fix the cause, and re-run only that file if it is written to be re-runnable (0045, 0046 are); otherwise restore the backup and retry on a test project.
+
+## If Gaurav's database already ran his migrations under the old numbers
+On the `gaurav-vv` side these five were `0034_mentor_students`, `0035_academy_notifications`, `0036_student_progress_single_pass`, `0037_academy_performance_functions`, `0038_student_performance_functions`. They are now `0052`–`0056` (the same SQL, apart from one change in 0052, below). Two different numbering schemes cannot both be right for one database, so find out first:
+
+1. In that database run `select version, name from supabase_migrations.schema_migrations order by version;` and look for `mentor_students` and `student_performance_functions`. (If migrations were pasted by hand there may be no history table; then check whether `public.mentor_students` and `public.my_assessments()` exist.)
+2. **If they exist**, those five are already in the database. Do **not** run 0052–0056 again; everything in 0034–0051 *of this branch* still has to be applied. Do that by hand in the SQL Editor, one file at a time, **not** with `supabase db push`: the CLI goes by the number and would treat this branch's 0034–0038 as already applied because Gaurav's files used those numbers. Afterwards repair the history table (`supabase migration repair`) so it matches the new numbering. After applying, re-run the definition of `is_my_mentee` from 0052 (it adds the same-academy and active-account rules from 0038).
+3. **If they do not exist**, nothing special: apply in order as above.
+
+Change made to 0052 during the merge: `is_my_mentee` (and its helper `is_assigned_mentee`) now keep migration 0038's rules (same academy, active account). Without this the later migration silently undid the security hardening; `supabase/tests/workflow-check.sql` section 34 now covers it.

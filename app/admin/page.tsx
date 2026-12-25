@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentPrefetchLink as Link } from "@/components/ui/intent-prefetch-link";
 import { ArrowRight } from "lucide-react";
 import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { Section } from "@/components/mentor/mentee/mentee-sections";

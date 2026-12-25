@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentPrefetchLink as Link } from "@/components/ui/intent-prefetch-link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BigStat } from "@/components/ui/page-section";

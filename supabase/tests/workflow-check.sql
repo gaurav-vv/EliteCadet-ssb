@@ -1582,5 +1582,49 @@ select set_config('request.jwt.claim.sub', :'S2', false); set role authenticated
 select t.fails(format('select public.retry_my_ai_feedback(%L)', :'RJOB'), 'feedback that was prepared cannot be queued again');
 reset role;
 
+-- ---------- 34. Independent mentors' assigned students (0052) keep the 0038 hardening ----------
+-- 0052 redefines is_my_mentee after 0038; if it ever drops 0038's rules again, these fail.
+\set IM1 '00000000-0000-4000-8000-0000000000d1'
+\set IM2 '00000000-0000-4000-8000-0000000000d2'
+\set SX  '00000000-0000-4000-8000-0000000000d3'
+\set AM  '00000000-0000-4000-8000-0000000000d4'
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+  (:'AM',  'am@x.test',  json_build_object('role','mentor','academy_id',:'AC_B')::jsonb, '{"full_name":"Academy Mentor"}'),
+  (:'IM1', 'im1@x.test', '{"role":"mentor"}', '{"full_name":"Independent One"}'),
+  (:'IM2', 'im2@x.test', '{"role":"mentor"}', '{"full_name":"Independent Two"}'),
+  (:'SX',  'sx@x.test',  '{"role":"student"}', '{"full_name":"Student No Academy"}');
+select t.eq((select count(*) from public.profiles where id in (:'IM1', :'IM2', :'SX') and academy_id is null), 3, 'the independent mentors and the student have no academy');
+-- Only a super admin assigns, and only a student with no academy to a mentor with no academy.
+select set_config('request.jwt.claim.sub', :'SUPER', false); set role authenticated;
+insert into public.mentor_students (mentor_id, student_id, assigned_by) values (:'IM1', :'SX', :'SUPER');
+select t.fails(format('insert into public.mentor_students (mentor_id, student_id, assigned_by) values (%L, %L, %L)', :'IM1', :'S1', :'SUPER'), 'an academy student cannot be assigned to an independent mentor');
+select t.fails(format('insert into public.mentor_students (mentor_id, student_id, assigned_by) values (%L, %L, %L)', :'AM', :'SX', :'SUPER'), 'an academy mentor cannot be given a directly assigned student');
+reset role;
+select set_config('request.jwt.claim.sub', :'IM1', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 1, 'the assigned independent mentor is the student''s mentor');
+select t.eq((select count(*) from public.profiles where id = :'SX'), 1, '...and reads the student''s profile');
+select t.eq((select case when public.is_my_mentee(:'S1') then 1 else 0 end), 0, '...but not an academy student');
+select t.fails(format('insert into public.mentor_students (mentor_id, student_id) values (%L, %L)', :'IM1', :'SX'), 'a mentor cannot assign students to themselves');
+reset role;
+select set_config('request.jwt.claim.sub', :'IM2', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 0, 'another independent mentor is not that student''s mentor');
+select t.eq((select count(*) from public.profiles where id = :'SX'), 0, '...and cannot read the profile');
+reset role;
+select set_config('request.jwt.claim.sub', :'AM', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 0, 'an academy mentor is not that student''s mentor');
+reset role;
+-- A suspended mentor loses the access at once (0038's rule, which 0052 must not undo).
+select set_config('app.trusted_change', 'on', false);
+update public.profiles set status = 'suspended' where id = :'IM1';
+select set_config('request.jwt.claim.sub', :'IM1', false); set role authenticated;
+select t.eq((select case when public.is_my_mentee(:'SX') then 1 else 0 end), 0, 'a suspended independent mentor is no longer the student''s mentor');
+select t.eq((select count(*) from public.profiles where id = :'SX'), 0, '...and cannot read the profile');
+reset role;
+update public.profiles set status = 'active' where id = :'IM1';
+-- When the student joins an academy the assignment disappears.
+update public.profiles set academy_id = :'AC_A' where id = :'SX';
+select set_config('app.trusted_change', 'off', false);
+select t.eq((select count(*) from public.mentor_students where student_id = :'SX'), 0, 'joining an academy ends the direct assignment');
+
 \echo
 \echo ALL CHECKS PASSED

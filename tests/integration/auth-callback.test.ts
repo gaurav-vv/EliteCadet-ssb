@@ -32,6 +32,12 @@ beforeEach(() => {
 });
 
 describe("/auth/callback", () => {
+  it("returns to the address the browser used (Host), e.g. a phone on this computer's Wi-Fi address", async () => {
+    fake();
+    const res = await GET(new Request("http://localhost:3000/auth/callback?code=abc&next=%2Freset-password", { headers: { host: "192.168.1.20:3000" } }));
+    expect(res.headers.get("location")).toBe("http://192.168.1.20:3000/reset-password");
+  });
+
   it("exchanges a PKCE code and continues to the reset page", async () => {
     const auth = fake();
     const target = await call("?code=abc&next=%2Freset-password");
@@ -76,6 +82,31 @@ describe("/auth/callback", () => {
     fake({ method: "otp" });
     const target = await call("?code=abc&next=%2Fonboarding");
     expect(target.pathname).toBe("/onboarding");
+  });
+
+  it("refuses an invalid or tampered recovery token, never creating a session, and offers a new link", async () => {
+    const auth = fake({ verifyError: { code: "otp_expired", status: 403 } });
+    const target = await call("?token_hash=tampered&type=recovery&next=%2Freset-password");
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ type: "recovery", token_hash: "tampered" });
+    expect(target.pathname).toBe("/forgot-password");
+    expect(target.searchParams.get("reason")).toBe("link_invalid");
+  });
+
+  it("sends a reset link that carries no code or token at all back to the request form", async () => {
+    const auth = fake();
+    const target = await call("?type=recovery");
+    expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+    expect(target.pathname).toBe("/forgot-password");
+  });
+
+  it("tries the token when a code also fails, never trusting either on its own", async () => {
+    const auth = fake({ exchangeError: { code: "flow_state_not_found", status: 400 } });
+    auth.verifyOtp.mockResolvedValueOnce({ data: { session: { access_token: tokenWith("otp") } }, error: null });
+    const target = await call("?code=stale&token_hash=th&type=recovery&next=%2Freset-password");
+    expect(auth.exchangeCodeForSession).toHaveBeenCalledWith("stale");
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ type: "recovery", token_hash: "th" });
+    expect(target.pathname).toBe("/reset-password");
   });
 
   it("sends other failed links to login", async () => {

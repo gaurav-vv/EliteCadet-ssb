@@ -172,7 +172,7 @@ describe("updatePassword", () => {
   it("updates the password, then signs out so the user logs in with it", async () => {
     const auth = fake({});
     expect(await updatePassword("brandnewpass")).toEqual({ ok: true, data: null });
-    expect(auth.updateUser).toHaveBeenCalledWith({ password: "brandnewpass" });
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: "brandnewpass", data: { password_set: true } });
     expect(auth.signOut).toHaveBeenCalled();
   });
 
@@ -181,9 +181,9 @@ describe("updatePassword", () => {
     expect((await updatePassword("brandnewpass")).error?.code).toBe("link_expired");
   });
 
-  it("asks for a different password when it is unchanged", async () => {
+  it("accepts re-using the current password", async () => {
     fake({ update: { error: { code: "same_password", status: 422, message: "same" } } });
-    expect((await updatePassword("brandnewpass")).error?.code).toBe("same_password");
+    expect((await updatePassword("brandnewpass")).ok).toBe(true);
   });
 });
 

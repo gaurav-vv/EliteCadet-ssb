@@ -22,6 +22,7 @@ import { getMyPreferences } from "@/lib/server/student/preferences";
 import { getAcademyPerformance, getMyProgress, PROGRESS_SUMMARY_COLUMNS, toScorePoint } from "@/lib/server/progress/service";
 import { getAcademySessions, getMySessions, getMyStudentSessions } from "@/lib/server/sessions/service";
 import { createClient } from "@/lib/supabase/server";
+import { readAll } from "@/lib/supabase/read-all";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import type { ActivityEntry, AcademyDashboard, MenteeRow, MentorDashboard, StudentDashboard } from "@/types/dashboards";
 import type { AttentionStudent, ScorePoint } from "@/types/progress";
@@ -113,15 +114,21 @@ export async function getMentorDashboard(nowIso: string): Promise<ServiceResult<
   let mentees: MenteeRow[] = [];
   let attention: AttentionStudent[] = [];
   let allPoints: ScorePoint[] = [];
-  if (batchIds.length > 0) {
+  // An independent mentor (no academy) has no batches; their students are the directly assigned ones (0034).
+  const independent = !me.profile.academyId;
+  if (batchIds.length > 0 || independent) {
     const supabase = await createClient();
-    const students = await supabase.from("academy_students").select("id, full_name, email, batch_id, batch_name").in("batch_id", batchIds).order("full_name").limit(500);
+    const students = independent
+      ? await supabase.from("assigned_students").select("id, full_name, email, batch_id, batch_name").eq("mentor_id", me.id).order("full_name").limit(500)
+      : await supabase.from("academy_students").select("id, full_name, email, batch_id, batch_name").in("batch_id", batchIds).order("full_name").limit(500);
     if (students.error) return mapDbError(students.error, "We couldn't load your dashboard. Please try again.");
     const ids = (students.data ?? []).map((s) => s.id as string);
     const [rows, scores] = ids.length
       ? await Promise.all([
           supabase.from("student_progress").select(`student_id, ${PROGRESS_SUMMARY_COLUMNS}`).in("student_id", ids),
-          supabase.from("student_scores").select("student_id, assessment_id, title, category, score, max_score, score_pct, reviewed_at").in("student_id", ids),
+          readAll((from, to) =>
+            supabase.from("student_scores").select("student_id, assessment_id, title, category, score, max_score, score_pct, reviewed_at").in("student_id", ids).order("student_id").order("assessment_id").range(from, to),
+          ),
         ])
       : [{ data: [], error: null }, { data: [], error: null }];
     const failed = rows.error ?? scores.error;

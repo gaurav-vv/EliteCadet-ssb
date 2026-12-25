@@ -155,7 +155,7 @@ const NEXT: Record<ReadinessDimensionId, string> = {
   psychology: "Take a timed TAT, WAT or SRT practice and read the pattern feedback afterwards.",
   gto: "Do a timed Group Planning Exercise, and practise the outdoor GTO tasks physically with a group.",
   revision: "Retake a test you've had feedback on, and read one Library item on that area.",
-  consistency: "Practise a little every day — even one question keeps the habit going.",
+  consistency: "Practice a little every day — even one question keeps the habit going.",
 };
 
 function nextFor(id: ReadinessDimensionId, state: ReadinessState): string | null {

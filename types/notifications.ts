@@ -10,7 +10,8 @@ export type NotificationKind =
   | "ai_feedback_ready"
   | "ai_mentor_question"
   | "ai_mentor_answer"
-  | "ai_feedback_reviewed";
+  | "ai_feedback_reviewed"
+  | "invite_accepted";
 
 export interface NotificationRecord {
   id: string;

@@ -10,6 +10,7 @@ import {
   RoleText,
   StatusDot,
 } from "@/components/admin/people/people-parts";
+import { MentorStudentsPanel } from "@/components/admin/users/mentor-students-panel";
 import { UserAcademyAction } from "@/components/admin/users/user-academy-action";
 import { UserAccountActions } from "@/components/admin/users/user-account-actions";
 import { Section } from "@/components/mentor/mentee/mentee-sections";
@@ -18,6 +19,7 @@ import {
   getUserDetail,
   USERS_NOT_SET_UP_MESSAGE,
 } from "@/lib/server/users/service";
+import { getMentorAssignments } from "@/lib/server/mentor-assignments/service";
 import { formatDay } from "@/lib/utils/format-date";
 
 export const metadata: Metadata = { title: "User" };
@@ -32,6 +34,9 @@ export default async function UserDetailPage({
     getUserDetail(id),
     getAcademyOptions(),
   ]);
+  // Only an independent mentor (a mentor with no academy) has directly assigned students.
+  const independentMentor = result.ok && result.data?.user.role === "mentor" && !result.data.user.academyId;
+  const assignments = independentMentor ? await getMentorAssignments(id) : null;
 
   if (!result.ok && result.error?.code === "not_found") notFound();
 
@@ -129,6 +134,13 @@ export default async function UserDetailPage({
                   </div>
                 )}
               </Section>
+
+              {independentMentor &&
+                (assignments?.ok && assignments.data ? (
+                  <MentorStudentsPanel mentorId={user.id} mentorName={name} assigned={assignments.data} />
+                ) : (
+                  <RetryErrorState message={assignments?.error?.message ?? "We couldn't load this mentor's students. Please try again."} />
+                ))}
 
               <Section id="history" eyebrow="History" title="Account history">
                 <History

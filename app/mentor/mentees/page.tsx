@@ -64,10 +64,11 @@ export default async function MenteesPage({
     );
   }
 
-  const { list, batches } = result.data;
+  const { list, batches, independent } = result.data;
   const progress = await getMenteeSummaries(list.rows.map((r) => r.id));
-  const subtitle =
-    batches.length === 0
+  const subtitle = independent
+    ? "Students the platform team has assigned to you."
+    : batches.length === 0
       ? "Students in the batches you're assigned to."
       : `Your batches: ${batches.map((b) => b.name).join(", ")}.`;
 
@@ -81,12 +82,20 @@ export default async function MenteesPage({
         badges={{ "/mentor/questions": open }}
       />
 
-      {batches.length === 0 ? (
+      {!independent && batches.length === 0 ? (
         <div className="rounded-panel border border-hairline bg-white">
           <EmptyState
             icon={<Users aria-hidden="true" size={22} />}
             title="You're not on a batch yet"
             description="Your academy admin assigns mentors to batches; their students will appear here."
+          />
+        </div>
+      ) : list.total === 0 && !hasActiveStudentFilters(params) && independent ? (
+        <div className="rounded-panel border border-hairline bg-white">
+          <EmptyState
+            icon={<Users aria-hidden="true" size={22} />}
+            title="No students assigned yet"
+            description="When the platform team assigns students to you, they appear here."
           />
         </div>
       ) : list.total === 0 && !hasActiveStudentFilters(params) ? (

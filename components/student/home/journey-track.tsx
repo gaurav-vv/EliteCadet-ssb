@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentPrefetchLink as Link } from "@/components/ui/intent-prefetch-link";
 import { ArrowRight, Check } from "lucide-react";
 import { RetryLink } from "@/components/student/retry-link";
 import { ProgressRing } from "@/components/charts/progress-ring";

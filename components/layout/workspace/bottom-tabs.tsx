@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentPrefetchLink as Link } from "@/components/ui/intent-prefetch-link";
 import { usePathname } from "next/navigation";
 import { Ellipsis } from "lucide-react";
 import { navIcons } from "@/components/ui/nav-icons";

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LoginAside } from "@/components/auth/login-aside";
 import { LoginForm } from "@/components/auth/login-form";
+import { FlashToast } from "@/components/shared/flash-toast";
 
 export const metadata: Metadata = { title: "Login" };
 
@@ -19,6 +20,7 @@ export default async function LoginPage({
       <div className="order-1 lg:order-2">
         <LoginForm redirectTo={next} reason={reason} />
       </div>
+      <FlashToast />
     </div>
   );
 }

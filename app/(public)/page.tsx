@@ -54,7 +54,7 @@ const roles = [
     alt: "A mentor explaining a point during an online session",
   },
   {
-    id: "academics",
+    id: "academies",
     eyebrow: "For academies",
     title: "Run your whole programme.",
     text: "Students, batches and mentors in one platform, with reports.",

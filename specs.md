@@ -132,7 +132,7 @@ SUPER_ADMIN   (added 2026-10-07 — see §8a)
 
 | Role | Uses the platform to |
 |---|---|
-| Student | Practise, receive AI-assisted feedback, learn, attend sessions, track readiness, see weak areas, follow recommendations |
+| Student | Practice, receive AI-assisted feedback, learn, attend sessions, track readiness, see weak areas, follow recommendations |
 | Mentor | View assigned mentees, monitor performance, evaluate, give feedback, run basic sessions, spot students needing attention |
 | Academy Admin | Manage students, batches and mentors; monitor readiness and performance; spot students needing attention; view basic reports |
 
@@ -418,7 +418,7 @@ Conference (Day 5)  Conference Questions (practice) · Mock Conference
 - **PIQ-based questions (interview only).** The student fills a short PIQ-style form (hometown,
   education, favourite subject, sports, hobbies, activities, achievements, previous SSB attempts; all
   optional, at least one required). Questions are generated from fixed templates, with no AI and no
-  network call, and practised like any other bank. The conference is about the week's performance, so
+  network call, and practiced like any other bank. The conference is about the week's performance, so
   it has no PIQ questions.
 - **Mock mode.** A timed run, one question at a time with a per-question countdown and a manual
   "Next question" button, followed by a review screen (question, answer, guidance, self-review).
@@ -1138,8 +1138,11 @@ WebRTC, LiveKit Cloud, India region), instead of a pasted meeting link.
   - Chat and reactions are authorized and broadcast by the server; clients can't publish data.
   - The mentor is the host and can mute or remove a participant. A removed student can't rejoin.
   - Students join muted.
-  - In batch meetings, students join listen-only. The mentor lets an individual student speak or
-    share video, and can take it back.
+  - Every student can use their own microphone and camera, in batch and one-to-one meetings
+    (decided 2026-11-14, replaces "batch students join listen-only"). In a batch, students join
+    muted. The host can mute a student, turn off their mic/camera, give it back, or remove them.
+  - **End meeting** ends it for everyone: once the database marks it completed, each client also
+    checks the server every ~10 s and leaves, even if the video service didn't close the room.
 - **Attendance (decided 2026-10-20, replaces "joining counts as present"):**
   - Present means eligible connected time is at least **75% of the scheduled duration**.
     - Eligible time is the union of the student's visits inside the scheduled window, taken from
@@ -1284,7 +1287,7 @@ dashboard figure, user, academy, batch, session, content item or progress value 
 
 Every phase ships with a working frontend and backend against the real database, never as static
 mockups. The finished workflow is: Super Admin publishes content → Academy Admin creates a batch,
-adds students and assigns mentors → Mentor schedules a session → students attend and practise → the
+adds students and assigns mentors → Mentor schedules a session → students attend and practice → the
 mentor evaluates and the feedback is stored → progress updates → each role sees the same progress
 data at its own scope (Student: "My Progress"; Mentor: "My Assigned Students"; Academy: "Academy /
 Batch Performance"; Super Admin: "Platform Analytics").

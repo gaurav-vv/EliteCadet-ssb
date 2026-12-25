@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentPrefetchLink as Link } from "@/components/ui/intent-prefetch-link";
 import { ArrowRight, MessagesSquare, Route } from "lucide-react";
 import { CalendarLeaf, SegmentBar, WeekDots } from "@/components/charts/small-visuals";
 import { RetryLink } from "@/components/student/retry-link";

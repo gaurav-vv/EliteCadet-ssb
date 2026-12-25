@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ from: vi.fn(), queue: [] as unknown[], calls: [] as { table: string; q: Record<string, ReturnType<typeof vi.fn>> }[] }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: db.from }) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: db.from, rpc: (fn: string) => db.from(fn) }) }));
 vi.mock("@/lib/server/auth/guard", () => ({ getActor: vi.fn() }));
 vi.mock("@/lib/server/academy-people/service", () => ({ getMyMentee: vi.fn() }));
 vi.mock("@/lib/server/assessments/service", () => ({ getStudentAssessments: vi.fn(async () => ({ ok: true, data: [] })) }));
@@ -25,7 +25,7 @@ const actor = (role: "mentor" | "student" | "academy_admin") => ({ id: ME, email
 function builder(table: string) {
   const result = db.queue.shift() ?? { data: [], error: null };
   const q: Record<string, ReturnType<typeof vi.fn>> = {};
-  for (const m of ["select", "insert", "upsert", "update", "delete", "eq", "in", "order", "limit"]) q[m] = vi.fn(() => q);
+  for (const m of ["select", "insert", "upsert", "update", "delete", "eq", "in", "order", "limit", "range"]) q[m] = vi.fn(() => q);
   q.maybeSingle = vi.fn(async () => result);
   (q as unknown as { then: unknown }).then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   db.calls.push({ table, q });
@@ -67,7 +67,20 @@ describe("getMyProgress", () => {
     expect(res.ok).toBe(true);
     expect(res.data?.summary).toMatchObject({ avgScorePct: 60, attendancePct: 75, contentCompleted: 2 });
     expect(res.data?.recentFeedback).toHaveLength(1);
-    for (const c of db.calls.slice(0, 2)) expect(c.q.eq).toHaveBeenCalledWith("student_id", ME);
+    // Read through the two database functions, which take no student id: the caller is always auth.uid().
+    expect(db.calls.map((c) => c.table)).toEqual(["my_progress_summary", "my_score_points"]);
+  });
+
+  it("falls back to the views (own rows only) when the 0038 functions aren't there yet", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("student"));
+    const missing = { data: null, error: { code: "PGRST202", message: "function not found" } };
+    db.queue.push(missing, missing, { data: { reviewed_count: 1, sessions_present: 3, sessions_absent: 1, content_completed: 2, last_submission_at: null }, error: null }, { data: [scoreRow({ student_id: ME })], error: null });
+    const res = await service.getMyProgress(NOW);
+    expect(res.ok).toBe(true);
+    expect(res.data?.summary).toMatchObject({ avgScorePct: 60, attendancePct: 75, contentCompleted: 2 });
+    const views = db.calls.filter((c) => c.table === "student_progress" || c.table === "student_scores");
+    expect(views).toHaveLength(2);
+    for (const c of views) expect(c.q.eq).toHaveBeenCalledWith("student_id", ME);
   });
 
   it("shows nothing invented when there is no data", async () => {
@@ -83,27 +96,42 @@ describe("progress reads name the columns they need (no select *)", () => {
   const selected = () => db.calls.map((c) => ({ table: c.table, cols: c.q.select.mock.calls[0]?.[0] as string }));
   const needed = ["reviewed_count", "sessions_present", "sessions_absent", "content_completed", "last_submission_at"];
 
-  it("a student's own progress selects only what the summary and score points read", async () => {
+  it("a student's own progress (view fallback) selects only what the summary and score points read", async () => {
     vi.mocked(getActor).mockResolvedValue(actor("student"));
-    db.queue.push({ data: null, error: null }, { data: [], error: null });
+    const missing = { data: null, error: { code: "42883", message: "function does not exist" } };
+    db.queue.push(missing, missing, { data: null, error: null }, { data: [], error: null });
     await service.getMyProgress(NOW);
-    const [progress, scores] = selected();
+    const [progress, scores] = selected().filter((c) => c.table === "student_progress" || c.table === "student_scores");
     expect(progress).toEqual({ table: "student_progress", cols: service.PROGRESS_SUMMARY_COLUMNS });
     expect(scores).toEqual({ table: "student_scores", cols: service.SCORE_POINT_COLUMNS });
     for (const col of needed) expect(progress.cols).toContain(col);
     for (const col of ["assessment_id", "category", "score_pct", "reviewed_at", "improvement_areas", "strengths"]) expect(scores.cols).toContain(col);
-    for (const { cols } of selected()) expect(cols).not.toContain("*");
+    for (const { cols } of selected().filter((c) => c.cols)) expect(cols).not.toContain("*");
   });
 
-  it("the academy view also selects student_id, batch_id and practice_done, still no select *", async () => {
+  it("the academy reads use the two database functions (checked once per call, not per row)", async () => {
     vi.mocked(getActor).mockResolvedValue({ ...actor("academy_admin"), profile: { ...actor("academy_admin").profile, academyId: "acad" } });
+    await service.getAcademyPerformance(NOW);
+    const tables = db.calls.map((c) => c.table);
+    expect(tables).toContain("academy_progress_rows");
+    expect(tables).toContain("academy_score_points");
+    expect(tables).not.toContain("student_progress");
+    expect(tables).not.toContain("student_scores");
+  });
+
+  it("falls back to the views, with named columns and no select *, when the functions are not installed yet", async () => {
+    vi.mocked(getActor).mockResolvedValue({ ...actor("academy_admin"), profile: { ...actor("academy_admin").profile, academyId: "acad" } });
+    const missing = { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+    // batches, progress fn (missing), scores fn (missing), students, open assessments, then the two view reads
+    db.queue.push({ data: [], error: null }, missing, missing, { data: [], error: null }, { data: [], error: null });
     await service.getAcademyPerformance(NOW);
     const progress = selected().find((c) => c.table === "student_progress");
     expect(progress?.cols).toContain("student_id");
     expect(progress?.cols).toContain("batch_id");
     expect(progress?.cols).toContain("practice_done");
     for (const col of needed) expect(progress?.cols).toContain(col);
-    expect(progress?.cols).not.toContain("*");
+    for (const { cols } of selected().filter((c) => typeof c.cols === "string")) expect(cols).not.toContain("*");
+    expect(selected().some((c) => c.table === "student_scores")).toBe(true);
   });
 
   it("mentee summaries need student_id to group rows by student", async () => {
@@ -156,7 +184,7 @@ describe("getMyProgress: assessments and sessions are read once, and together", 
     await vi.waitFor(() => expect(getStudentAssessments).toHaveBeenCalled());
     // Both reads and the progress queries are already in flight while the first is unresolved.
     expect(getMyStudentSessions).toHaveBeenCalled();
-    expect(db.from).toHaveBeenCalledWith("student_progress");
+    expect(db.from).toHaveBeenCalledWith("my_progress_summary");
     releaseAssessments({ ok: true, data: [] });
     releaseSessions({ ok: true, data: [] });
     expect((await pending).ok).toBe(true);
@@ -228,5 +256,30 @@ describe("getAcademyPerformance", () => {
     expect(res.data?.batches).toEqual([{ batchId: "b1", batchName: "Alpha", students: 1, avgScorePct: 30, attendancePct: 100, reviewedCount: 1, practiceDone: 4 }]);
     expect(res.data?.attention).toEqual([{ studentId: STUDENT, name: "Asha", batchName: "Alpha", reason: expect.stringMatching(/Average score 30%/) }]);
     expect(db.calls[0].q.eq).toHaveBeenCalledWith("academy_id", "acad");
+  });
+  // Regression: PostgREST answers at most 1,000 rows per request and does not fail past that, so an unpaged read
+  // silently averaged only the first 1,000 reviewed scores of a large academy (1,000 of 1,435 on the local stack).
+  it("reads every page of scores, so an academy over 1,000 reviewed scores is not averaged on a partial set", async () => {
+    vi.mocked(getActor).mockResolvedValue(actor("academy_admin"));
+    const firstPage = Array.from({ length: 1000 }, (_, i) => scoreRow({ assessment_id: `a${i}`, score_pct: 100 }));
+    const secondPage = Array.from({ length: 435 }, (_, i) => scoreRow({ assessment_id: `b${i}`, score_pct: 0 }));
+    db.queue.push(
+      { data: [{ id: "b1", name: "Alpha" }], error: null },
+      { data: [{ student_id: STUDENT, batch_id: "b1", reviewed_count: 1435, sessions_present: 0, sessions_absent: 0, content_completed: 0, last_submission_at: null, practice_done: 0 }], error: null },
+      { data: firstPage, error: null },
+      { data: [{ id: STUDENT, full_name: "Asha", batch_id: "b1", batch_name: "Alpha" }], error: null },
+      { data: [], error: null },
+      // The fake hands results out in call order: the second page of scores is only requested after the other
+      // four reads have started, so it is queued last.
+      { data: secondPage, error: null },
+    );
+    const res = await service.getAcademyPerformance(NOW);
+    expect(res.ok).toBe(true);
+    // 1,000 scores of 100% and 435 of 0% average 69.7%; the first page alone would have said 100%.
+    expect(res.data?.batches[0].avgScorePct).toBeCloseTo(69.7, 1);
+    const scoreCalls = db.calls.filter((c) => c.table === "academy_score_points");
+    expect(scoreCalls).toHaveLength(2);
+    expect(scoreCalls[0].q.range).toHaveBeenCalledWith(0, 999);
+    expect(scoreCalls[1].q.range).toHaveBeenCalledWith(1000, 1999);
   });
 });

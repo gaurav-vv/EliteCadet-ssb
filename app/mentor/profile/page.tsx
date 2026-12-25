@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { RetryErrorState } from "@/components/academy/shared/retry-error-state";
 import { MentorProfileForm } from "@/components/mentor/profile-form";
-import { getCurrentUserAndProfile } from "@/lib/auth/session";
+import { getMyMentorProfile } from "@/lib/server/mentor-profile/service";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function MentorProfilePage() {
-  const { profile } = await getCurrentUserAndProfile();
+  const result = await getMyMentorProfile();
 
   return (
     <div className="field-manual mx-auto flex max-w-[820px] flex-col gap-5 pb-10">
@@ -18,7 +19,19 @@ export default async function MentorProfilePage() {
           Your name, as your students and academy see it.
         </p>
       </div>
-      <MentorProfileForm realFullName={profile?.fullName ?? ""} />
+      {!result.ok || !result.data ? (
+        <RetryErrorState message={result.error?.message ?? "We couldn't load your profile. Please try again."} />
+      ) : (
+        <MentorProfileForm
+          initial={{
+            fullName: result.data.fullName,
+            phone: result.data.phone ?? "",
+            specialization: result.data.specialization.join(", "),
+            qualifications: result.data.qualifications ?? "",
+            bio: result.data.bio ?? "",
+          }}
+        />
+      )}
     </div>
   );
 }

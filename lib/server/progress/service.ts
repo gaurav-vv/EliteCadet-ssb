@@ -9,10 +9,15 @@ import { isCategory } from "@/lib/server/content/validation";
 import { attendancePct, attentionReason, averagePct, categoryAverages, sortAttention, strengthAndWeakArea, summarize, trendOf } from "@/lib/server/progress/compute";
 import { getMyStudentSessions } from "@/lib/server/sessions/service";
 import { createClient } from "@/lib/supabase/server";
+import { readAll } from "@/lib/supabase/read-all";
 import { mapDbError, type ServiceResult } from "@/lib/server/users/service";
 import { isUuid } from "@/lib/server/users/validation";
 import { CONTENT_CATEGORIES } from "@/types/content";
 import type { AttendanceStatus, AttentionStudent, BatchPerformance, ProgressSummary, Recommendation, ScorePoint, StudentProgress } from "@/types/progress";
+
+// Postgres "undefined function" / PostgREST "function not found in the schema cache": the migration that adds
+// a database function has not been applied yet, so callers fall back to the views.
+const FUNCTION_MISSING = new Set(["42883", "PGRST202"]);
 
 const fail = <T>(code: "validation_error" | "not_found" | "unauthorized", message: string): ServiceResult<T> => ({ ok: false, error: { code, message } });
 
@@ -59,12 +64,30 @@ async function loadStudent(studentId: string): Promise<ServiceResult<StudentProg
   if (row.error) return mapDbError(row.error, "We couldn't load progress. Please try again.");
   if (scores.error) return mapDbError(scores.error, "We couldn't load progress. Please try again.");
   const points = (scores.data ?? []).map(toScorePoint).filter((p): p is ScorePoint => p !== null);
+  return buildStudentProgress(row.data as Record<string, unknown> | null, points);
+}
+
+// The signed-in student's own progress, through two database functions (0038) that check the caller once
+// instead of re-checking the views' access policies on every row. Falls back to the views if the migration
+// hasn't been applied yet (function missing), so the page works either way.
+async function loadMyProgress(studentId: string): Promise<ServiceResult<StudentProgress>> {
+  const supabase = await createClient();
+  const [row, scores] = await Promise.all([supabase.rpc("my_progress_summary"), supabase.rpc("my_score_points")]);
+  if ((row.error?.code && FUNCTION_MISSING.has(row.error.code)) || (scores.error?.code && FUNCTION_MISSING.has(scores.error.code))) return loadStudent(studentId);
+  if (row.error) return mapDbError(row.error, "We couldn't load progress. Please try again.");
+  if (scores.error) return mapDbError(scores.error, "We couldn't load progress. Please try again.");
+  const points = ((scores.data ?? []) as unknown[]).map(toScorePoint).filter((p): p is ScorePoint => p !== null);
+  const first = Array.isArray(row.data) ? row.data[0] : row.data;
+  return buildStudentProgress((first ?? null) as Record<string, unknown> | null, points);
+}
+
+function buildStudentProgress(row: Record<string, unknown> | null, points: ScorePoint[]): ServiceResult<StudentProgress> {
   const categories = categoryAverages(points);
   const { strength, weakArea } = strengthAndWeakArea(categories);
   return {
     ok: true,
     data: {
-      summary: summarize(progressRow(row.data as Record<string, unknown> | null), points),
+      summary: summarize(progressRow(row), points),
       trend: trendOf(points),
       categories,
       strength,
@@ -94,7 +117,7 @@ export async function getMyProgress(nowIso: string, inputs: ProgressInputs = {})
   // The three reads don't depend on each other, so they run together. (They used
   // to run one after another: progress, then assessments, then sessions.)
   const [progress, assessments, sessions] = await Promise.all([
-    loadStudent(me.id),
+    loadMyProgress(me.id),
     inputs.assessments ?? getStudentAssessments(),
     inputs.sessions ?? getMyStudentSessions("upcoming", nowIso),
   ]);
@@ -231,17 +254,41 @@ export interface AcademyPerformance {
   points: ScorePoint[];
 }
 
+// The academy's progress and score rows come from two database functions (migration 0037) that check the
+// caller once instead of re-checking row-level security on every row: about 15 ms instead of 1 to 3 s. If the
+// function is not there yet (code deployed before the migration), fall back to the views, which return the
+// same rows, so deploying in either order never breaks the page.
+async function readWithFallback<T>(
+  viaFunction: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { code?: string; message?: string } | null }>,
+  viaView: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { code?: string; message?: string } | null }>,
+) {
+  const res = await readAll(viaFunction);
+  if (res.error?.code && FUNCTION_MISSING.has(res.error.code)) return readAll(viaView);
+  return res;
+}
+
 export async function getAcademyPerformance(nowIso: string): Promise<ServiceResult<AcademyPerformance>> {
   const me = await getActor();
   if (!me || me.profile.role !== "academy_admin" || !me.profile.academyId) return fail("unauthorized", "Only an academy admin can view performance.");
   const academyId = me.profile.academyId;
   const supabase = await createClient();
+  // Scores, progress rows and students can each pass the API's 1,000-row response limit in a large academy, and
+  // an unpaged read would silently average only the first 1,000 (lib/supabase/read-all.ts). Each is read in
+  // pages with a stable order.
   const [batches, rows, scores, students, open] = await Promise.all([
     supabase.from("batches").select("id, name").eq("academy_id", academyId).eq("status", "active").order("name"),
-    supabase.from("student_progress").select(`student_id, batch_id, practice_done, ${PROGRESS_SUMMARY_COLUMNS}`).eq("academy_id", academyId),
-    supabase.from("student_scores").select("student_id, assessment_id, title, category, score, max_score, score_pct, reviewed_at, batch_id"),
-    supabase.from("academy_students").select("id, full_name, email, batch_id, batch_name").eq("academy_id", academyId),
-    supabase.from("assessments").select("batch_id").eq("academy_id", academyId).eq("status", "published"),
+    readWithFallback(
+      (from, to) => supabase.rpc("academy_progress_rows").order("student_id").range(from, to),
+      (from, to) =>
+        supabase.from("student_progress").select(`student_id, batch_id, practice_done, ${PROGRESS_SUMMARY_COLUMNS}`).eq("academy_id", academyId).order("student_id").range(from, to),
+    ),
+    readWithFallback(
+      (from, to) => supabase.rpc("academy_score_points").order("student_id").order("assessment_id").range(from, to),
+      (from, to) =>
+        supabase.from("student_scores").select("student_id, assessment_id, title, category, score, max_score, score_pct, reviewed_at, batch_id").order("student_id").order("assessment_id").range(from, to),
+    ),
+    readAll((from, to) => supabase.from("academy_students").select("id, full_name, email, batch_id, batch_name").eq("academy_id", academyId).order("id").range(from, to)),
+    readAll((from, to) => supabase.from("assessments").select("id, batch_id").eq("academy_id", academyId).eq("status", "published").order("id").range(from, to)),
   ]);
   const failed = batches.error ?? rows.error ?? scores.error ?? students.error ?? open.error;
   if (failed) return mapDbError(failed, "We couldn't load performance. Please try again.");

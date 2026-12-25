@@ -11,11 +11,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { logIn } from "@/lib/api/auth";
 import { validateLoginInput } from "@/lib/auth/validation";
 import { postLoginPath } from "@/lib/auth/redirect";
+import { setFlash } from "@/lib/flash";
+
+export const LOGIN_SUCCESS_MESSAGE = "Logged in successfully!";
 
 const REASON_MESSAGES: Record<string, string> = {
   login_required: "Please log in to continue.",
   link_invalid: "That link is invalid or has expired. Please log in again.",
-  password_updated: "Your password has been updated. Please log in.",
+  password_updated: "Your password has been updated successfully. Please log in with your new password.",
   account_suspended: "This account has been suspended. Contact your academy or the platform team for help.",
   academy_suspended: "Your academy's access is paused. Contact your academy or the platform team for help.",
   account_unavailable: "We couldn't load your account right now. Please try again in a few minutes.",
@@ -66,8 +69,12 @@ export function LoginForm({ redirectTo, reason }: LoginFormProps) {
 
       // A `next` the role can't open (or an unsafe one) falls back to the
       // role's dashboard, so login never bounces straight to /forbidden.
+      // No router.refresh() after the push: it re-rendered the dashboard a second time (every query twice)
+      // right after the push had fetched it fresh. Workspace pages are dynamic, so the push never reuses a
+      // page cached before sign-in, and nothing rendered before sign-in depends on the session.
+      // One-shot toast, shown by the workspace layout on the next screen.
+      setFlash(LOGIN_SUCCESS_MESSAGE);
       router.push(postLoginPath(result.data!.role, redirectTo));
-      router.refresh();
     } finally {
       submitting.current = false;
     }
